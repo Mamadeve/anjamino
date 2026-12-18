@@ -6,12 +6,13 @@
 [jellykit.site](https://jellykit.site) با برند، تجربه کاربری و معماری مستقل.
 
 - ربات: `@AnjaminoToolsBot`
-- نسخه: **v1.0.0**
-- گیت‌وی تلگرام Serverless: ریویژن ۲۰
-- ابزار فوری داخل گیت‌وی: ۱۴۶
-- موتور ورکر: ۱۰۳
-- پوشش کاتالوگ ۵۵۲ ابزاری: ۴۲۲ پیاده‌شده، ۱۵ مینی‌اپ، ۱۳ حذف‌شده،
-  ۹ محلیِ امن، ۹۳ در انتظار — جزئیات در `docs/COVERAGE.md`
+- نسخه: **v1.1.0** (فاز ۱ کامل؛ فاز ۲ مینی‌اپ در حال طراحی)
+- گیت‌وی تلگرام Serverless: ریویژن ۲۳
+- ابزار فوری داخل گیت‌وی: ۲۲۹
+- موتور ورکر: ۱۱۳
+- پوشش کاتالوگ ۵۵۲ ابزاری: ۵۱۳ پیاده‌شده، ۱۵ مینی‌اپ، ۱۳ حذف‌شده،
+  ۱۱ محلیِ امن، ۰ در انتظار — جزئیات در `docs/COVERAGE.md`
+- ادامه کار در سشن بعدی: `docs/SESSION-HANDOFF.md` را اول بخوان
 
 ## چی کار می‌کنه؟
 
@@ -63,11 +64,12 @@ for f in tgcloud/schema.js tgcloud/lib/*.js tgcloud/handlers/*.js tgcloud/endpoi
 independent brand and architecture. Send a file, photo, PDF, video, audio,
 text, or link; the bot detects its type and offers the relevant tools.
 
-v1.1 ships a Telegram Serverless gateway (revision 21) with 229 instant
+v1.1 ships a Telegram Serverless gateway (revision 23, dynamic reply keyboard, smart defaults, next-step suggestions) with 229 instant
 tools, a VM worker with 113 processing engines (image, PDF, media, data,
 business documents), Persian/Jalali infrastructure, mandatory channel
 membership, job queue with progress and cancel, favorites, history, search,
-and inline mode. Coverage of the 552-tool catalog: 422 implemented,
-15 Mini App (Phase 2), 13 excluded, 9 secure local-only, 93 pending —
-see `docs/COVERAGE.md`. Phase 2 rebuilds the site experience as the bot's
-Mini App.
+and inline mode. Coverage of the 552-tool catalog: 513 implemented,
+15 Mini App (Phase 2), 13 excluded, 11 secure local-only, 0 pending —
+see `docs/COVERAGE.md`. Phase 2 rebuilds jellykit.site/tools faithfully as the bot's Mini App:
+Persian/English, on-phone processing, one shared catalog manifest mapping
+bot buttons and Mini App tools. Session continuation: docs/SESSION-HANDOFF.md.

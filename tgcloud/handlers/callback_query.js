@@ -2,7 +2,8 @@ import { api, db } from 'sdk';
 import { and, desc, eq } from 'sdk/db';
 import { favorites, inputs, jobs, settings } from '../schema.js';
 import { FILE_TOOLS, runTextTool } from '../lib/tools.js';
-import { categoriesKeyboard, categoryText, esc, favoritesText, HELP, historyText, jobCard, keyboard, KIND_LABEL, mainKeyboard, PARAM_OPTIONS, paramKeyboard, send, TOOL_TITLE, toolKeyboard, TOOLS_TEXT, WELCOME } from '../lib/ui.js';
+import { categoriesKeyboard, categoryText, esc, favoritesText, HELP, historyText, jobCard, keyboard, KIND_LABEL, PARAM_OPTIONS, paramKeyboard, replyKeyboard, send, TOOL_TITLE, toolKeyboard, TOOLS_TEXT, WELCOME } from '../lib/ui.js';
+import { getPref, getSetting, homeKeyboard, rememberTool, setPref, toolLabel } from '../lib/prefs.js';
 import { isMember, joinNag, resetJoinNag, sendJoin } from '../lib/membership.js';
 import { INSTANT_BY_ID, INSTANT_GROUPS, instantGroupsKeyboard, instantKeyboard, runInstant } from '../lib/instant.js';
 
@@ -11,7 +12,7 @@ const backKeyboard = () => keyboard([[{ text: '‹ بازگشت', callback_data:
 export default async function (query) {
   const chatId = query.message?.chat?.id;
   const messageId = query.message?.message_id;
-  const data = query.data || '';
+  let data = query.data || '';
   if (data !== 'check:member' && !data.startsWith('fav:')) {
     await api.answerCallbackQuery({ callback_query_id: query.id }).catch(() => {});
   }
@@ -31,6 +32,11 @@ export default async function (query) {
     });
   }
 
+  async function bar(state, text) {
+    return api.sendMessage({ chat_id: chatId, text, reply_markup: replyKeyboard(state) }).catch(() => null);
+  }
+  const awaitBar = () => bar('await', '⌨️ منتظر ورودی‌ام؛ لغو یا بازگشت از دکمه‌های پایین.');
+
   if (data === 'check:member') {
    try {
     if (await isMember(query.from.id, { fresh: true })) {
@@ -39,10 +45,13 @@ export default async function (query) {
       await resetJoinNag(query.from.id);
       if (query.message?.photo) {
         await api.deleteMessage({ chat_id: chatId, message_id: messageId }).catch(() => {});
-        return api.sendMessage({ chat_id: chatId, text: WELCOME,
-          parse_mode: 'HTML', reply_markup: mainKeyboard() });
+        await api.sendMessage({ chat_id: chatId, text: WELCOME,
+          parse_mode: 'HTML', reply_markup: replyKeyboard('main') });
+        return api.sendMessage({ chat_id: chatId, text: 'از کجا شروع کنیم؟',
+          reply_markup: await homeKeyboard(query.from.id) });
       }
-      return show(WELCOME, mainKeyboard());
+      await show(WELCOME, await homeKeyboard(query.from.id));
+      return bar('main', '⌨️ دکمه‌های پایین فعالن رفیق.');
     }
     await api.answerCallbackQuery({
       callback_query_id: query.id,
@@ -60,7 +69,10 @@ export default async function (query) {
     if (!query.message?.photo) await sendJoin(chatId);
     return;
   }
-  if (data === 'menu:home') return show(WELCOME, mainKeyboard());
+  if (data === 'menu:home') {
+    await show(WELCOME, await homeKeyboard(query.from.id));
+    return bar('main', '⌨️ دکمه‌های پایین فعالن رفیق.');
+  }
   if (data === 'menu:help') return show(HELP);
   if (data === 'menu:tools') return show(TOOLS_TEXT, categoriesKeyboard());
   if (data === 'menu:instant') return show('<b>ابزارهای سریع</b> 🧮\n\nیه دسته انتخاب کن:', instantGroupsKeyboard());
@@ -79,8 +91,9 @@ export default async function (query) {
     await db.delete(settings).where(eq(settings.key, key)).run().catch(() => {});
     await db.insert(settings).values({ key, value: JSON.stringify({
       tool: 'business.documents', params: { kind: data.slice(4) } }) }).run().catch(() => {});
-    return show('<b>سند کسب‌وکار</b> 🧾\n\nردیف‌ها رو این‌جوری بفرست:\n<code>فروشنده: فروشگاه من | خریدار: مشتری | شماره: ۱۲۳</code>\n<code>عنوان کالا | تعداد | قیمت تومان</code>\n<code>مالیات: ۱۰</code> (اختیاری)',
+    await show('<b>سند کسب‌وکار</b> 🧾\n\nردیف‌ها رو این‌جوری بفرست:\n<code>فروشنده: فروشگاه من | خریدار: مشتری | شماره: ۱۲۳</code>\n<code>عنوان کالا | تعداد | قیمت تومان</code>\n<code>مالیات: ۱۰</code> (اختیاری)',
       keyboard([[{ text: '‹ بازگشت', callback_data: 'menu:business' }]]));
+    return awaitBar();
   }
   if (data === 'menu:barcode') {
     return show('<b>بارکد و QR</b> 🏷\n\nیکی رو انتخاب کن:', keyboard([
@@ -104,8 +117,26 @@ export default async function (query) {
       ? 'اسم شبکه و رمز رو بفرست:\n<code>اسم شبکه | رمز</code>\n⚠️ هرکی QR رو اسکن کنه وصل می‌شه.'
       : choice === 'vcard' ? 'نام و شماره رو بفرست:\n<code>نام | شماره | ایمیل</code>'
       : 'متن یا عدد بارکد رو بفرست 🏷';
-    return show(`<b>${isQr ? 'ساخت QR' : 'ساخت بارکد'}</b>\n\n${prompt}`,
+    await show(`<b>${isQr ? 'ساخت QR' : 'ساخت بارکد'}</b>\n\n${prompt}`,
       keyboard([[{ text: '‹ بازگشت', callback_data: 'menu:barcode' }]]));
+    return awaitBar();
+  }
+  if (data.startsWith('recent:')) {
+    const toolId = data.slice(7);
+    if (INSTANT_BY_ID[toolId]) {
+      data = `inst:${toolId}`;
+    } else {
+      const cat = { image: 'image', pdf: 'pdf', video: 'video', audio: 'audio',
+        file: 'file', data: 'text', business: 'business', design: 'image',
+        qr: 'text', barcode: 'text', code: 'text', social: 'image',
+        security: 'text', gif: 'video' }[toolId.split('.')[0]] || 'file';
+      return show(`<b>${esc(toolLabel(toolId))}</b>\n\nفایل رو بفرست رفیق، دکمه‌ش خودش میاد 🙂`,
+        keyboard([
+          [{ text: '🧰 دسته ابزارها', callback_data: `cat:${cat}` },
+           { text: '🔍 جستجو', callback_data: 'menu:search' }],
+          [{ text: '🏠 منوی اصلی', callback_data: 'menu:home' }],
+        ]));
+    }
   }
   if (data.startsWith('igroup:')) {
     const groupId = data.slice(7);
@@ -115,20 +146,23 @@ export default async function (query) {
   }
   if (data.startsWith('inst:')) {
     const tool = INSTANT_BY_ID[data.slice(5)];
-    if (!tool) return show(WELCOME, mainKeyboard());
+    if (!tool) return show(WELCOME, await homeKeyboard(query.from.id));
     if (!tool.needsArgs) {
+      await rememberTool(query.from.id, tool.id);
       try {
         return show(`<b>${esc(tool.title)}</b>\n\n<code>${esc(runInstant(tool.id, '', ''))}</code>`,
           keyboard([[{ text: '⭐ محبوب کن', callback_data: `fav:${tool.id}` },
                      { text: '🏠 منوی اصلی', callback_data: 'menu:home' }]]));
       } catch { /* fall through to prompt */ }
     }
+    await rememberTool(query.from.id, tool.id);
     const key = `await_tool:${query.from.id}`;
     await db.delete(settings).where(eq(settings.key, key)).run().catch(() => {});
     await db.insert(settings).values({ key, value: tool.id }).run().catch(() => {});
-    return show(`<b>${esc(tool.title)}</b>\n\n${esc(tool.usage)}\n\nهمین‌جا بنویسش:`,
+    await show(`<b>${esc(tool.title)}</b>\n\n${esc(tool.usage)}\n\nهمین‌جا بنویسش:`,
       keyboard([[{ text: '‹ دسته‌ها', callback_data: 'menu:instant' },
                  { text: '🏠 منوی اصلی', callback_data: 'menu:home' }]]));
+    return awaitBar();
   }
   if (data.startsWith('cat:')) {
     return show(categoryText(data.slice(4)), keyboard([
@@ -140,7 +174,8 @@ export default async function (query) {
     const key = `await_search:${query.from.id}`;
     await db.delete(settings).where(eq(settings.key, key)).run().catch(() => {});
     await db.insert(settings).values({ key, value: '1' }).run().catch(() => {});
-    return show('<b>جستجوی ابزار</b> 🔍\n\nاسم ابزار رو همین‌جا بنویس؛\nمثلاً: فشرده، QR، تبدیل');
+    await show('<b>جستجوی ابزار</b> 🔍\n\nاسم ابزار رو همین‌جا بنویس؛\nمثلاً: فشرده، QR، تبدیل');
+    return awaitBar();
   }
   if (data.startsWith('fav:')) {
     const toolId = data.slice(4);
@@ -162,7 +197,8 @@ export default async function (query) {
   if (data === 'awaitcancel') {
     const key = `await_second:${query.from.id}`;
     await db.delete(settings).where(eq(settings.key, key)).run().catch(() => {});
-    return show(WELCOME, mainKeyboard());
+    await show(WELCOME, await homeKeyboard(query.from.id));
+    return bar('main', '⌨️ دکمه‌های پایین فعالن رفیق.');
   }
   if (data.startsWith('cancel:')) {
     const jobId = Number(data.slice(7));
@@ -178,7 +214,7 @@ export default async function (query) {
   if (data.startsWith('back:')) {
     const input = await db.select().from(inputs)
       .where(eq(inputs.id, Number(data.slice(5)))).get().catch(() => null);
-    if (!input || input.owner_telegram_id !== query.from.id) return show(WELCOME, mainKeyboard());
+    if (!input || input.owner_telegram_id !== query.from.id) return show(WELCOME, await homeKeyboard(query.from.id));
     const tools = FILE_TOOLS[input.kind] || FILE_TOOLS.file;
     return show(`<b>${esc(input.file_name || 'فایل')}</b>\n${KIND_LABEL[input.kind] || 'فایل'}\n\nچیکارش کنم؟`,
       toolKeyboard(tools, input.id));
@@ -186,16 +222,65 @@ export default async function (query) {
   if (data === 'menu:favorites') {
     const rows = await db.select().from(favorites)
       .where(eq(favorites.owner_telegram_id, query.from.id)).all().catch(() => []);
-    return show(favoritesText(rows.map((r) => INSTANT_BY_ID[r.tool_id]
-      ? { ...r, tool_id: INSTANT_BY_ID[r.tool_id].title } : r)));
+    if (!rows.length) {
+      return show(favoritesText([]), keyboard([
+        [{ text: '🧰 ابزارها', callback_data: 'menu:tools' },
+         { text: '🔍 جستجو', callback_data: 'menu:search' }],
+        [{ text: '🏠 منوی اصلی', callback_data: 'menu:home' }],
+      ]));
+    }
+    const btns = rows.slice(0, 10).map((r) => ({
+      text: `⭐ ${toolLabel(r.tool_id)}`, callback_data: `recent:${r.tool_id}` }));
+    const kb = [];
+    for (let k = 0; k < btns.length; k += 2) kb.push(btns.slice(k, k + 2));
+    kb.push([{ text: '🏠 منوی اصلی', callback_data: 'menu:home' }]);
+    return show(favoritesText(rows.map((r) => ({ ...r, tool_id: toolLabel(r.tool_id) }))),
+      keyboard(kb));
   }
   if (data === 'menu:history') {
     const rows = await db.select().from(jobs)
       .where(eq(jobs.owner_telegram_id, query.from.id))
       .orderBy(desc(jobs.created_at)).limit(10).all().catch(() => []);
-    return show(historyText(rows));
+    if (!rows.length) {
+      return show(historyText([]), keyboard([
+        [{ text: '🧰 ابزارها', callback_data: 'menu:tools' },
+         { text: '🧮 ماشین‌حساب سریع', callback_data: 'menu:instant' }],
+        [{ text: '🏠 منوی اصلی', callback_data: 'menu:home' }],
+      ]));
+    }
+    const seen = new Set();
+    const btns = [];
+    for (const r of rows) {
+      if (seen.has(r.tool_id)) continue;
+      seen.add(r.tool_id);
+      btns.push({ text: `🕘 ${toolLabel(r.tool_id)}`, callback_data: `recent:${r.tool_id}` });
+      if (btns.length >= 4) break;
+    }
+    const kb = [];
+    for (let k = 0; k < btns.length; k += 2) kb.push(btns.slice(k, k + 2));
+    kb.push([{ text: '🏠 منوی اصلی', callback_data: 'menu:home' }]);
+    return show(historyText(rows), keyboard(kb));
   }
 
+  if (data.startsWith('next:')) {
+    const [, jobIdRaw, ...rest] = data.split(':');
+    const nextTool = rest.join(':');
+    const prevJob = await db.select().from(jobs)
+      .where(eq(jobs.id, Number(jobIdRaw))).get().catch(() => null);
+    let output = null;
+    try { output = JSON.parse(await getSetting(`output:${jobIdRaw}`) || 'null'); } catch { output = null; }
+    if (!prevJob || prevJob.owner_telegram_id !== query.from.id || !output?.file_id || !nextTool) {
+      return show('<b>نشد</b>\n\nخروجی کار قبلی دیگه در دسترس نیست رفیق؛ فایل رو دوباره بفرست.',
+        keyboard([[{ text: '🏠 منوی اصلی', callback_data: 'menu:home' }]]));
+    }
+    const [row] = await db.insert(inputs).values({
+      owner_telegram_id: query.from.id, chat_id: chatId,
+      kind: output.kind || 'file', file_id: output.file_id,
+      file_name: output.file_name || null, file_size: output.file_size || null,
+      mime_type: output.mime_type || null,
+    }).returning().run();
+    data = `tool:${row.id}:${nextTool}`;
+  }
   const match = data.match(/^(tool|run):(\d+):(.+?)(?::(\d+))?$/);
   if (!match) return;
   const inputId = Number(match[2]);
@@ -206,12 +291,17 @@ export default async function (query) {
     return show('<b>نشد</b>\n\nاین ورودی دیگه در دسترس نیست؛ دوباره بفرستش.');
   }
 
+  if (match[1] === 'run' && paramIndex != null && PARAM_OPTIONS[toolId]?.[1]?.[paramIndex]) {
+    await setPref(query.from.id, toolId, PARAM_OPTIONS[toolId][1][paramIndex][1]);
+  }
+  await rememberTool(query.from.id, toolId);
   if (match[1] === 'tool' && toolId === 'image.meme_caption') {
     const key = `await_meme:${query.from.id}`;
     await db.delete(settings).where(eq(settings.key, key)).run().catch(() => {});
     await db.insert(settings).values({ key, value: String(input.id) }).run().catch(() => {});
-    return show('<b>میم و متن روی عکس</b> 😄\n\nمتن رو بفرست.\nبرای بالا و پایین، با | جداشون کن:\n<code>متن بالا | متن پایین</code>',
+    await show('<b>میم و متن روی عکس</b> 😄\n\nمتن رو بفرست.\nبرای بالا و پایین، با | جداشون کن:\n<code>متن بالا | متن پایین</code>',
       keyboard([[{ text: '‹ بازگشت', callback_data: `back:${input.id}` }]]));
+    return awaitBar();
   }
   const AWAIT_PDF = {
     'pdf.header_footer': 'سربرگ و پابرگ رو با | بفرست:\n<code>سربرگ | پابرگ صفحه {page}</code>',
@@ -237,15 +327,17 @@ export default async function (query) {
     await db.delete(settings).where(eq(settings.key, key)).run().catch(() => {});
     await db.insert(settings).values({ key,
       value: JSON.stringify({ input: input.id, tool: toolId, params }) }).run().catch(() => {});
-    return show(`<b>${esc(TOOL_TITLE[toolId] || toolId)}</b>\n\nفایل اول رو گرفتم ✅\n${TWO_FILE[toolId]}`,
+    await show(`<b>${esc(TOOL_TITLE[toolId] || toolId)}</b>\n\nفایل اول رو گرفتم ✅\n${TWO_FILE[toolId]}`,
       keyboard([[{ text: '🚫 بی‌خیال', callback_data: 'awaitcancel' }]]));
+    return awaitBar();
   }
   if (match[1] === 'tool' && AWAIT_PDF[toolId]) {
     const key = `await_pdf:${query.from.id}`;
     await db.delete(settings).where(eq(settings.key, key)).run().catch(() => {});
     await db.insert(settings).values({ key, value: JSON.stringify({ input: input.id, tool: toolId, params: {} }) }).run().catch(() => {});
-    return show(`<b>${esc(TOOL_TITLE[toolId] || toolId)}</b>\n\n${AWAIT_PDF[toolId]}`,
+    await show(`<b>${esc(TOOL_TITLE[toolId] || toolId)}</b>\n\n${AWAIT_PDF[toolId]}`,
       keyboard([[{ text: '‹ بازگشت', callback_data: `back:${input.id}` }]]));
+    return awaitBar();
   }
   if (match[1] === 'run' && toolId === 'pdf.organize') {
     const chosen = PARAM_OPTIONS[toolId][1][paramIndex][1];
@@ -253,8 +345,9 @@ export default async function (query) {
       const key = `await_pdf:${query.from.id}`;
       await db.delete(settings).where(eq(settings.key, key)).run().catch(() => {});
       await db.insert(settings).values({ key, value: JSON.stringify({ input: input.id, tool: toolId, params: chosen }) }).run().catch(() => {});
-      return show('<b>مرتب‌سازی صفحه‌های PDF</b>\n\nشماره صفحه‌ها رو بفرست؛ مثلاً:\n<code>۱-۳,۵</code>\nبرای ترتیب دلخواه: <code>۳,۱,۲</code>',
+      await show('<b>مرتب‌سازی صفحه‌های PDF</b>\n\nشماره صفحه‌ها رو بفرست؛ مثلاً:\n<code>۱-۳,۵</code>\nبرای ترتیب دلخواه: <code>۳,۱,۲</code>',
         keyboard([[{ text: '‹ بازگشت', callback_data: `back:${input.id}` }]]));
+      return awaitBar();
     }
   }
   const AWAIT_TEXT = {
@@ -265,8 +358,9 @@ export default async function (query) {
     await db.delete(settings).where(eq(settings.key, key)).run().catch(() => {});
     await db.insert(settings).values({ key, value: JSON.stringify({
       input: input.id, tool: toolId, params: {}, field: AWAIT_TEXT[toolId][1] }) }).run().catch(() => {});
-    return show(`<b>${esc(TOOL_TITLE[toolId] || toolId)}</b>\n\n${AWAIT_TEXT[toolId][0]}`,
+    await show(`<b>${esc(TOOL_TITLE[toolId] || toolId)}</b>\n\n${AWAIT_TEXT[toolId][0]}`,
       keyboard([[{ text: '‹ بازگشت', callback_data: `back:${input.id}` }]]));
+    return awaitBar();
   }
   if (match[1] === 'run' && toolId === 'data.transform') {
     const chosen = PARAM_OPTIONS[toolId][1][paramIndex][1];
@@ -275,16 +369,22 @@ export default async function (query) {
       await db.delete(settings).where(eq(settings.key, key)).run().catch(() => {});
       await db.insert(settings).values({ key, value: JSON.stringify({
         input: input.id, tool: toolId, params: chosen, field: 'value' }) }).run().catch(() => {});
-      return show(chosen.mode === 'filter'
+      await show(chosen.mode === 'filter'
         ? '<b>فیلتر داده</b>\n\nمقداری که توی ستون اول دنبالش بگردم رو بفرست:'
         : '<b>تقسیم ستون</b>\n\nجداکننده رو بفرست؛ مثلاً فاصله یا «-»:',
         keyboard([[{ text: '‹ بازگشت', callback_data: `back:${input.id}` }]]));
+      return awaitBar();
     }
   }
   if (match[1] === 'tool' && PARAM_OPTIONS[toolId]) {
-    const [prompt] = PARAM_OPTIONS[toolId];
-    return show(`<b>${esc(TOOL_TITLE[toolId] || toolId)}</b>\n\n${prompt}`,
-      paramKeyboard(input.id, toolId));
+    const [prompt, options] = PARAM_OPTIONS[toolId];
+    const pref = await getPref(query.from.id, toolId);
+    const selected = pref
+      ? options.findIndex(([, params]) => JSON.stringify(params) === JSON.stringify(pref))
+      : -1;
+    const note = selected >= 0 ? '\n\n✓ انتخاب قبلیت رو یادم مونده؛ همونو بزن یا عوضش کن.' : '';
+    return show(`<b>${esc(TOOL_TITLE[toolId] || toolId)}</b>\n\n${prompt}${note}`,
+      paramKeyboard(input.id, toolId, selected));
   }
 
   if (input.text_value != null && !['qr.generate', 'pdf.from_text', 'code.to_image', 'business.documents', 'data.json_tools'].includes(toolId)) {

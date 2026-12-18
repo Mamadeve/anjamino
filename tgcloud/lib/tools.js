@@ -1,4 +1,4 @@
-import { INSTANT_BY_ID, INSTANT_CATALOG, runInstant } from './instant.js';
+import { INSTANT_BY_ID, INSTANT_CATALOG, INSTANT_GROUPS, runInstant } from './instant.js';
 
 const TRACKING = new Set(['fbclid', 'gclid', 'dclid', 'msclkid', 'igshid', 'mc_cid', 'mc_eid']);
 
@@ -271,8 +271,26 @@ export const SEARCH_CATALOG = [
   ['design.pattern_image', '🎨 ساخت الگو', 'pattern پترن خال راه‌راه'], 
   ...INSTANT_CATALOG,
 ];
+const GROUP_LABEL = {
+  image: '📷 عکس', pdf: '📄 PDF', video: '🎬 ویدیو', audio: '🎵 صدا',
+  file: '📦 فایل', data: '🧑‍💻 داده', business: '🧾 کسب‌وکار',
+  design: '🎨 طراحی', social: '📱 شبکه اجتماعی', security: '🛡 امنیت و حریم',
+  qr: '🏷 بارکد و QR', barcode: '🏷 بارکد و QR', code: '🧑‍💻 توسعه‌دهنده',
+  text: '📝 متن', dev: '🧑‍💻 توسعه‌دهنده', calc: '🧮 ماشین‌حساب',
+  finance: '💰 مالی و کسب‌وکار', date: '📅 تاریخ و زمان', random: '🎲 شانسی',
+  gif: '🎬 ویدیو',
+};
+export function searchGroup(toolId) {
+  const instant = INSTANT_BY_ID[toolId];
+  if (instant) {
+    const group = INSTANT_GROUPS.find(([id]) => id === instant.group);
+    if (group) return group[1];
+  }
+  return GROUP_LABEL[String(toolId).split('.')[0]] || '🧰 ابزارها';
+}
 export function searchTools(query) {
-  const q = String(query || '').trim().toLowerCase();
+  const q = String(query || '').trim().toLowerCase()
+    .replace(/ي/g, 'ی').replace(/ك/g, 'ک');
   if (!q) return [];
   const seen = new Set();
   return SEARCH_CATALOG.filter(([id, title, aliases]) => {
@@ -281,5 +299,6 @@ export function searchTools(query) {
       || String(aliases || '').toLowerCase().includes(q);
     if (hit) seen.add(id);
     return hit;
-  }).slice(0, 12);
+  }).slice(0, 12)
+    .map(([id, title, aliases]) => [id, title, aliases, searchGroup(id), Boolean(INSTANT_BY_ID[id])]);
 }

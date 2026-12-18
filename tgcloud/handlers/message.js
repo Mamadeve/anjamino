@@ -2,15 +2,17 @@ import { api, db } from 'sdk';
 import { desc, eq } from 'sdk/db';
 import { favorites, inputs, jobs, settings, users } from '../schema.js';
 import { detectFile, detectText, FILE_TOOLS, runTextTool, searchTools, TEXT_TOOLS } from '../lib/tools.js';
-import { esc, favoritesText, formatSize, HELP, historyText, jobCard, KIND_LABEL, mainKeyboard, send, sendCard, toolKeyboard, TOOLS_TEXT, WELCOME } from '../lib/ui.js';
+import { categoriesKeyboard, esc, favoritesText, formatSize, HELP, historyText, jobCard, keyboard, KIND_LABEL, REPLY_ACTIONS, replyKeyboard, searchCard, send, sendCard, toolKeyboard, TOOLS_TEXT, WELCOME } from '../lib/ui.js';
+import { homeKeyboard, rememberTool, toolLabel } from '../lib/prefs.js';
 import { isMember, sendJoin } from '../lib/membership.js';
 import { INSTANT_BY_ID, INSTANT_GROUPS, instantGroupsKeyboard, instantKeyboard, runInstant } from '../lib/instant.js';
 
-const instantResult = (chatId, tool, input, args) => {
+const instantResult = async (chatId, tool, input, args, userId) => {
+  if (userId) await rememberTool(userId, tool.id);
   try {
-    return send(chatId, runInstant(tool.id, input, args));
+    return send(chatId, runInstant(tool.id, input, args), replyKeyboard('main'));
   } catch (err) {
-    return send(chatId, `❌ نشد رفیق.\n${err?.message || tool.usage}`);
+    return send(chatId, `❌ نشد رفیق.\n${err?.message || tool.usage}`, replyKeyboard('main'));
   }
 };
 
@@ -30,9 +32,16 @@ export default async function (message) {
   if (!message?.chat || !message?.from) return;
   const chatId = message.chat.id;
   await ensureUser(message.from);
-  const text = (message.text || '').trim();
+  let text = (message.text || '').trim();
   if (!(await isMember(message.from.id))) {
     return sendJoin(chatId);
+  }
+  // ضربه روی کیبورد پاسخ = دستور؛ حالت انتظار قبلی پاک می‌شود.
+  if (REPLY_ACTIONS[text]) {
+    if (REPLY_ACTIONS[text] !== '/cancel') for (const prefix of ['await_tool', 'await_text', 'await_meme', 'await_pdf', 'await_search', 'await_second']) {
+      await db.delete(settings).where(eq(settings.key, `${prefix}:${message.from.id}`)).run().catch(() => {});
+    }
+    text = REPLY_ACTIONS[text];
   }
 
   if (text && !text.startsWith('/')) {
@@ -40,7 +49,7 @@ export default async function (message) {
     const waitingTool = await db.select().from(settings).where(eq(settings.key, toolKey)).get().catch(() => null);
     if (waitingTool?.value && INSTANT_BY_ID[waitingTool.value]) {
       await db.delete(settings).where(eq(settings.key, toolKey)).run().catch(() => {});
-      return instantResult(chatId, INSTANT_BY_ID[waitingTool.value], '', text);
+      return instantResult(chatId, INSTANT_BY_ID[waitingTool.value], '', text, message.from.id);
     }
     const textKey = `await_text:${message.from.id}`;
     const waitingText = await db.select().from(settings).where(eq(settings.key, textKey)).get().catch(() => null);
@@ -131,16 +140,9 @@ export default async function (message) {
     const waiting = await db.select().from(settings).where(eq(settings.key, key)).get().catch(() => null);
     if (waiting) {
       await db.delete(settings).where(eq(settings.key, key)).run().catch(() => {});
-      const found = searchTools(text);
-      if (!found.length) return sendCard(chatId, 'ابزاری با این اسم پیدا نشد رفیق.', mainKeyboard());
-      const rows = [];
-      for (let k = 0; k < found.length; k += 2) {
-        rows.push(found.slice(k, k + 2).map(([id, t]) => INSTANT_BY_ID[id]
-          ? { text: t, callback_data: `inst:${id}` }
-          : { text: t, callback_data: 'menu:tools' }));
-      }
-      rows.push([{ text: '🏠 منوی اصلی', callback_data: 'menu:home' }]);
-      return sendCard(chatId, '<b>ابزارهای پیدا‌شده</b> 🔍\n\nیکی رو انتخاب کن:', { inline_keyboard: rows });
+      const [html, kb] = searchCard(searchTools(text), text);
+      await sendCard(chatId, html, kb);
+      return send(chatId, '⌨️ از دکمه‌های پایین هم می‌تونی ادامه بدی.', replyKeyboard('main'));
     }
   }
   if (text.startsWith('/qr')) {
@@ -239,7 +241,7 @@ export default async function (message) {
       await db.delete(settings).where(eq(settings.key, key)).run().catch(() => {});
       await db.insert(settings).values({ key,
         value: JSON.stringify({ tool: 'business.documents', params: { kind } }) }).run().catch(() => {});
-      return sendCard(chatId, '<b>سند کسب‌وکار</b> 🧾\n\nردیف‌ها رو این‌جوری بفرست:\n<code>فروشنده: فروشگاه من | خریدار: مشتری | شماره: ۱۲۳</code>\n<code>عنوان کالا | تعداد | قیمت تومان</code>\n<code>مالیات: ۱۰</code> (اختیاری)');
+      return sendCard(chatId, '<b>سند کسب‌وکار</b> 🧾\n\nردیف‌ها رو این‌جوری بفرست:\n<code>فروشنده: فروشگاه من | خریدار: مشتری | شماره: ۱۲۳</code>\n<code>عنوان کالا | تعداد | قیمت تومان</code>\n<code>مالیات: ۱۰</code> (اختیاری)', replyKeyboard('await'));
     }
     const [row] = await db.insert(inputs).values({
       owner_telegram_id: message.from.id, chat_id: chatId, kind: 'text', text_value: payload,
@@ -264,7 +266,7 @@ export default async function (message) {
       await db.delete(settings).where(eq(settings.key, key)).run().catch(() => {});
       await db.insert(settings).values({ key,
         value: JSON.stringify({ tool: 'barcode.generate', params: { kind: 'code128' } }) }).run().catch(() => {});
-      return send(chatId, 'متن یا عدد بارکد رو بفرست 🏷');
+      return send(chatId, 'متن یا عدد بارکد رو بفرست 🏷', replyKeyboard('await'));
     }
     const digits = payload.replace(/\D/g, '');
     const kind = digits.length === 12 || digits.length === 13 ? 'ean13'
@@ -295,7 +297,7 @@ export default async function (message) {
         value: JSON.stringify({ tool: 'qr.wifi_vcard', params: { mode } }) }).run().catch(() => {});
       return send(chatId, mode === 'wifi'
         ? 'اسم شبکه و رمز رو بفرست:\nاسم شبکه | رمز\n⚠️ رمز وای‌فای رو فقط وقتی بفرست که QR رو برای خودت می‌خوای.'
-        : 'نام و شماره رو بفرست:\nنام | شماره | ایمیل');
+        : 'نام و شماره رو بفرست:\nنام | شماره | ایمیل', replyKeyboard('await'));
     }
     const [row] = await db.insert(inputs).values({
       owner_telegram_id: message.from.id, chat_id: chatId, kind: 'text', text_value: payload,
@@ -330,46 +332,80 @@ export default async function (message) {
       return send(chatId, 'اسم ابزار رو بنویس رفیق؛ مثلاً: /tool calc.percent ۲۵ ۲۰۰\nبا /search پیداش کن.');
     }
     if (!argParts.length && tool.needsArgs) return send(chatId, `${tool.title}\n${tool.usage}`);
-    return instantResult(chatId, tool, '', argParts.join(' '));
+    return instantResult(chatId, tool, '', argParts.join(' '), message.from.id);
   }
-  if (text.startsWith('/start')) return sendCard(chatId, WELCOME, mainKeyboard());
-  if (text.startsWith('/help')) return sendCard(chatId, HELP, mainKeyboard());
-  if (text.startsWith('/tools')) return sendCard(chatId, TOOLS_TEXT, mainKeyboard());
+  if (text.startsWith('/start')) {
+    await sendCard(chatId, WELCOME, replyKeyboard('main'));
+    return sendCard(chatId, 'از کجا شروع کنیم؟', await homeKeyboard(message.from.id));
+  }
+  if (text.startsWith('/help')) return sendCard(chatId, HELP, await homeKeyboard(message.from.id));
+  if (text.startsWith('/tools')) return sendCard(chatId, TOOLS_TEXT, categoriesKeyboard());
   if (text.startsWith('/search')) {
     const query = text.slice('/search'.length).trim();
-    if (!query) return send(chatId, 'اسم ابزار رو بعد از دستور بنویس؛ مثلاً: /search فشرده');
-    const found = searchTools(query);
-    if (!found.length) return send(chatId, 'ابزاری با این اسم پیدا نشد رفیق.');
-    const rows = [];
-    for (let k = 0; k < found.length; k += 2) {
-      rows.push(found.slice(k, k + 2).map(([id, t]) => INSTANT_BY_ID[id]
-        ? { text: t, callback_data: `inst:${id}` }
-        : { text: t, callback_data: 'menu:tools' }));
+    if (!query) {
+      const key = `await_search:${message.from.id}`;
+      await db.delete(settings).where(eq(settings.key, key)).run().catch(() => {});
+      await db.insert(settings).values({ key, value: '1' }).run().catch(() => {});
+      return sendCard(chatId, '<b>جستجوی ابزار</b> 🔍\n\nاسم ابزار رو همین‌جا بنویس؛\nمثلاً: فشرده، QR، فاکتور', replyKeyboard('await'));
     }
-    return sendCard(chatId, '<b>ابزارهای پیدا‌شده</b> 🔍\n\nیکی رو انتخاب کن:', { inline_keyboard: rows });
+    const [html, kb] = searchCard(searchTools(query), query);
+    return sendCard(chatId, html, kb);
   }
   if (text === '/uuid') return send(chatId, runTextTool('dev.uuid', ''));
   if (text === '/password') return send(chatId, runTextTool('dev.password', ''));
   if (text.startsWith('/favorites')) {
     const rows = await db.select().from(favorites)
       .where(eq(favorites.owner_telegram_id, message.from.id)).all().catch(() => []);
-    return sendCard(chatId, favoritesText(rows));
+    if (!rows.length) {
+      return sendCard(chatId, favoritesText([]), keyboard([
+        [{ text: '🧰 ابزارها', callback_data: 'menu:tools' },
+         { text: '🔍 جستجو', callback_data: 'menu:search' }],
+        [{ text: '🏠 منوی اصلی', callback_data: 'menu:home' }],
+      ]));
+    }
+    const btns = rows.slice(0, 10).map((r) => ({
+      text: `⭐ ${toolLabel(r.tool_id)}`, callback_data: `recent:${r.tool_id}` }));
+    const kb = [];
+    for (let k = 0; k < btns.length; k += 2) kb.push(btns.slice(k, k + 2));
+    kb.push([{ text: '🏠 منوی اصلی', callback_data: 'menu:home' }]);
+    return sendCard(chatId,
+      favoritesText(rows.map((r) => ({ ...r, tool_id: toolLabel(r.tool_id) }))), keyboard(kb));
   }
   if (text.startsWith('/history')) {
     const rows = await db.select().from(jobs)
       .where(eq(jobs.owner_telegram_id, message.from.id))
       .orderBy(desc(jobs.created_at)).limit(10).all().catch(() => []);
-    return sendCard(chatId, historyText(rows));
+    if (!rows.length) {
+      return sendCard(chatId, historyText([]), keyboard([
+        [{ text: '🧰 ابزارها', callback_data: 'menu:tools' },
+         { text: '🧮 ماشین‌حساب سریع', callback_data: 'menu:instant' }],
+        [{ text: '🏠 منوی اصلی', callback_data: 'menu:home' }],
+      ]));
+    }
+    const seen = new Set(); const btns = [];
+    for (const r of rows) {
+      if (seen.has(r.tool_id)) continue;
+      seen.add(r.tool_id);
+      btns.push({ text: `🕘 ${toolLabel(r.tool_id)}`, callback_data: `recent:${r.tool_id}` });
+      if (btns.length >= 4) break;
+    }
+    const kb = [];
+    for (let k = 0; k < btns.length; k += 2) kb.push(btns.slice(k, k + 2));
+    kb.push([{ text: '🏠 منوی اصلی', callback_data: 'menu:home' }]);
+    return sendCard(chatId, historyText(rows), keyboard(kb));
   }
   if (text.startsWith('/cancel')) {
     const recent = await db.select().from(jobs)
       .where(eq(jobs.owner_telegram_id, message.from.id))
       .orderBy(desc(jobs.created_at)).limit(10).all().catch(() => []);
     const active = recent.find((r) => ['queued', 'processing', 'uploading'].includes(r.status));
-    const awaitKey = `await_second:${message.from.id}`;
-    const awaiting = await db.select().from(settings).where(eq(settings.key, awaitKey)).get().catch(() => null);
-    if (awaiting) await db.delete(settings).where(eq(settings.key, awaitKey)).run().catch(() => {});
-    if (!active) return send(chatId, awaiting ? 'لغو شد 🚫' : 'کاری در حال انجام نیست رفیق.');
+    let awaiting = false;
+    for (const prefix of ['await_tool', 'await_text', 'await_meme', 'await_pdf', 'await_search', 'await_second']) {
+      const key = `${prefix}:${message.from.id}`;
+      const row = await db.select().from(settings).where(eq(settings.key, key)).get().catch(() => null);
+      if (row) { awaiting = true; await db.delete(settings).where(eq(settings.key, key)).run().catch(() => {}); }
+    }
+    if (!active) return send(chatId, awaiting ? 'لغو شد 🚫' : 'کاری در حال انجام نیست رفیق.', replyKeyboard('main'));
     await db.update(jobs).set({ status: 'cancelled' }).where(eq(jobs.id, active.id)).run().catch(() => {});
     if (active.status_message_id) {
       await api.editMessageText({ chat_id: active.chat_id || chatId,
@@ -377,7 +413,7 @@ export default async function (message) {
         text: jobCard({ id: active.id, toolId: active.tool_id, stage: 'cancelled', percent: 0 }),
       }).catch(() => {});
     }
-    return send(chatId, 'لغو شد 🚫');
+    return send(chatId, 'لغو شد 🚫', replyKeyboard('main'));
   }
 
   const detected = detectFile(message);
@@ -416,11 +452,12 @@ export default async function (message) {
     }
     const tools = FILE_TOOLS[detected.kind] || FILE_TOOLS.file;
     const size = formatSize(detected.file.file_size);
-    return sendCard(
+    await sendCard(
       chatId,
       `<b>${esc(detected.name)}</b>\n${KIND_LABEL[detected.kind] || 'فایل'}${size ? ` · ${size}` : ''}\n\nچیکارش کنم؟`,
       toolKeyboard(tools, row.id),
     );
+    return send(chatId, '⌨️ ابزار رو از بالا انتخاب کن، یا از دکمه‌های پایین ادامه بده.', replyKeyboard('file'));
   }
 
   if (text) {
@@ -438,8 +475,10 @@ export default async function (message) {
       : kind === 'url'
         ? [['dev.url_clean', '🧹 حذف پارامتر تبلیغاتی'], ...TEXT_TOOLS.slice(0, 4)]
         : [['qr.generate', '🔳 ساخت QR'], ['pdf.from_text', '📄 ساخت PDF از متن'], ...TEXT_TOOLS];
-    return sendCard(chatId, `<b>${KIND_LABEL[kind] || 'متن'}</b> رو گرفتم.\n\nچیکارش کنم؟`, toolKeyboard(tools, row.id));
+    await sendCard(chatId, `<b>${KIND_LABEL[kind] || 'متن'}</b> رو گرفتم.\n\nچیکارش کنم؟`, toolKeyboard(tools, row.id));
+    return send(chatId, '⌨️ ابزار رو از بالا انتخاب کن، یا از دکمه‌های پایین ادامه بده.', replyKeyboard('file'));
   }
 
-  return sendCard(chatId, WELCOME, mainKeyboard());
+  await sendCard(chatId, WELCOME, replyKeyboard('main'));
+  return sendCard(chatId, 'از کجا شروع کنیم؟', await homeKeyboard(message.from.id));
 }

@@ -1,7 +1,7 @@
 import { api, db, EndpointError, InputFile } from 'sdk';
 import { and, asc, desc, eq, inArray, lt, or } from 'sdk/db';
 import { inputs, jobs, settings, uploadChunks, users } from '../schema.js';
-import { jobCard } from '../lib/ui.js';
+import { doneKeyboard, jobCard, replyKeyboard } from '../lib/ui.js';
 
 const DOWNLOAD_LIMIT = 20 * 1024 * 1024;
 const UPLOAD_LIMIT = 50 * 1024 * 1024;
@@ -53,22 +53,40 @@ async function editStatus(job, html, replyMarkup) {
     text: html, parse_mode: 'HTML',
     ...(replyMarkup ? { reply_markup: replyMarkup } : {}) }).catch(() => {});
 }
-async function jobFileName(job) {
+async function jobInput(job) {
   if (!job.input_id) return null;
-  const row = await db.select().from(inputs).where(eq(inputs.id, job.input_id)).get().catch(() => null);
-  return row?.file_name || null;
+  return db.select().from(inputs).where(eq(inputs.id, job.input_id)).get().catch(() => null);
+}
+async function jobOutput(job) {
+  const row = await db.select().from(settings)
+    .where(eq(settings.key, `output:${job.id}`)).get().catch(() => null);
+  try { return row?.value ? JSON.parse(row.value) : null; } catch { return null; }
+}
+function outputKind(name, mime) {
+  const ext = String(name || '').split('.').pop().toLowerCase();
+  const type = String(mime || '');
+  if (type === 'application/pdf' || ext === 'pdf') return 'pdf';
+  if (type.startsWith('image/') || ['jpg','jpeg','png','webp','gif','bmp','avif'].includes(ext)) return 'image';
+  if (type.startsWith('video/') || ['mp4','webm','mkv','mov'].includes(ext)) return 'video';
+  if (type.startsWith('audio/') || ['mp3','m4a','ogg','wav','flac'].includes(ext)) return 'audio';
+  if (['zip','rar','7z','tar','gz'].includes(ext)) return 'archive';
+  if (['csv','tsv'].includes(ext)) return 'data';
+  if (ext === 'svg') return 'svg';
+  if (['docx','pptx','xlsx','doc','ppt','odt','ods','odp','rtf','html','htm'].includes(ext)) return 'office';
+  return 'file';
 }
 async function showJob(job, stage, percent, note) {
+  const input = await jobInput(job);
   const buttons = stage === 'done'
-    ? { inline_keyboard: [[
-        { text: '⭐ محبوب کن', callback_data: `fav:${job.tool_id}` },
-        { text: '🏠 منوی اصلی', callback_data: 'menu:home' },
-      ]] }
+    ? doneKeyboard(job, input, await jobOutput(job))
     : stage === 'failed' || stage === 'cancelled'
-      ? { inline_keyboard: [[{ text: '🏠 منوی اصلی', callback_data: 'menu:home' }]] }
+      ? { inline_keyboard: [[
+          { text: '🔍 جستجوی ابزار', callback_data: 'menu:search' },
+          { text: '🏠 منوی اصلی', callback_data: 'menu:home' },
+        ]] }
       : { inline_keyboard: [[{ text: '🚫 لغو کار', callback_data: `cancel:${job.id}` }]] };
   await editStatus(job, jobCard({ id: job.id, toolId: job.tool_id,
-    fileName: await jobFileName(job), stage, percent, note }), buttons);
+    fileName: input?.file_name || null, stage, percent, note }), buttons);
 }
 
 export default async function (input) {
@@ -199,6 +217,19 @@ export default async function (input) {
     const file = new InputFile(bytes, name, { type: input.mime_type || 'application/octet-stream' });
     const sent = await api.sendDocument({ chat_id: job.chat_id, document: file,
       caption: String(input.caption || '').slice(0, 1000) });
+    const outFileId = sent?.document?.file_id;
+    if (outFileId) {
+      const outKey = `output:${job.id}`;
+      await db.delete(settings).where(eq(settings.key, outKey)).run().catch(() => {});
+      await db.insert(settings).values({ key: outKey, value: JSON.stringify({
+        file_id: outFileId,
+        file_name: sent.document.file_name || name,
+        mime_type: sent.document.mime_type || input.mime_type || null,
+        file_size: sent.document.file_size || size,
+        kind: outputKind(sent.document.file_name || name,
+          sent.document.mime_type || input.mime_type),
+      }) }).run().catch(() => {});
+    }
     await db.delete(uploadChunks).where(eq(uploadChunks.job_id, job.id)).run();
     return { ok: true, message_id: sent?.message_id || null };
   }
@@ -209,6 +240,9 @@ export default async function (input) {
     await db.update(jobs).set({ status: 'done', progress: 100, error: null, updated_at: nowSec() })
       .where(eq(jobs.id, job.id)).run();
     await showJob(job, 'done', 100, String(input.message_fa || '').slice(0, 300));
+    if (job.chat_id) await api.sendMessage({ chat_id: job.chat_id,
+      text: '✅ قدم بعدی رو از پیشنهادهای بالا یا دکمه‌های پایین انتخاب کن.',
+      reply_markup: replyKeyboard('done') }).catch(() => {});
     return { ok: true };
   }
 
@@ -220,6 +254,9 @@ export default async function (input) {
       .where(eq(jobs.id, job.id)).run();
     await db.delete(uploadChunks).where(eq(uploadChunks.job_id, job.id)).run().catch(() => {});
     await showJob(job, 'failed', job.progress || 0, message);
+    if (job.chat_id) await api.sendMessage({ chat_id: job.chat_id,
+      text: 'از دکمه‌های پایین دوباره تلاش کن رفیق.',
+      reply_markup: replyKeyboard('main') }).catch(() => {});
     return { ok: true };
   }
 

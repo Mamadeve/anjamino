@@ -52,18 +52,26 @@ export function toolKeyboard(tools, inputId) {
   return keyboard(rows);
 }
 
-export function mainKeyboard() {
-  return keyboard([
+export function mainKeyboard(recent = []) {
+  const rows = [
     [{ text: '🧰 ابزارها', callback_data: 'menu:tools' },
      { text: '🔍 جستجو', callback_data: 'menu:search' }],
-    [{ text: '⭐ محبوب‌ها', callback_data: 'menu:favorites' },
-     { text: '🕘 کارهای اخیر', callback_data: 'menu:history' }],
-    [{ text: '🧮 ماشین‌حساب و ابزار سریع', callback_data: 'menu:instant' },
+  ];
+  const recentRow = (recent || []).slice(0, 2).map(([toolId, title]) => ({
+    text: `🕘 ${String(title || toolId).slice(0, 28)}`,
+    callback_data: `recent:${toolId}`,
+  }));
+  if (recentRow.length) rows.push(recentRow);
+  rows.push(
+    [{ text: '🧮 ماشین‌حساب سریع', callback_data: 'menu:instant' },
+     { text: '🧾 فاکتور', callback_data: 'menu:business' }],
+    [{ text: '🏷 بارکد و QR', callback_data: 'menu:barcode' },
+     { text: '⭐ محبوب‌ها', callback_data: 'menu:favorites' }],
+    [{ text: '🕘 کارهای اخیر', callback_data: 'menu:history' },
      { text: '❓ راهنما', callback_data: 'menu:help' }],
-    [{ text: '🧾 فاکتور و سند', callback_data: 'menu:business' },
-     { text: '🏷 بارکد و QR', callback_data: 'menu:barcode' }],
     [{ text: '📣 کانال', url: 'https://t.me/mamadeve' }],
-  ]);
+  );
+  return keyboard(rows);
 }
 
 export const WELCOME = `<b>انجامینو</b> 🧰
@@ -76,7 +84,8 @@ export const HELP = `<b>راهنما</b>
 
 ۱. فایل یا متن رو بفرست.
 ۲. از دکمه‌ها انتخاب کن.
-۳. نتیجه همین‌جا برمی‌گرده.
+۳. نتیجه همین‌جا برمی‌گرده و قدم بعدی رو هم پیشنهاد می‌دم.
+۴. انتخاب‌های قبلیت، مثل کیفیت و فرمت، یادم می‌مونه.
 
 /tools ابزارها
 /calc ماشین‌حساب و ابزارهای سریع
@@ -88,7 +97,11 @@ export const HELP = `<b>راهنما</b>
 /synth ساخت صدا (تن، نویز، مترونوم…)
 /invoice ساخت فاکتور و سند کسب‌وکار
 /barcode ساخت بارکد · /wifiqr QR وای‌فای
-/cancel لغو کار در حال انجام`;
+/cancel لغو کار در حال انجام
+
+نکته: اسم ابزار رو توی جستجو بنویس؛ نتیجه‌ها دسته‌بندی‌شده میان.
+دکمه‌های پایین صفحه هم با وضعیتت عوض می‌شن؛ از اونجا سریع کنترل کن.
+ابزارهای اخیرت هم بالای منوی اصلی میان تا سریع پیداشون کنی.`;
 
 export const TOOLS_TEXT = `<b>ابزارها</b>
 
@@ -179,7 +192,7 @@ const STAGE_LABEL = {
 
 export function historyText(rows) {
   if (!rows.length) {
-    return '<b>کارهای اخیر</b> 🕘\n\nهنوز کاری انجام ندادیم.\nیه فایل یا متن بفرست.';
+    return '<b>کارهای اخیر</b> 🕘\n\nهنوز کاری با هم انجام ندادیم رفیق 🙂\nیه عکس، PDF، ویدیو یا متن بفرست تا شروع کنیم.';
   }
   const lines = rows.map((r) => {
     const title = TOOL_TITLE[r.tool_id] || 'انجام کار';
@@ -191,7 +204,7 @@ export function historyText(rows) {
 
 export function favoritesText(rows) {
   if (!rows.length) {
-    return '<b>محبوب‌ها</b> ⭐\n\nهنوز ابزاری رو محبوب نکردی.';
+    return '<b>محبوب‌ها</b> ⭐\n\nهنوز ابزاری رو محبوب نکردی رفیق 🙂\nبعد از انجام هر کار، دکمه «⭐ محبوب کن» رو بزن تا اینجا نگهش دارم.';
   }
   return '<b>محبوب‌ها</b> ⭐\n\n'
     + rows.map((r) => `⭐ ${esc(TOOL_TITLE[r.tool_id] || r.tool_id)}`).join('\n');
@@ -413,12 +426,19 @@ PARAM_OPTIONS['design.pattern_image'] = ['کدوم الگو؟', [
   ['▦ شبکه‌ای', { mode: 'grid' }], ['🏁 شطرنجی', { mode: 'checker' }], ['↗️ مورب', { mode: 'diagonal' }],
 ]];
 
-export function paramKeyboard(inputId, toolId) {
+export function paramKeyboard(inputId, toolId, selectedIndex = -1) {
   const [, options] = PARAM_OPTIONS[toolId];
   const rows = [];
+  if (selectedIndex >= 0 && options[selectedIndex]) {
+    rows.push([{
+      text: `✓ انتخاب قبلی: ${options[selectedIndex][0]}`,
+      callback_data: `run:${inputId}:${toolId}:${selectedIndex}`,
+    }]);
+  }
   for (let i = 0; i < options.length; i += 2) {
     rows.push(options.slice(i, i + 2).map(([label], j) => ({
-      text: label, callback_data: `run:${inputId}:${toolId}:${i + j}`,
+      text: i + j === selectedIndex ? `✓ ${label}` : label,
+      callback_data: `run:${inputId}:${toolId}:${i + j}`,
     })));
   }
   rows.push([
@@ -426,4 +446,140 @@ export function paramKeyboard(inputId, toolId) {
     { text: '‹ بازگشت', callback_data: `back:${inputId}` },
   ]);
   return keyboard(rows);
+}
+
+
+// پیشنهاد قدم بعدی بعد از انجام کار، بر اساس ابزار و نوع خروجی.
+const NEXT_BY_KIND = {
+  image: ['image.compress', 'image.convert', 'image.resize', 'image.effects', 'social.resize', 'image.strip_metadata'],
+  pdf: ['pdf.compress', 'pdf.organize', 'pdf.page_numbers', 'pdf.extract_text', 'pdf.to_images', 'pdf.sign'],
+  video: ['video.compress', 'video.convert', 'video.trim', 'video.extract_audio', 'video.gif', 'video.resize'],
+  audio: ['audio.convert', 'audio.normalize', 'audio.trim', 'audio.remove_silence', 'audio.waveform'],
+  archive: ['file.zip_browse', 'file.zip_extract', 'file.duplicate_finder', 'file.hash'],
+  data: ['data.analyze', 'data.transform', 'data.chart', 'data.convert'],
+  office: ['pdf.office_to_pdf', 'file.inspect', 'file.hash'],
+  svg: ['design.svg', 'image.compress', 'image.convert'],
+  file: ['file.inspect', 'file.hash', 'file.zip_create', 'file.hex_view'],
+};
+const NEXT_BY_TOOL = {
+  'video.extract_audio': NEXT_BY_KIND.audio,
+  'pdf.to_images': NEXT_BY_KIND.image,
+  'pdf.extract_images': NEXT_BY_KIND.image,
+  'pdf.office_to_pdf': NEXT_BY_KIND.pdf,
+  'pdf.from_images': NEXT_BY_KIND.pdf,
+  'pdf.from_text': NEXT_BY_KIND.pdf,
+  'business.documents': NEXT_BY_KIND.pdf,
+  'qr.generate': NEXT_BY_KIND.image,
+  'qr.wifi_vcard': NEXT_BY_KIND.image,
+  'barcode.generate': NEXT_BY_KIND.image,
+  'image.palette': ['image.effects', 'social.resize', 'image.compress', 'image.convert'],
+  'audio.waveform': NEXT_BY_KIND.image,
+  'video.frames': NEXT_BY_KIND.image,
+};
+export function suggestedTools(toolId, outputKind, inputKind) {
+  const list = NEXT_BY_TOOL[toolId] || NEXT_BY_KIND[outputKind] || NEXT_BY_KIND[inputKind] || [];
+  return [...new Set(list)].filter((id) => id !== toolId).slice(0, 4);
+}
+export function doneKeyboard(job, input, output) {
+  const rows = [];
+  const suggestions = suggestedTools(job.tool_id, output?.kind, input?.kind);
+  const buttons = suggestions.map((toolId) => ({
+    text: TOOL_TITLE[toolId] || toolId,
+    callback_data: output?.file_id
+      ? `next:${job.id}:${toolId}`
+      : input?.id ? `tool:${input.id}:${toolId}` : 'menu:tools',
+  }));
+  for (let i = 0; i < buttons.length; i += 2) rows.push(buttons.slice(i, i + 2));
+  rows.push([
+    { text: '⭐ محبوب کن', callback_data: `fav:${job.tool_id}` },
+    { text: '🏠 منوی اصلی', callback_data: 'menu:home' },
+  ]);
+  return keyboard(rows);
+}
+
+// نتیجه جستجو: متن دسته‌بندی‌شده + دکمه‌ها به همان ترتیب.
+export function searchCard(found, query = '') {
+  if (!found.length) {
+    return [
+      `<b>جستجو</b> 🔍\n\nبرای «${esc(query)}» ابزاری پیدا نکردم رفیق 🙂\nیه اسم کوتاه‌تر امتحان کن؛ مثلاً: فشرده، QR، فاکتور، درصد.`,
+      keyboard([
+        [{ text: '🔍 جستجوی دوباره', callback_data: 'menu:search' },
+         { text: '🧰 همه ابزارها', callback_data: 'menu:tools' }],
+        [{ text: '🏠 منوی اصلی', callback_data: 'menu:home' }],
+      ]),
+    ];
+  }
+  const groups = new Map();
+  for (const item of found) {
+    const group = item[3] || '🧰 ابزارها';
+    if (!groups.has(group)) groups.set(group, []);
+    groups.get(group).push(item);
+  }
+  const lines = ['<b>ابزارهای پیدا‌شده</b> 🔍', ''];
+  const rows = [];
+  for (const [group, items] of groups) {
+    lines.push(`<b>${esc(group)}</b>`);
+    for (const [, title] of items) lines.push(`· ${esc(title)}`);
+    lines.push('');
+    for (let i = 0; i < items.length; i += 2) {
+      rows.push(items.slice(i, i + 2).map(([id, title, , , isInstant]) => ({
+        text: title,
+        callback_data: isInstant ? `inst:${id}` : `recent:${id}`,
+      })));
+    }
+  }
+  lines.push('یکی رو انتخاب کن:');
+  rows.push([{ text: '🏠 منوی اصلی', callback_data: 'menu:home' }]);
+  return [lines.join('\n'), keyboard(rows)];
+}
+
+
+// کیبورد پاسخ پویا: دکمه‌های پایین صفحه، کنار دکمه‌های شیشه‌ای.
+export const REPLY_ACTIONS = {
+  '🧰 ابزارها': '/tools',
+  '🔍 جستجو': '/search',
+  '🧮 ابزار سریع': '/calc',
+  '🧾 فاکتور': '/invoice',
+  '⭐ محبوب‌ها': '/favorites',
+  '🕘 کارهای اخیر': '/history',
+  '🏠 منوی اصلی': '/start',
+  '❓ راهنما': '/help',
+  '🚫 لغو': '/cancel',
+  '‹ بازگشت به منو': '/start',
+};
+const REPLY_ROWS = {
+  main: [
+    ['🧰 ابزارها', '🔍 جستجو'],
+    ['🧮 ابزار سریع', '🧾 فاکتور'],
+    ['⭐ محبوب‌ها', '🕘 کارهای اخیر'],
+    ['🏠 منوی اصلی', '❓ راهنما'],
+  ],
+  file: [
+    ['🔍 جستجو', '🧰 ابزارها'],
+    ['⭐ محبوب‌ها', '🕘 کارهای اخیر'],
+    ['🏠 منوی اصلی', '❓ راهنما'],
+  ],
+  await: [
+    ['🚫 لغو', '‹ بازگشت به منو'],
+  ],
+  done: [
+    ['🧰 ابزارها', '🔍 جستجو'],
+    ['⭐ محبوب‌ها', '🕘 کارهای اخیر'],
+    ['🏠 منوی اصلی', '❓ راهنما'],
+  ],
+};
+const REPLY_PLACEHOLDER = {
+  main: 'فایل یا متن بفرست…',
+  file: 'ابزار رو از بالا انتخاب کن…',
+  await: 'منتظر ورودی‌ام…',
+  done: 'قدم بعدی چیه؟',
+};
+export function replyKeyboard(state = 'main') {
+  const rows = REPLY_ROWS[state] || REPLY_ROWS.main;
+  return {
+    keyboard: rows.map((row) => row.map((text) => ({ text }))),
+    resize_keyboard: true,
+    is_persistent: true,
+    input_field_placeholder: REPLY_PLACEHOLDER[state] || REPLY_PLACEHOLDER.main,
+  };
 }
