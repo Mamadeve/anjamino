@@ -1,0 +1,8 @@
+{
+  "ok": false,
+  "job_id": 123,
+  "tool_id": "image.compress",
+  "error_code": "INVALID_INPUT",
+  "message_fa": "فایل ورودی معتبر نیست.",
+  "details": {}
+}

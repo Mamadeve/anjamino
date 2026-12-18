@@ -1,0 +1,73 @@
+# Anjamino | انجامینو
+
+**بفرست، انجامش می‌دم.**
+
+جعبه‌ابزار هوشمند داخل تلگرام؛ الهام‌گرفته از پوشش ابزارهای
+[jellykit.site](https://jellykit.site) با برند، تجربه کاربری و معماری مستقل.
+
+- ربات: `@AnjaminoToolsBot`
+- نسخه: **v1.0.0**
+- گیت‌وی تلگرام Serverless: ریویژن ۲۰
+- ابزار فوری داخل گیت‌وی: ۱۴۶
+- موتور ورکر: ۱۰۳
+- پوشش کاتالوگ ۵۵۲ ابزاری: ۴۲۲ پیاده‌شده، ۱۵ مینی‌اپ، ۱۳ حذف‌شده،
+  ۹ محلیِ امن، ۹۳ در انتظار — جزئیات در `docs/COVERAGE.md`
+
+## چی کار می‌کنه؟
+
+فایل، عکس، PDF، ویدیو، صدا، متن یا لینک بفرست؛ ربات نوعش رو تشخیص می‌ده و
+ابزار مرتبط رو پیشنهاد می‌کنه. عضویت کانال `@mamadeve` برای استفاده لازمه.
+
+- **عکس و طراحی:** فشرده‌سازی، تبدیل، ۱۹ افکت، حذف پس‌زمینه، میم فارسی،
+  پالت رنگ، قاب، فاوآیکون، موکاپ، سایز شبکه اجتماعی، SVG
+- **PDF:** ادغام، جدا کردن، مرتب‌سازی صفحه، شماره صفحه فارسی، تاریخ شمسی،
+  جزوه‌سازی، حذف امن عبارت، تبدیل ورد/اکسل/پاورپوینت/عکس/متن به PDF
+- **ویدیو و صدا:** فشرده‌سازی، تبدیل، برش، سرعت، فریم، استخراج صدا،
+  موج صدا، حذف سکوت، ساخت تن و مترونوم
+- **فایل و داده:** ZIP، هش، مقایسه، پیدا کردن تکراری، تحلیل و تبدیل CSV/JSON
+- **متن و توسعه‌دهنده:** تحلیل متن، حالت‌های حروف، متن فانتزی، Base64، هش،
+  JSON، Regex، Cron، Subnet، Mock data
+- **ماشین‌حساب و کسب‌وکار:** واحد، درصد، وام، تاریخ شمسی، رنگ و کنتراست،
+  فاکتور و رسید فارسی با مبلغ به حروف، بارکد و QR
+
+دستورها: `/start` `/tools` `/search` `/calc` `/text` `/dev` `/invoice`
+`/barcode` `/qr` `/favorites` `/history` `/cancel` `/help`
+
+## معماری
+
+- `tgcloud/` — گیت‌وی Telegram Serverless: منوها، عضویت، صف کار، ابزار فوری
+- `worker/` — رانر روی VM: claim، دانلود/آپلود تکه‌ای، پیشرفت، لغو
+- `worker-pack1/` — موتورهای پردازش سنگین (Pillow، PyMuPDF، ffmpeg)
+- `src/anjamino/` — هسته مستقل از پلتفرم: رجیستری، تشخیص ورودی، pipeline
+- `docs/` — نقشه پوشش، طراحی، نقشه راه، متن BotFather
+
+پردازش سنگین در ورکر انجام می‌شه؛ فایل کاربر فقط برای همان کار نگه داشته و
+بعد از تحویل حذف می‌شه. رازها هیچ‌وقت از چت گرفته یا تحویل داده نمی‌شن.
+
+## اجرا و تست محلی
+
+```bash
+cd ~/workspace/anjamino
+PYTHONPATH=src python3 -m anjamino.cli list
+PYTHONPATH=src python3 -m unittest discover -s tests -v
+worker/.venv/bin/python -m pytest worker-pack1/tests -q
+for f in tgcloud/schema.js tgcloud/lib/*.js tgcloud/handlers/*.js tgcloud/endpoints/*.js; do node --check "$f"; done
+```
+
+---
+
+## English
+
+**Anjamino** is a Persian-first smart toolbox Telegram bot
+(`@AnjaminoToolsBot`), inspired by the tool coverage of jellykit.site with an
+independent brand and architecture. Send a file, photo, PDF, video, audio,
+text, or link; the bot detects its type and offers the relevant tools.
+
+v1.0.0 ships a Telegram Serverless gateway (revision 20) with 146 instant
+tools, a VM worker with 103 processing engines (image, PDF, media, data,
+business documents), Persian/Jalali infrastructure, mandatory channel
+membership, job queue with progress and cancel, favorites, history, search,
+and inline mode. Coverage of the 552-tool catalog: 422 implemented,
+15 Mini App (Phase 2), 13 excluded, 9 secure local-only, 93 pending —
+see `docs/COVERAGE.md`. Phase 2 rebuilds the site experience as the bot's
+Mini App.

@@ -1,0 +1,36 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "anjamino-worker"
+version = "1.0.0"
+description = "Self-contained local file-processing worker engines for the Anjamino Telegram toolbox."
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "Pillow==13.0.0",
+    "PyMuPDF==2.2",
+    "pypdf==7.4.1",
+    "cryptography==51.0.1",
+    "qrcode==8.3.1",
+    "opencv-python-headless==5.1.0.95",
+    "numpy==2.5.5",
+    "arabic-reshaper==3.1.0",
+    "python-bidi==0.6.12",
+]
+
+[project.scripts]
+anjamino-worker = "anjamino_worker.cli:main"
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["anjamino_worker*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+addopts = "-ra"

@@ -1,0 +1,32 @@
+# Fully pinned runtime dependencies and their transitive dependencies.
+Pillow==13.0.0
+PyMuPDF==2.2
+pypdf==7.4.1
+cryptography==51.0.1
+qrcode==8.3.1
+opencv-python-headless==5.1.0.95
+numpy==2.5.5
+arabic-reshaper==3.1.0
+python-bidi==0.6.12
+
+# Pinned transitive runtime dependencies.
+cffi==2.1.1
+colorama==0.4.6
+flatbuffers==26.12.11
+networkx==3.7
+onnxruntime==1.32.0
+packaging==26.4
+protobuf==7.37.0
+psutil==7.2.2
+pycparser==3.12
+pymupdf-layout==2.2
+pymupdf4llm==2.2
+PyYAML==6.0.5
+tabulate==0.10.0
+
+# Build and test tooling (exact pins).
+setuptools==84.2.1
+iniconfig==2.3.1
+pluggy==1.7.0
+Pygments==2.21.0
+pytest==9.2.0

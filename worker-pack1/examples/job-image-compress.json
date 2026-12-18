@@ -1,0 +1,15 @@
+{
+  "job_id": 123,
+  "tool_id": "image.compress",
+  "input_paths": ["/absolute/path/input.jpg"],
+  "params": {
+    "quality": 80,
+    "format": "jpeg"
+  },
+  "limits": {
+    "max_input_bytes": 2147483648,
+    "max_pixels": 100000000,
+    "max_pdf_pages": 1000,
+    "timeout_seconds": 900
+  }
+}

@@ -1,0 +1,11 @@
+worker/.venv/
+worker/.worker-secret
+worker/worker.log
+**/__pycache__/
+tgcloud/manifest.json
+*.pyc
+.env
+assets/media-generation-*
+ANJAMINO-BRIEF.*
+docs/PROJECT-TREE.txt
+worker/data/

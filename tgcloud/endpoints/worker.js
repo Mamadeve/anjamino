@@ -1,0 +1,227 @@
+import { api, db, EndpointError, InputFile } from 'sdk';
+import { and, asc, desc, eq, inArray, lt, or } from 'sdk/db';
+import { inputs, jobs, settings, uploadChunks, users } from '../schema.js';
+import { jobCard } from '../lib/ui.js';
+
+const DOWNLOAD_LIMIT = 20 * 1024 * 1024;
+const UPLOAD_LIMIT = 50 * 1024 * 1024;
+const CHUNK = 768 * 1024;
+const ACTIVE = ['processing', 'uploading'];
+const nowSec = () => Math.floor(Date.now() / 1000);
+
+const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+const B64REV = Object.fromEntries([...B64].map((c, i) => [c, i]));
+function bytesToB64(bytes) {
+  let out = '';
+  for (let i = 0; i < bytes.length; i += 3) {
+    const a = bytes[i], b = bytes[i + 1], c = bytes[i + 2];
+    out += B64[a >> 2] + B64[((a & 3) << 4) | ((b ?? 0) >> 4)];
+    out += b === undefined ? '=' : B64[((b & 15) << 2) | ((c ?? 0) >> 6)];
+    out += c === undefined ? '=' : B64[c & 63];
+  }
+  return out;
+}
+function b64ToBytes(b64) {
+  const clean = b64.replace(/=+$/, '');
+  const bytes = new Uint8Array((clean.length * 3) >> 2);
+  let pos = 0, buf = 0, bits = 0;
+  for (const ch of clean) {
+    buf = (buf << 6) | B64REV[ch]; bits += 6;
+    if (bits >= 8) { bits -= 8; bytes[pos++] = (buf >> bits) & 0xff; }
+  }
+  return bytes.subarray(0, pos);
+}
+function safeEqual(a, b) {
+  if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+async function requireWorker(input) {
+  const row = await db.select().from(settings).where(eq(settings.key, 'worker_secret')).get();
+  if (!row?.value) throw new EndpointError('worker not seeded', { code: 'NOT_SEEDED' });
+  if (!safeEqual(input?.secret, row.value)) throw new EndpointError('unauthorized', { code: 'UNAUTHORIZED' });
+}
+async function getJob(id) {
+  const job = await db.select().from(jobs).where(eq(jobs.id, Number(id))).get();
+  if (!job) throw new EndpointError('job not found', { code: 'NOT_FOUND' });
+  return job;
+}
+async function editStatus(job, html, replyMarkup) {
+  if (!job.chat_id || !job.status_message_id) return;
+  await api.editMessageText({ chat_id: job.chat_id, message_id: job.status_message_id,
+    text: html, parse_mode: 'HTML',
+    ...(replyMarkup ? { reply_markup: replyMarkup } : {}) }).catch(() => {});
+}
+async function jobFileName(job) {
+  if (!job.input_id) return null;
+  const row = await db.select().from(inputs).where(eq(inputs.id, job.input_id)).get().catch(() => null);
+  return row?.file_name || null;
+}
+async function showJob(job, stage, percent, note) {
+  const buttons = stage === 'done'
+    ? { inline_keyboard: [[
+        { text: '⭐ محبوب کن', callback_data: `fav:${job.tool_id}` },
+        { text: '🏠 منوی اصلی', callback_data: 'menu:home' },
+      ]] }
+    : stage === 'failed' || stage === 'cancelled'
+      ? { inline_keyboard: [[{ text: '🏠 منوی اصلی', callback_data: 'menu:home' }]] }
+      : { inline_keyboard: [[{ text: '🚫 لغو کار', callback_data: `cancel:${job.id}` }]] };
+  await editStatus(job, jobCard({ id: job.id, toolId: job.tool_id,
+    fileName: await jobFileName(job), stage, percent, note }), buttons);
+}
+
+export default async function (input) {
+  await requireWorker(input);
+  const action = input?.action;
+
+  if (action === 'set_banner') {
+    const bytes = b64ToBytes(String(input.data_b64 || ''));
+    if (!bytes.length || bytes.length > 5 * 1024 * 1024) {
+      throw new EndpointError('banner size invalid', { code: 'BAD_BANNER' });
+    }
+    const owner = await db.select().from(users).limit(1).get();
+    if (!owner) throw new EndpointError('no user yet', { code: 'NO_USER' });
+    const file = new InputFile(bytes, 'anjamino-join-banner.jpg', { type: 'image/jpeg' });
+    const sent = await api.sendPhoto({ chat_id: owner.telegram_id, photo: file,
+      caption: 'بنر عضویت انجامینو 📣' });
+    const photos = sent?.photo || [];
+    const fileId = photos[photos.length - 1]?.file_id;
+    if (!fileId) throw new EndpointError('no file_id', { code: 'NO_FILE_ID' });
+    await db.delete(settings).where(eq(settings.key, 'join_banner_file_id')).run().catch(() => {});
+    await db.insert(settings).values({ key: 'join_banner_file_id', value: fileId }).run();
+    return { ok: true };
+  }
+
+  if (action === 'jobs_probe') {
+    const rows = await db.select().from(jobs).orderBy(desc(jobs.id)).limit(6).all();
+    return { jobs: rows.map((r) => ({ id: r.id, tool: r.tool_id, status: r.status,
+      progress: r.progress, error: r.error })) };
+  }
+
+  if (action === 'membership_probe') {
+    const me = await api.getMe();
+    const self = await api.getChatMember({ chat_id: '@mamadeve', user_id: me.id })
+      .catch((e) => ({ error: String(e?.message || e) }));
+    const stranger = await api.getChatMember({ chat_id: '@mamadeve', user_id: 777000 })
+      .catch((e) => ({ error: String(e?.message || e) }));
+    return { bot: me.username, self_status: self.status || self.error,
+             stranger_status: stranger.status || stranger.error };
+  }
+
+  if (action === 'claim') {
+    const staleBefore = nowSec() - 30 * 60;
+    const job = await db.select().from(jobs).where(or(
+      eq(jobs.status, 'queued'),
+      input.boot ? inArray(jobs.status, ACTIVE)
+        : and(inArray(jobs.status, ACTIVE), lt(jobs.updated_at, staleBefore)),
+    )).orderBy(asc(jobs.created_at)).limit(1).get();
+    if (!job) return { job: null };
+    const inputRow = job.input_id
+      ? await db.select().from(inputs).where(eq(inputs.id, job.input_id)).get() : null;
+    const input2Row = job.input2_id
+      ? await db.select().from(inputs).where(eq(inputs.id, job.input2_id)).get().catch(() => null) : null;
+    const meta = (r) => r ? {
+        kind: r.kind, file_id: r.file_id, file_name: r.file_name,
+        file_size: r.file_size, mime_type: r.mime_type,
+        source_message_id: r.source_message_id, text_value: r.text_value,
+      } : null;
+    await db.update(jobs).set({ status: 'processing', progress: 0, error: null, updated_at: nowSec() })
+      .where(eq(jobs.id, job.id)).run();
+    await showJob(job, 'downloading', 10);
+    return { job: {
+      id: job.id, tool_id: job.tool_id,
+      params: JSON.parse(job.params || '{}'),
+      chat_id: job.chat_id, owner_telegram_id: job.owner_telegram_id,
+      input: meta(inputRow),
+      input2: meta(input2Row),
+    } };
+  }
+
+  if (action === 'status') {
+    const job = await getJob(input.job_id);
+    if (job.status === 'cancelled') return { ok: true, cancelled: true };
+    const stage = ['downloading', 'processing', 'uploading'].includes(input.stage)
+      ? input.stage : 'processing';
+    const percent = Math.max(0, Math.min(100, Number(input.percent) || 0));
+    await db.update(jobs).set({ status: 'processing', progress: percent, updated_at: nowSec() })
+      .where(eq(jobs.id, job.id)).run();
+    await showJob(job, stage, percent);
+    return { ok: true };
+  }
+
+  if (action === 'download_chunk') {
+    const job = await getJob(input.job_id);
+    const whichId = Number(input.input_index) === 1 ? job.input2_id : job.input_id;
+    const inputRow = await db.select().from(inputs).where(eq(inputs.id, whichId)).get();
+    if (!inputRow?.file_id) throw new EndpointError('no file', { code: 'NO_FILE' });
+    if (inputRow.file_size && inputRow.file_size > DOWNLOAD_LIMIT) {
+      throw new EndpointError('فعلاً فایل‌های بالای ۲۰ مگ از این مسیر نمیان؛ مسیر فایل بزرگ به‌زودی وصل می‌شه.', { code: 'TOO_BIG' });
+    }
+    const offset = Math.max(0, Number(input.offset) || 0);
+    const bytes = await api.getFileContent(inputRow.file_id);
+    const slice = bytes.subarray(offset, Math.min(bytes.length, offset + CHUNK));
+    return { offset, total: bytes.length, eof: offset + slice.length >= bytes.length, data_b64: bytesToB64(slice) };
+  }
+
+  if (action === 'upload_chunk') {
+    const jobId = Number(input.job_id), idx = Number(input.idx), data = String(input.data_b64 || '');
+    if (!jobId || !(idx >= 0) || !data || data.length > 2 * 1024 * 1024) {
+      throw new EndpointError('bad chunk', { code: 'BAD_CHUNK' });
+    }
+    await db.delete(uploadChunks).where(and(eq(uploadChunks.job_id, jobId), eq(uploadChunks.idx, idx))).run();
+    await db.insert(uploadChunks).values({ job_id: jobId, idx, data }).run();
+    return { ok: true, idx };
+  }
+
+  if (action === 'upload_finish') {
+    const job = await getJob(input.job_id);
+    if (job.status === 'cancelled') {
+      await db.delete(uploadChunks).where(eq(uploadChunks.job_id, job.id)).run().catch(() => {});
+      return { ok: true, cancelled: true };
+    }
+    const totalChunks = Number(input.total_chunks) || 0;
+    const size = Number(input.size) || 0;
+    if (!totalChunks || size <= 0 || size > UPLOAD_LIMIT) {
+      throw new EndpointError('خروجی بالای سقف آپلود ۵۰ مگ است', { code: 'TOO_BIG' });
+    }
+    const bytes = new Uint8Array(size);
+    let pos = 0;
+    for (let idx = 0; idx < totalChunks; idx++) {
+      const row = await db.select().from(uploadChunks)
+        .where(and(eq(uploadChunks.job_id, job.id), eq(uploadChunks.idx, idx))).get();
+      if (!row) throw new EndpointError(`chunk missing ${idx}`, { code: 'CHUNK_MISMATCH' });
+      const part = b64ToBytes(row.data);
+      bytes.set(part, pos); pos += part.length;
+    }
+    if (pos !== size) throw new EndpointError('size mismatch', { code: 'SIZE_MISMATCH' });
+    const name = String(input.name || 'anjamino-output');
+    const file = new InputFile(bytes, name, { type: input.mime_type || 'application/octet-stream' });
+    const sent = await api.sendDocument({ chat_id: job.chat_id, document: file,
+      caption: String(input.caption || '').slice(0, 1000) });
+    await db.delete(uploadChunks).where(eq(uploadChunks.job_id, job.id)).run();
+    return { ok: true, message_id: sent?.message_id || null };
+  }
+
+  if (action === 'complete') {
+    const job = await getJob(input.job_id);
+    if (job.status === 'cancelled') return { ok: true, cancelled: true };
+    await db.update(jobs).set({ status: 'done', progress: 100, error: null, updated_at: nowSec() })
+      .where(eq(jobs.id, job.id)).run();
+    await showJob(job, 'done', 100, String(input.message_fa || '').slice(0, 300));
+    return { ok: true };
+  }
+
+  if (action === 'fail') {
+    const job = await getJob(input.job_id);
+    if (job.status === 'cancelled') return { ok: true, cancelled: true };
+    const message = String(input.message_fa || 'نشد رفیق؛ دوباره بفرست.').slice(0, 500);
+    await db.update(jobs).set({ status: 'failed', error: String(input.error_code || 'FAILED').slice(0, 100), updated_at: nowSec() })
+      .where(eq(jobs.id, job.id)).run();
+    await db.delete(uploadChunks).where(eq(uploadChunks.job_id, job.id)).run().catch(() => {});
+    await showJob(job, 'failed', job.progress || 0, message);
+    return { ok: true };
+  }
+
+  throw new EndpointError('unknown action', { code: 'BAD_ACTION' });
+}

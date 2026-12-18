@@ -1,0 +1,33 @@
+{
+  "ok": true,
+  "job_id": 123,
+  "tool_id": "image.compress",
+  "outputs": [
+    {
+      "path": "input-compressed.jpg",
+      "name": "input-compressed.jpg",
+      "mime_type": "image/jpeg",
+      "size_bytes": 12345,
+      "kind": "image"
+    }
+  ],
+  "report": {
+    "input_bytes": 50000,
+    "output_bytes": 12345,
+    "saved_percent": 75.31,
+    "details": {
+      "format": "jpeg",
+      "quality": 80,
+      "attempted_qualities": [80],
+      "original_width": 1280,
+      "original_height": 720,
+      "output_width": 1280,
+      "output_height": 720,
+      "resized": false,
+      "target_bytes": null,
+      "target_met": null,
+      "output_bytes": 12345
+    }
+  },
+  "message_fa": "انجام شد ✅"
+}
