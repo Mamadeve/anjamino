@@ -47,6 +47,7 @@ const faNum = (n) => lang === 'fa'
 const CAT_COLORS={'Image tools':'var(--yellow)','PDF tools':'var(--coral)','Data tools':'var(--cyan)','Developer tools':'var(--lavender)','Text tools':'var(--mint)','Design tools':'var(--pink)','File tools':'var(--tan)','Utilities':'var(--acid)','Business tools':'var(--orange)','Social media tools':'var(--magenta)','Privacy & security':'var(--blue)','Media tools':'var(--rose)'};
 function badge(tool) {
   if (window.ImageStudio && ImageStudio.ids.has(tool.id)) return ['phone', t().phone];
+  if (window.PdfStudio && PdfStudio.ids.has(tool.id) && !['pdf-unlock','pdf-protect','pdf-change-password','pdf-restrict','docx-to-pdf','pptx-to-pdf','xlsx-to-pdf','html-to-pdf'].includes(tool.id)) return ['phone', t().phone];
   if (tool.client) return ['phone', t().phone];
   if (tool.surface === 'excluded') return ['off', t().excluded];
   if (tool.surface === 'secure-local') return ['off', t().secure];
@@ -83,7 +84,7 @@ function renderChips() {
   };
   mk('all', t().all);
   cats.forEach(([key, label]) => mk(key, label));
-  const phone = catalog.tools.filter((x) => x.client || (window.ImageStudio && ImageStudio.ids.has(x.id))).length;
+  const phone = catalog.tools.filter((x) => x.client || (window.ImageStudio && ImageStudio.ids.has(x.id)) || (window.PdfStudio && PdfStudio.ids.has(x.id))).length;
   $('stats').textContent = t().stats(faNum(catalog.tools.length), faNum(phone));
 }
 function renderGrid() {
@@ -280,7 +281,8 @@ function openTool(id, push = true) {
     `${lang === 'fa' ? tool.categoryFa : tool.category} · ${badge(tool)[1]}`;
   const body = $('toolBody');
   body.innerHTML = '';
-  if (window.ImageStudio && ImageStudio.render(tool, body, lang)) { /* wave A */ }
+  if (window.PdfStudio && PdfStudio.render(tool, body, lang)) { /* wave B */ }
+  else if (window.ImageStudio && ImageStudio.render(tool, body, lang)) { /* wave A */ }
   else if (tool.client === 'image') imageTool(tool, body);
   else if (tool.client === 'color') colorTool(tool, body);
   else if (tool.client === 'percent' || tool.client === 'unit') calcTool(tool, body);

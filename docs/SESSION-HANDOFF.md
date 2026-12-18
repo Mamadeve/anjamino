@@ -160,3 +160,25 @@ ps aux | grep "[r]unner.py"; bash worker/ensure-worker.sh
 - موج‌های بعدی به ترتیب: B ‏PDF روی گوشی (pdf-lib/pdf.js)، C متن/توسعه‌دهنده/
   ماشین‌حساب کامل، D داده/طراحی، E رسانه (ffmpeg.wasm با سقف صادقانه)،
   F کسب‌وکار/اجتماعی/امنیت + دیپ‌لینک هر ابزار ربات↔مینی‌اپ + GIF واقعی.
+
+## موج B مینی‌اپ — استودیوی PDF (v2.0.0-alpha.2، 2026-12-19)
+
+- `miniapp/pdf-studio.js`: هر ۶۳ ابزار PDF صفحه دارن؛ ۵۵ تا روی گوشی
+  (pdf-lib 1.17.1 MIT + pdf.js 4.2.67 Apache-2.0 وندور در `miniapp/vendor/`،
+  لود تنبل؛ worker pdf.js محلی). سازمان‌دهی با بندانگشتی pdf.js، انتخاب،
+  drag reorder + دکمه‌های موبایل، محدوده فارسی/انگلیسی؛ ادغام/یکی‌درمیان؛
+  نمایشگر/ارائه/اسکرین‌شات؛ فشرده/تخت با رندر JPEG و قبل/بعد حجم؛
+  PDF→عکس (PNG/JPG/WebP، زیپ)، عکس→PDF؛ متن/کلمه/HTML/مقایسه؛
+  مهرهای فارسی تصویری (واترمارک کاشی، شماره، سربرگ/پابرگ با {page}،
+  تاریخ، Bates)؛ امضا (پد + کلیک روی صفحه)، annotate overlay،
+  redact/watermark-remover با باکس + تخت‌سازی دائمی؛ inspect کامل +
+  حذف متادیتا؛ متن/مارک‌داون→PDF با رندر بوم راست‌چین؛
+  n-up/booklet/crop/margins/resize (رستری، چون embedPdf در این بیلد
+  pdf-lib خطا می‌داد — تست Node تأیید کرد).
+- صادقانه ورکری: unlock/protect/change-password/restrict (pdf-lib
+  رمزنگاری ندارد؛ رمز فقط در ربات) و docx/pptx/xlsx/html→PDF.
+- تست: node --check هر چهار JS، HTTP ۲۰۰ همه فایل‌ها و vendor،
+  پوشش ۶۳/۶۳ شناسه PDF کاتالوگ، pdf-lib در Node (ساخت/ذخیره) سالم.
+  مرورگر headless نبود؛ تست زنده با محمد.
+- `miniapp-dist.zip` تازه با vendor؛ دیپلوی کلادفلر قدم مرورگری جدا.
+- موج بعدی: C متن/توسعه‌دهنده/ماشین‌حساب کامل روی گوشی.
