@@ -44,7 +44,9 @@ const t = () => I18N[lang];
 const faNum = (n) => lang === 'fa'
   ? String(n).replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[d]) : String(n);
 
+const CAT_COLORS={'Image tools':'var(--yellow)','PDF tools':'var(--coral)','Data tools':'var(--cyan)','Developer tools':'var(--lavender)','Text tools':'var(--mint)','Design tools':'var(--pink)','File tools':'var(--tan)','Utilities':'var(--acid)','Business tools':'var(--orange)','Social media tools':'var(--magenta)','Privacy & security':'var(--blue)','Media tools':'var(--rose)'};
 function badge(tool) {
+  if (window.ImageStudio && ImageStudio.ids.has(tool.id)) return ['phone', t().phone];
   if (tool.client) return ['phone', t().phone];
   if (tool.surface === 'excluded') return ['off', t().excluded];
   if (tool.surface === 'secure-local') return ['off', t().secure];
@@ -81,7 +83,7 @@ function renderChips() {
   };
   mk('all', t().all);
   cats.forEach(([key, label]) => mk(key, label));
-  const phone = catalog.tools.filter((x) => x.client).length;
+  const phone = catalog.tools.filter((x) => x.client || (window.ImageStudio && ImageStudio.ids.has(x.id))).length;
   $('stats').textContent = t().stats(faNum(catalog.tools.length), faNum(phone));
 }
 function renderGrid() {
@@ -96,8 +98,12 @@ function renderGrid() {
     const [cls, label] = badge(tool);
     const card = document.createElement('button');
     card.className = 'card';
+    card.style.setProperty('--cat', CAT_COLORS[tool.category] || 'var(--yellow)');
+    card.style.animationDelay = Math.min(300, $('grid').children.length * 18) + 'ms';
     card.innerHTML = `<span class="cat"></span><strong></strong>` +
+      (tool.desc ? `<span class="desc"></span>` : '') +
       `<span class="badge ${cls}">${label}</span>`;
+    if (tool.desc) card.querySelector('.desc').textContent = tool.desc;
     card.querySelector('.cat').textContent =
       lang === 'fa' ? tool.categoryFa : tool.category;
     card.querySelector('strong').textContent = tool.title;
@@ -273,7 +279,9 @@ function openTool(id, push = true) {
   $('toolMeta').textContent =
     `${lang === 'fa' ? tool.categoryFa : tool.category} · ${badge(tool)[1]}`;
   const body = $('toolBody');
-  if (tool.client === 'image') imageTool(tool, body);
+  body.innerHTML = '';
+  if (window.ImageStudio && ImageStudio.render(tool, body, lang)) { /* wave A */ }
+  else if (tool.client === 'image') imageTool(tool, body);
   else if (tool.client === 'color') colorTool(tool, body);
   else if (tool.client === 'percent' || tool.client === 'unit') calcTool(tool, body);
   else if (tool.client) textTool(tool, body);
@@ -299,6 +307,7 @@ $('langToggle').onclick = () => { lang = lang === 'fa' ? 'en' : 'fa'; applyLang(
 $('search').addEventListener('input', renderGrid);
 window.addEventListener('hashchange', route);
 
+$('grid').innerHTML = Array.from({length:12},()=>'<div class="skeleton"></div>').join('');
 fetch('catalog.json').then((r) => r.json()).then((data) => {
   catalog = data;
   applyLang();
