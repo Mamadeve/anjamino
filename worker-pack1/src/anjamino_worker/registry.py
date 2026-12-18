@@ -22,7 +22,7 @@ from .errors import (
     WorkerError,
 )
 from .safety import time_limit_guard
-from .tools import data, design, files, images, media, media_wave4, pdf, pdf_wave3, qr, waves567
+from .tools import data, design, files, images, media, media_wave4, pdf, pdf_wave3, qr, wave8, waves567
 
 Handler = Callable[[JobContext, dict[str, Any]], ToolOutcome]
 
@@ -155,6 +155,17 @@ TOOLS: dict[str, ToolSpec] = dict(
         _spec("barcode.generate", waves567.barcode_generate, 0, 1),
         _spec("image.contact_sheet", waves567.image_contact_sheet, 1, 24),
         _spec("code.to_image", waves567.code_to_image, 0, 1),
+        # Wave 8 closing pending rows
+        _spec("image.redact", wave8.image_redact, 1, 1),
+        _spec("image.watermark_remove", wave8.image_watermark_remove, 1, 1),
+        _spec("image.sprite_sheet", wave8.image_sprite_sheet, 1, 1),
+        _spec("pdf.sign", wave8.pdf_sign, 1, 1),
+        _spec("pdf.watermark_remove", wave8.pdf_watermark_remove, 1, 1),
+        _spec("pdf.extract_images", wave8.pdf_extract_images, 1, 1),
+        _spec("pdf.presentation", wave8.pdf_presentation, 1, 1),
+        _spec("design.font_inspect", wave8.design_font_inspect, 1, 1),
+        _spec("design.noise_texture", wave8.design_noise_texture, 0, 1),
+        _spec("design.pattern_image", wave8.design_pattern_image, 0, 1),
     ]
 )
 

@@ -126,6 +126,9 @@ EXPECTED_TOOL_IDS = {
     "barcode.generate",
     "image.contact_sheet",
     "code.to_image",
+    "image.redact", "image.watermark_remove", "image.sprite_sheet",
+    "pdf.sign", "pdf.watermark_remove", "pdf.extract_images", "pdf.presentation",
+    "design.font_inspect", "design.noise_texture", "design.pattern_image",
 }
 
 
@@ -375,7 +378,7 @@ def test_failed_job_rolls_back_already_published_outputs(tmp_path: Path) -> None
 
 def test_registry_matches_exact_tool_ids_and_examples_are_valid_json() -> None:
     assert set(TOOLS) == EXPECTED_TOOL_IDS
-    assert len(TOOLS) == 103
+    assert len(TOOLS) == 113
 
     image_job = json.loads((EXAMPLES / "job-image-compress.json").read_text(encoding="utf-8"))
     assert image_job["tool_id"] == "image.compress"

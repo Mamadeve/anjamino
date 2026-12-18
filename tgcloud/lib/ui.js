@@ -34,7 +34,7 @@ export function formatSize(bytes) {
 export const KIND_LABEL = {
   image: 'عکس', pdf: 'PDF', video: 'ویدیو', audio: 'صدا',
   archive: 'فایل فشرده', data: 'داده', office: 'فایل آفیس', json: 'JSON', url: 'لینک', svg: 'SVG',
-  text: 'متن', file: 'فایل',
+  text: 'متن', file: 'فایل', font: 'فونت',
 };
 
 export function keyboard(rows) {
@@ -153,6 +153,11 @@ export const TOOL_TITLE = {
   'business.documents': 'سند کسب‌وکار', 'security.text_redact': 'پنهان‌کردن اطلاعات حساس',
   'qr.wifi_vcard': 'QR وای‌فای و کارت تماس', 'barcode.generate': 'ساخت بارکد',
   'image.contact_sheet': 'برگه تماس عکس‌ها', 'code.to_image': 'عکس کد',
+  'image.redact': 'پنهان‌کردن ناحیه عکس', 'image.watermark_remove': 'حذف واترمارک عکس',
+  'image.sprite_sheet': 'برگه اسپرایت', 'pdf.sign': 'امضای PDF',
+  'pdf.watermark_remove': 'حذف واترمارک PDF', 'pdf.extract_images': 'استخراج عکس‌های PDF',
+  'pdf.presentation': 'ارائه PDF', 'design.font_inspect': 'بررسی فونت',
+  'design.noise_texture': 'بافت نویز', 'design.pattern_image': 'ساخت الگو',
 };
 
 
@@ -204,8 +209,8 @@ export function jobCard({ id, toolId, fileName, stage, percent, note }) {
 }
 
 export const CATEGORIES = [
-  ['image', '📷 عکس', ['image.compress', 'image.convert', 'image.resize', 'image.effects', 'image.background_remove', 'image.meme_caption', 'image.palette', 'image.border_frame', 'social.resize', 'image.favicon_icons', 'image.mockup', 'image.split_grid', 'image.ascii', 'image.color_blindness', 'image.placeholder', 'design.svg', 'image.strip_metadata', 'qr.scan']],
-  ['pdf', '📄 PDF', ['pdf.compress', 'pdf.organize', 'pdf.split', 'pdf.extract_text', 'pdf.to_images', 'pdf.page_numbers', 'pdf.watermark_text', 'pdf.header_footer', 'pdf.add_date', 'pdf.rotate', 'pdf.n_up', 'pdf.booklet', 'pdf.crop_margins', 'pdf.flatten', 'pdf.redact', 'pdf.inspect_plus', 'pdf.from_images', 'pdf.from_text', 'pdf.office_to_pdf', 'pdf.to_html', 'pdf.encrypt', 'pdf.change_password', 'pdf.restrict', 'pdf.compare', 'pdf.interleave']],
+  ['image', '📷 عکس', ['image.compress', 'image.convert', 'image.resize', 'image.effects', 'image.background_remove', 'image.meme_caption', 'image.palette', 'image.border_frame', 'social.resize', 'image.favicon_icons', 'image.mockup', 'image.split_grid', 'image.ascii', 'image.color_blindness', 'image.placeholder', 'design.svg', 'image.strip_metadata', 'qr.scan', 'image.redact', 'image.watermark_remove', 'image.sprite_sheet', 'design.font_inspect', 'design.noise_texture', 'design.pattern_image']],
+  ['pdf', '📄 PDF', ['pdf.compress', 'pdf.organize', 'pdf.split', 'pdf.extract_text', 'pdf.to_images', 'pdf.page_numbers', 'pdf.watermark_text', 'pdf.header_footer', 'pdf.add_date', 'pdf.rotate', 'pdf.n_up', 'pdf.booklet', 'pdf.crop_margins', 'pdf.flatten', 'pdf.redact', 'pdf.inspect_plus', 'pdf.from_images', 'pdf.from_text', 'pdf.office_to_pdf', 'pdf.to_html', 'pdf.encrypt', 'pdf.change_password', 'pdf.restrict', 'pdf.compare', 'pdf.interleave', 'pdf.sign', 'pdf.watermark_remove', 'pdf.extract_images', 'pdf.presentation']],
   ['video', '🎬 ویدیو', ['video.compress', 'video.convert', 'video.trim', 'video.extract_audio', 'video.gif', 'video.crop', 'video.resize', 'video.mute', 'video.rotate', 'video.speed', 'video.frames', 'video.inspect']],
   ['audio', '🎵 صدا', ['audio.convert', 'audio.trim', 'audio.normalize', 'audio.volume_fade', 'audio.speed', 'audio.reverse', 'audio.remove_silence', 'audio.mono', 'audio.waveform', 'audio.spectrogram', 'audio.inspect', 'audio.join', 'audio.synth']],
   ['file', '📦 فایل', ['file.zip_create', 'file.zip_extract', 'file.zip_browse', 'file.duplicate_finder', 'file.batch_rename_zip', 'file.hex_view', 'file.inspect', 'file.hash', 'file.compare']],
@@ -395,6 +400,18 @@ export const PARAM_OPTIONS = {
     ['🔍 بررسی', { mode: 'inspect' }],
   ]],
 };
+
+PARAM_OPTIONS['image.redact'] = ['چطور پنهان کنم؟', [
+  ['🌫 بلور وسط عکس', { mode: 'blur' }], ['🧱 پیکسلی وسط عکس', { mode: 'pixelate' }],
+  ['⬛ سیاه وسط عکس', { mode: 'black' }],
+]];
+PARAM_OPTIONS['design.noise_texture'] = ['کدوم بافت؟', [
+  ['⚪ خاکستری', { mode: 'gray' }], ['🌈 رنگی', { mode: 'color' }], ['🎞 گرین فیلم', { mode: 'film' }],
+]];
+PARAM_OPTIONS['design.pattern_image'] = ['کدوم الگو؟', [
+  ['🔵 خال‌خالی', { mode: 'dots' }], ['〰️ راه‌راه', { mode: 'stripes' }],
+  ['▦ شبکه‌ای', { mode: 'grid' }], ['🏁 شطرنجی', { mode: 'checker' }], ['↗️ مورب', { mode: 'diagonal' }],
+]];
 
 export function paramKeyboard(inputId, toolId) {
   const [, options] = PARAM_OPTIONS[toolId];

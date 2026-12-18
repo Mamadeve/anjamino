@@ -183,6 +183,28 @@ export default async function (message) {
     }
     return sent;
   }
+  if (text.startsWith('/noise') || text.startsWith('/pattern')) {
+    const isNoise = text.startsWith('/noise');
+    const arg = text.slice(isNoise ? 6 : 8).trim().toLowerCase();
+    const modes = isNoise ? ['gray','color','film'] : ['dots','stripes','grid','checker','diagonal'];
+    const faModes = isNoise ? { 'خاکستری':'gray','رنگی':'color','فیلم':'film' }
+      : { 'خال':'dots','راه':'stripes','شبکه':'grid','شطرنجی':'checker','مورب':'diagonal' };
+    const mode = modes.includes(arg) ? arg : faModes[arg];
+    if (!mode) return send(chatId, isNoise
+      ? '🎞 بافت نویز\n\nیکی رو بزن:\n/noise gray · خاکستری\n/noise color · رنگی\n/noise film · گرین فیلم'
+      : '🎨 ساخت الگو\n\nیکی رو بزن:\n/pattern dots · خال‌خالی\n/pattern stripes · راه‌راه\n/pattern grid · شبکه‌ای\n/pattern checker · شطرنجی\n/pattern diagonal · مورب');
+    const toolId = isNoise ? 'design.noise_texture' : 'design.pattern_image';
+    const [row] = await db.insert(inputs).values({
+      owner_telegram_id: message.from.id, chat_id: chatId, kind: 'text', text_value: mode,
+    }).returning().run();
+    const [job] = await db.insert(jobs).values({
+      owner_telegram_id: message.from.id, chat_id: chatId, input_id: row.id,
+      tool_id: toolId, params: JSON.stringify({ mode }), status: 'queued',
+    }).returning().run();
+    const sent = await sendCard(chatId, jobCard({ id: job.id, toolId, stage: 'queued', percent: 0 }));
+    if (sent?.message_id) await db.update(jobs).set({ status_message_id: sent.message_id }).where(eq(jobs.id, job.id)).run().catch(() => {});
+    return sent;
+  }
   if (text.startsWith('/synth')) {
     const parts = text.slice('/synth'.length).trim().split(/\s+/).filter(Boolean);
     const kinds = { tone: 'tone', noise: 'noise', sweep: 'sweep', dtmf: 'dtmf',

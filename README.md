@@ -63,8 +63,8 @@ for f in tgcloud/schema.js tgcloud/lib/*.js tgcloud/handlers/*.js tgcloud/endpoi
 independent brand and architecture. Send a file, photo, PDF, video, audio,
 text, or link; the bot detects its type and offers the relevant tools.
 
-v1.0.0 ships a Telegram Serverless gateway (revision 20) with 146 instant
-tools, a VM worker with 103 processing engines (image, PDF, media, data,
+v1.1 ships a Telegram Serverless gateway (revision 21) with 229 instant
+tools, a VM worker with 113 processing engines (image, PDF, media, data,
 business documents), Persian/Jalali infrastructure, mandatory channel
 membership, job queue with progress and cancel, favorites, history, search,
 and inline mode. Coverage of the 552-tool catalog: 422 implemented,

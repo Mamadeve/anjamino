@@ -29,6 +29,7 @@ export function detectFile(message) {
     else if (['csv', 'tsv'].includes(ext)) kind = 'data';
     else if (ext === 'json') kind = 'json';
     else if (ext === 'svg' || mime === 'image/svg+xml') kind = 'svg';
+    else if (['ttf','otf','woff','woff2'].includes(ext)) kind = 'font';
     else if (['docx','pptx','xlsx','doc','ppt','odt','ods','odp','rtf','html','htm'].includes(ext)) kind = 'office';
     return { kind, file: doc, name: doc.file_name || 'file' };
   }
@@ -158,8 +159,10 @@ export const FILE_TOOLS = {
     ['image.mockup', '📲 موکاپ'], ['image.split_grid', '🧩 تقسیم به تکه‌ها'],
     ['image.ascii', '🔤 آسکی‌آرت'], ['image.color_blindness', '👁 دید رنگی'],
     ['image.strip_metadata', '🧼 حذف متادیتا'], ['pdf.from_images', '📄 ساخت PDF از عکس'], ['qr.scan', '🔳 اسکن QR'],
-    ['image.combine', '🧩 کنار هم با عکس دوم'], ['image.compare', '⚖️ مقایسه با عکس دوم'], ['gif.frames', '🎞 فریم‌های GIF'], ['image.contact_sheet', '🖼 برگه تماس']],
+    ['image.combine', '🧩 کنار هم با عکس دوم'], ['image.compare', '⚖️ مقایسه با عکس دوم'], ['gif.frames', '🎞 فریم‌های GIF'], ['image.contact_sheet', '🖼 برگه تماس'],
+    ['image.redact', '⬛ پنهان‌کردن ناحیه'], ['image.watermark_remove', '🧼 حذف واترمارک'], ['image.sprite_sheet', '🧩 برگه اسپرایت']],
   svg: [['design.svg', '🎨 تبدیل و بهینه‌سازی SVG']],
+  font: [['design.font_inspect', '🔤 نمونه و بررسی فونت'], ['file.hash', '🔐 هش فایل']],
   pdf: [['pdf.compress', '🗜 فشرده‌سازی'], ['pdf.organize', '🗂 مرتب‌سازی صفحه‌ها'],
     ['pdf.split', '✂️ جدا کردن صفحه‌ها'], ['pdf.extract_text', '📝 استخراج متن'],
     ['pdf.to_images', '🖼 تبدیل به عکس'], ['pdf.page_numbers', '🔢 شماره صفحه'],
@@ -172,7 +175,9 @@ export const FILE_TOOLS = {
     ['pdf.encrypt', '🔒 رمزگذاری'], ['pdf.decrypt', '🔓 رمزگشایی'],
     ['pdf.change_password', '🔑 تغییر رمز'], ['pdf.restrict', '🚫 محدودیت چاپ/کپی'],
     ['pdf.remove_metadata', '🧼 حذف متادیتا'], ['pdf.merge', '🧩 ادغام با PDF دوم'], ['pdf.compare', '⚖️ مقایسه دو PDF'],
-    ['pdf.interleave', '🔀 یکی‌درمیان کردن']],
+    ['pdf.interleave', '🔀 یکی‌درمیان کردن'], ['pdf.sign', '✍️ امضای PDF'],
+    ['pdf.watermark_remove', '🧼 حذف واترمارک'], ['pdf.extract_images', '🖼 استخراج عکس‌ها'],
+    ['pdf.presentation', '🎞 حالت ارائه']],
   office: [['pdf.office_to_pdf', '📄 تبدیل به PDF'], ['file.inspect', '🔍 بررسی فایل'], ['file.hash', '🔐 هش فایل']],
   video: [['video.compress', '🗜 فشرده‌سازی'], ['video.convert', '🔄 تبدیل فرمت'], ['video.trim', '✂️ برش'],
     ['video.extract_audio', '🎵 استخراج صدا'], ['video.gif', '🎞 ساخت GIF'], ['video.crop', '✂️ برش قاب'],
@@ -184,7 +189,7 @@ export const FILE_TOOLS = {
     ['audio.spectrogram', '📊 اسپکتروگرام'], ['audio.inspect', '🔍 بررسی صدا'], ['audio.join', '🧩 چسباندن با صدای دوم']],
   archive: [['file.zip_browse', '📂 مشاهده داخل ZIP'], ['file.zip_extract', '📦 استخراج'],
     ['file.duplicate_finder', '🔁 پیدا کردن تکراری‌ها'], ['file.batch_rename_zip', '✏️ تغییر نام دسته‌ای'],
-    ['file.hex_view', '🔢 نمای هگز'], ['file.hash', '🔐 هش فایل']],
+    ['file.hex_view', '🔢 نمای هگز'], ['file.hash', '🔐 هش فایل'], ['image.sprite_sheet', '🧩 برگه اسپرایت از عکس‌ها']],
   data: [['data.analyze', '📊 تحلیل داده'], ['data.transform', '🧑‍💻 تبدیل و مرتب‌سازی'],
     ['data.clean', '🧹 پاک‌سازی داده'], ['data.convert', '🔄 تبدیل فرمت'], ['data.chart', '📊 ساخت نمودار']],
   file: [['file.inspect', '🔍 بررسی فایل'], ['file.hash', '🔐 هش فایل'], ['file.zip_create', '📦 ساخت ZIP'],
@@ -254,6 +259,16 @@ export const SEARCH_CATALOG = [
   ['barcode.generate', '🏷 ساخت بارکد', 'barcode ean upc code128 /barcode'],
   ['image.contact_sheet', '🖼 برگه تماس عکس‌ها', 'contact sheet شبکه عکس'],
   ['code.to_image', '🧑‍💻 عکس کد', 'code screenshot کد به عکس'],
+  ['image.redact', '⬛ پنهان‌کردن ناحیه عکس', 'بلور سانسور صورت پلاک redact'],
+  ['image.watermark_remove', '🧼 حذف واترمارک عکس', 'پاک کردن لوگو'],
+  ['image.sprite_sheet', '🧩 برگه اسپرایت', 'sprite آیکون css'],
+  ['pdf.sign', '✍️ امضای PDF', 'امضا signature'],
+  ['pdf.watermark_remove', '🧼 حذف واترمارک PDF', 'پاک کردن مهر'],
+  ['pdf.extract_images', '🖼 استخراج عکس‌های PDF', 'عکس داخل پی‌دی‌اف'],
+  ['pdf.presentation', '🎞 ارائه PDF', 'اسلاید presentation'],
+  ['design.font_inspect', '🔤 بررسی فونت', 'فونت ttf otf نمونه'],
+  ['design.noise_texture', '🎞 بافت نویز', 'noise تکسچر'],
+  ['design.pattern_image', '🎨 ساخت الگو', 'pattern پترن خال راه‌راه'], 
   ...INSTANT_CATALOG,
 ];
 export function searchTools(query) {

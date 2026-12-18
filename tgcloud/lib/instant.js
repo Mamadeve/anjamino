@@ -748,6 +748,780 @@ const PASSPHRASE_WORDS = ['کتاب', 'دریا', 'کوه', 'ماه', 'ستار�
   'باد', 'ابر', 'گل', 'درخت', 'سنگ', 'موج', 'برف', 'خورشید', 'جنگل', 'صحرا'];
 const SECRET_WARN = '\n\n⚠️ این رو فقط برای نمونه ببین؛ رمز و کلید واقعی رو هیچ‌وقت توی چت نساز و نفرست.';
 
+// ---------- Jellykit pending: developer helpers ----------
+const REGEX_LIBRARY = [
+  ['ایمیل', '^[\\w.+-]+@[\\w-]+\\.[\\w.-]+$', 'email'],
+  ['موبایل ایران', '^(?:\\+98|0098|0)?9\\d{9}$', 'phone mobile iran'],
+  ['تلفن ثابت ایران', '^0\\d{10}$', 'phone landline'],
+  ['کد ملی', '^\\d{10}$', 'national id کد ملی'],
+  ['کد پستی', '^\\d{10}$', 'postal zip'],
+  ['لینک URL', 'https?:\\/\\/[^\\s]+', 'url link'],
+  ['عدد صحیح', '^-?\\d+$', 'integer number'],
+  ['عدد اعشاری', '^-?\\d+(\\.\\d+)?$', 'decimal float'],
+  ['فقط حروف فارسی', '^[\\u0600-\\u06FF\\s\\u200c]+$', 'persian farsi'],
+  ['فقط حروف انگلیسی', '^[A-Za-z]+$', 'english letters'],
+  ['نام کاربری', '^[a-zA-Z0-9_]{3,20}$', 'username'],
+  ['رمز قوی', '^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d)(?=.*[^\\w\\s]).{8,}$', 'password strong'],
+  ['تاریخ میلادی', '^\\d{4}-\\d{2}-\\d{2}$', 'date iso'],
+  ['تاریخ شمسی', '^\\d{4}\\/(0[1-9]|1[0-2])\\/(0[1-9]|[12]\\d|3[01])$', 'date jalali شمسی'],
+  ['ساعت HH:MM', '^([01]\\d|2[0-3]):[0-5]\\d$', 'time ساعت'],
+  ['رنگ HEX', '^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$', 'hex color رنگ'],
+  ['آدرس IP', '^(?:\\d{1,3}\\.){3}\\d{1,3}$', 'ip address'],
+  ['UUID', '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$', 'uuid guid'],
+  ['هشتگ', '#[\\p{L}\\p{N}_]+', 'hashtag هشتگ'],
+  ['منشن', '@[\\w.]+', 'mention منشن'],
+  ['فضای خالی اضافه', '\\s{2,}', 'whitespace space فاصله'],
+  ['فقط عدد فارسی/انگلیسی', '^[0-9۰-۹]+$', 'digits عدد'],
+  ['پلاک خودرو ایران', '^\\d{2}[\\u0600-\\u06FF]\\d{3}\\d{2}$', 'plate پلاک'],
+  ['شبا IR', '^IR\\d{24}$', 'iban sheba شبا'],
+  ['شماره کارت', '^\\d{16}$', 'card کارت بانکی'],
+  ['Slug انگلیسی', '^[a-z0-9]+(?:-[a-z0-9]+)*$', 'slug'],
+  ['پسوند فایل', '\\.([a-zA-Z0-9]+)$', 'extension file پسوند'],
+  ['تگ HTML', '<[^>]+>', 'html tag تگ'],
+];
+function regexLibrary(keyword) {
+  const kw = normalizeFa(String(keyword || '').trim().toLowerCase());
+  const rows = REGEX_LIBRARY.filter(([name, , keys]) =>
+    !kw || normalizeFa(name.toLowerCase()).includes(kw) || keys.toLowerCase().includes(kw));
+  if (!rows.length) return 'الگویی با این کلیدواژه پیدا نشد رفیق.';
+  return rows.map(([name, pattern]) => `${name}:\n${pattern}`).join('\n\n');
+}
+
+function b64UrlDecodeText(seg) {
+  const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+  const clean = String(seg).replace(/-/g, '+').replace(/_/g, '/').replace(/=+$/, '');
+  if (!clean || /[^A-Za-z0-9+/]/.test(clean)) throw new Error('بخش JWT معتبر نیست رفیق.');
+  const bytes = [];
+  let bits = 0, val = 0;
+  for (const c of clean) {
+    val = (val << 6) | B64.indexOf(c); bits += 6;
+    if (bits >= 8) { bytes.push((val >>> (bits - 8)) & 0xff); bits -= 8; }
+  }
+  return fromUtf8(bytes);
+}
+function jwtParts(token) {
+  const parts = String(token || '').trim().split('.');
+  if (parts.length !== 3) throw new Error('JWT باید سه بخش با نقطه داشته باشه رفیق.');
+  let header, payload;
+  try {
+    header = JSON.parse(b64UrlDecodeText(parts[0]));
+    payload = JSON.parse(b64UrlDecodeText(parts[1]));
+  } catch { throw new Error('JWT رو نتونستم بخونم رفیق؛ ساختارش معتبر نیست.'); }
+  return { header, payload, signature: parts[2] };
+}
+function jwtDecodeInfo(token) {
+  const { header, payload, signature } = jwtParts(token);
+  const out = [
+    '⚠️ این فقط خواندن بدون بررسی امضاست؛ به محتواش اعتماد نکن و توکن واقعی رو توی چت نفرست.',
+    `\nHeader:\n${JSON.stringify(header, null, 2)}`,
+    `\nPayload:\n${JSON.stringify(payload, null, 2)}`,
+    `\nامضا: ${signature ? `${faDigits(signature.length)} نویسه (بررسی نشده)` : 'نداره ⚠️'}`,
+  ];
+  if (header.alg === 'none') out.push('🚨 الگوریتم none خطرناکه؛ سرور نباید قبولش کنه.');
+  for (const [key, label] of [['exp', 'انقضا'], ['iat', 'صدور'], ['nbf', 'شروع اعتبار']]) {
+    if (typeof payload[key] === 'number') {
+      const d = new Date(payload[key] * 1000);
+      const j = gregorianToJalali(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate());
+      out.push(`${label} (${key}): ${fmtJalali(j)} · ${d.toISOString()}${key === 'exp' ? (payload[key] * 1000 < Date.now() ? ' — منقضی شده ⏰' : ' — هنوز معتبره') : ''}`);
+    }
+  }
+  return out.join('\n');
+}
+
+const sqlMinify = (text) => {
+  const sql = String(text || '')
+    .replace(/--[^\n]*/g, ' ')
+    .replace(/\/\*[\s\S]*?\*\//g, ' ')
+    .replace(/\s+/g, ' ')
+    .replace(/\s*([(),;=<>])\s*/g, '$1')
+    .trim();
+  if (!sql) throw new Error('کوئری SQL رو بفرست رفیق.');
+  return sql;
+};
+
+function parseUserAgent(uaRaw) {
+  const ua = String(uaRaw || '').trim();
+  if (!ua) throw new Error('رشته User-Agent رو بفرست رفیق.');
+  const pick = (re) => { const m = ua.match(re); return m ? m[1] : null; };
+  let browser = 'ناشناخته', version = '';
+  const browsers = [
+    [/Edg(?:e|A|iOS)?\/([\d.]+)/, 'Microsoft Edge'],
+    [/OPR\/([\d.]+)/, 'Opera'],
+    [/SamsungBrowser\/([\d.]+)/, 'Samsung Internet'],
+    [/Firefox\/([\d.]+)/, 'Firefox'],
+    [/CriOS\/([\d.]+)/, 'Chrome (iOS)'],
+    [/Chrome\/([\d.]+)/, 'Chrome'],
+    [/Version\/([\d.]+).*Safari\//, 'Safari'],
+    [/MSIE ([\d.]+)/, 'Internet Explorer'],
+  ];
+  for (const [re, name] of browsers) {
+    const v = pick(re);
+    if (v) { browser = name; version = v; break; }
+  }
+  let os = 'ناشناخته';
+  const winVer = pick(/Windows NT ([\d.]+)/);
+  if (winVer) os = `Windows (NT ${winVer})`;
+  else if (/Android/.test(ua)) os = `Android ${pick(/Android ([\d.]+)/) || ''}`.trim();
+  else if (/iPhone|iPad|iPod/.test(ua)) os = `iOS ${(pick(/OS ([\d_]+)/) || '').replace(/_/g, '.')}`.trim();
+  else if (/Mac OS X/.test(ua)) os = `macOS ${(pick(/Mac OS X ([\d_]+)/) || '').replace(/_/g, '.')}`.trim();
+  else if (/Linux/.test(ua)) os = 'Linux';
+  const device = /iPad|Tablet/.test(ua) ? 'تبلت 📱'
+    : /Mobi|Android|iPhone/.test(ua) ? 'موبایل 📱' : 'دسکتاپ 💻';
+  const engine = /AppleWebKit/.test(ua) ? 'WebKit/Blink' : /Gecko\//.test(ua) ? 'Gecko' : 'ناشناخته';
+  return [`مرورگر: ${browser}${version ? ` ${faDigits(version)}` : ''}`,
+    `سیستم‌عامل: ${os}`, `دستگاه: ${device}`, `موتور: ${engine}`].join('\n');
+}
+
+function unicodeCategory(cp, ch) {
+  if (cp === 0x200c) return 'نیم‌فاصله ZWNJ';
+  if (cp === 0x200d) return 'ZWJ';
+  if (/\s/.test(ch)) return 'فاصله/فضای خالی';
+  if (cp >= 0x0600 && cp <= 0x06ff) return 'حرف/نشانه عربی-فارسی';
+  if (cp >= 0x1f300 || (cp >= 0x2600 && cp <= 0x27bf)) return 'ایموجی/نماد تصویری';
+  if (/\p{L}/u.test(ch)) return 'حرف';
+  if (/\p{N}/u.test(ch)) return 'عدد';
+  if (/\p{P}/u.test(ch)) return 'نشانه‌گذاری';
+  if (/\p{M}/u.test(ch)) return 'نشانه ترکیبی';
+  if (/\p{S}/u.test(ch)) return 'نماد';
+  return 'سایر';
+}
+function unicodeInspect(text) {
+  const chars = [...String(text || '')];
+  if (!chars.length) throw new Error('متن رو بفرست رفیق.');
+  if (chars.length > 200) throw new Error('متن رو کوتاه‌تر کن رفیق؛ حداکثر ۲۰۰ نویسه.');
+  const rows = chars.map((ch) => {
+    const cp = ch.codePointAt(0);
+    const hex = cp.toString(16).toUpperCase().padStart(4, '0');
+    const bytes = [...utf8(ch)].map((b) => b.toString(16).toUpperCase().padStart(2, '0')).join(' ');
+    const shown = ch === ' ' ? '␣' : ch === '\t' ? '⇥' : ch === '\n' ? '⏎' : ch === '\u200c' ? '‌[ZWNJ]' : ch;
+    return `${shown}  U+${hex}  (${fmtNum(cp, 0)})  ${unicodeCategory(cp, ch)}  UTF-8: ${bytes}`;
+  });
+  return `${fmtNum(chars.length, 0)} نویسه · ${fmtNum(utf8(String(text)).length, 0)} بایت\n` + rows.join('\n');
+}
+
+function tsTypeOf(value, name, interfaces) {
+  if (value === null) return 'null';
+  if (Array.isArray(value)) {
+    if (!value.length) return 'unknown[]';
+    const types = [...new Set(value.map((v) => tsTypeOf(v, name, interfaces)))];
+    return types.length === 1 ? `${types[0]}[]` : `(${types.join(' | ')})[]`;
+  }
+  if (typeof value === 'object') {
+    const ifaceName = name || 'Root';
+    if (!interfaces.has(ifaceName)) {
+      interfaces.set(ifaceName, null); // guard recursion-ish duplicates
+      const fields = Object.entries(value).map(([k, v]) => {
+        const childName = ifaceName + k.charAt(0).toUpperCase() + k.slice(1).replace(/[^A-Za-z0-9]/g, '');
+        const key = /^[A-Za-z_$][\w$]*$/.test(k) ? k : JSON.stringify(k);
+        return `  ${key}: ${tsTypeOf(v, childName, interfaces)};`;
+      });
+      interfaces.set(ifaceName, `interface ${ifaceName} {\n${fields.join('\n')}\n}`);
+    }
+    return ifaceName;
+  }
+  return typeof value;
+}
+function jsonToTypescript(text) {
+  const data = parseJsonSafe(text);
+  const interfaces = new Map();
+  const rootName = Array.isArray(data) ? 'RootItem' : 'Root';
+  const rootType = tsTypeOf(data, rootName, interfaces);
+  const blocks = [...interfaces.values()].filter(Boolean).reverse();
+  if (Array.isArray(data)) blocks.push(`type Root = ${rootType};`);
+  else if (!blocks.length) blocks.push(`type Root = ${rootType};`);
+  return blocks.join('\n\n');
+}
+
+function parseHttpInput(raw) {
+  let text = String(raw || '').trim();
+  if (!text) throw new Error('این‌جوری بنویس: GET https://api.site.ir/users');
+  let body = '';
+  const pipe = text.indexOf('|');
+  if (pipe >= 0) { body = text.slice(pipe + 1).trim(); text = text.slice(0, pipe).trim(); }
+  const parts = text.split(/\s+/);
+  let method = 'GET', url = '';
+  if (/^(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)$/i.test(parts[0]) && parts[1]) {
+    method = parts[0].toUpperCase(); url = parts[1];
+    if (!body && parts.length > 2) body = parts.slice(2).join(' ');
+  } else url = parts[0];
+  if (!/^https?:\/\//i.test(url)) throw new Error('لینک باید با http:// یا https:// شروع بشه رفیق.');
+  if (body && method === 'GET') method = 'POST';
+  return { method, url, body };
+}
+const httpBodyJson = (body) => {
+  if (!body) return null;
+  try { return JSON.parse(body); } catch { return null; }
+};
+
+const GIT_COMMANDS = [
+  ['شروع مخزن', 'git init', 'init شروع ساخت'],
+  ['کلون', 'git clone <url>', 'clone کپی دانلود'],
+  ['وضعیت', 'git status', 'status وضعیت'],
+  ['افزودن فایل', 'git add .', 'add stage افزودن'],
+  ['کامیت', 'git commit -m "پیام"', 'commit کامیت ثبت'],
+  ['پوش', 'git push origin main', 'push پوش ارسال'],
+  ['پول', 'git pull', 'pull پول دریافت'],
+  ['ساخت برنچ', 'git switch -c feature/name', 'branch برنچ ساخت'],
+  ['تغییر برنچ', 'git switch main', 'switch checkout برنچ'],
+  ['لیست برنچ‌ها', 'git branch -a', 'branch لیست'],
+  ['ادغام', 'git merge feature/name', 'merge ادغام'],
+  ['لاگ', 'git log --oneline -10', 'log تاریخچه لاگ'],
+  ['تفاوت', 'git diff', 'diff تفاوت'],
+  ['برگرداندن تغییر فایل', 'git restore <file>', 'restore undo برگرداندن'],
+  ['لغو آخرین کامیت (نرم)', 'git reset --soft HEAD~1', 'reset undo لغو کامیت'],
+  ['استش', 'git stash', 'stash استش موقت'],
+  ['بازگردانی استش', 'git stash pop', 'stash pop'],
+  ['تگ', 'git tag v1.0.0', 'tag تگ نسخه'],
+  ['ریموت‌ها', 'git remote -v', 'remote ریموت'],
+  ['چری‌پیک', 'git cherry-pick <hash>', 'cherry pick'],
+  ['ریبیس', 'git rebase main', 'rebase ریبیس'],
+  ['حذف برنچ', 'git branch -d feature/name', 'branch delete حذف'],
+];
+function gitCommands(keyword) {
+  const kw = normalizeFa(String(keyword || '').trim().toLowerCase());
+  const rows = GIT_COMMANDS.filter(([name, cmd, keys]) =>
+    !kw || normalizeFa(name).includes(kw) || cmd.toLowerCase().includes(kw) || keys.toLowerCase().includes(kw));
+  if (!rows.length) return 'دستوری با این کلیدواژه پیدا نشد رفیق.';
+  return rows.map(([name, cmd]) => `${name}:\n${cmd}`).join('\n\n');
+}
+
+function githubUrlInfo(raw) {
+  let text = String(raw || '').trim();
+  if (!text) throw new Error('لینک گیت‌هاب رو بفرست رفیق.');
+  const ssh = text.match(/^git@github\.com:([^/]+)\/(.+?)(?:\.git)?$/);
+  let owner, repo, branch = '', path = '', kind = 'مخزن';
+  if (ssh) { [, owner, repo] = ssh; }
+  else {
+    if (!/^https?:\/\//i.test(text)) text = `https://${text}`;
+    let u;
+    try { u = new URL(text); } catch { throw new Error('لینک معتبر نیست رفیق.'); }
+    if (!/(^|\.)github\.com$/i.test(u.hostname)) throw new Error('این لینک گیت‌هاب نیست رفیق.');
+    const seg = u.pathname.split('/').filter(Boolean).map(decodeURIComponent);
+    if (seg.length < 2) throw new Error('لینک باید صاحب و اسم مخزن داشته باشه رفیق.');
+    [owner, repo] = seg;
+    repo = repo.replace(/\.git$/, '');
+    if (seg[2] === 'tree' || seg[2] === 'blob') {
+      kind = seg[2] === 'tree' ? 'پوشه' : 'فایل';
+      branch = seg[3] || '';
+      path = seg.slice(4).join('/');
+    } else if (seg[2] === 'issues' || seg[2] === 'pull') {
+      kind = seg[2] === 'issues' ? 'Issue' : 'Pull Request';
+      path = seg[3] ? `#${seg[3]}` : '';
+    } else if (seg[2]) { kind = seg[2]; path = seg.slice(3).join('/'); }
+  }
+  return [`صاحب: ${owner}`, `مخزن: ${repo}`, `نوع: ${kind}`,
+    branch ? `برنچ: ${branch}` : null,
+    path ? `مسیر: ${path}` : null,
+    `کلون HTTPS: https://github.com/${owner}/${repo}.git`,
+    `کلون SSH: git@github.com:${owner}/${repo}.git`].filter(Boolean).join('\n');
+}
+
+function parseCsv(text) {
+  const rows = [];
+  let row = [], cell = '', inQuotes = false;
+  const src = String(text || '');
+  for (let k = 0; k < src.length; k++) {
+    const c = src[k];
+    if (inQuotes) {
+      if (c === '"' && src[k + 1] === '"') { cell += '"'; k++; }
+      else if (c === '"') inQuotes = false;
+      else cell += c;
+    } else if (c === '"') inQuotes = true;
+    else if (c === ',') { row.push(cell); cell = ''; }
+    else if (c === '\n' || c === '\r') {
+      if (c === '\r' && src[k + 1] === '\n') k++;
+      row.push(cell); cell = '';
+      if (row.some((x) => x.trim() !== '')) rows.push(row);
+      row = [];
+    } else cell += c;
+  }
+  row.push(cell);
+  if (row.some((x) => x.trim() !== '')) rows.push(row);
+  return rows;
+}
+function splitTablePrefix(raw, defaultTable = 'my_table') {
+  const text = String(raw || '').trim();
+  const m = text.match(/^table\s*=\s*([A-Za-z_][\w]*)\s*\n?/i);
+  if (m) return { table: m[1], body: text.slice(m[0].length).trim() };
+  const firstLine = text.split('\n')[0].trim();
+  if (/^[A-Za-z_][\w]*$/.test(firstLine) && text.includes('\n')) {
+    return { table: firstLine, body: text.slice(text.indexOf('\n') + 1).trim() };
+  }
+  return { table: defaultTable, body: text };
+}
+function csvToSql(raw) {
+  const { table, body } = splitTablePrefix(raw);
+  const rows = parseCsv(body);
+  if (rows.length < 2) throw new Error('CSV باید سطر عنوان و حداقل یه ردیف داشته باشه رفیق.');
+  const cols = rows[0].map((c) => c.trim());
+  const values = rows.slice(1).map((r) =>
+    `(${cols.map((_, idx) => sqlQuote(r[idx] ?? '')).join(', ')})`);
+  return `INSERT INTO ${table} (${cols.join(', ')}) VALUES\n${values.join(',\n')};`;
+}
+function jsonToSql(raw) {
+  const { table, body } = splitTablePrefix(raw);
+  const data = parseJsonSafe(body);
+  const arr = Array.isArray(data) ? data : [data];
+  if (!arr.length || arr.some((x) => !x || typeof x !== 'object' || Array.isArray(x))) {
+    throw new Error('JSON باید آرایه‌ای از آبجکت‌ها باشه رفیق؛ مثلاً: [{"name":"علی","age":30}]');
+  }
+  const cols = [...new Set(arr.flatMap((x) => Object.keys(x)))];
+  const values = arr.map((x) => `(${cols.map((c) => (x[c] === undefined || x[c] === null ? 'NULL' : sqlQuote(x[c]))).join(', ')})`);
+  return `INSERT INTO ${table} (${cols.join(', ')}) VALUES\n${values.join(',\n')};`;
+}
+
+const VOID_TAGS = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr']);
+function htmlFormat(text) {
+  const src = String(text || '').trim();
+  if (!src.includes('<')) throw new Error('HTML رو بفرست رفیق.');
+  const tokens = src.replace(/>\s+</g, '><').split(/(<[^>]+>)/).filter((t) => t.trim() !== '');
+  let depth = 0;
+  const out = [];
+  for (const tok of tokens) {
+    const closing = /^<\//.test(tok);
+    const tagName = (tok.match(/^<\/?([A-Za-z][\w-]*)/) || [])[1]?.toLowerCase();
+    if (closing) depth = Math.max(0, depth - 1);
+    out.push('  '.repeat(depth) + tok.trim());
+    if (!closing && tagName && !VOID_TAGS.has(tagName) && !tok.endsWith('/>')
+        && !tok.startsWith('<!') && !tok.startsWith('<?')) depth++;
+  }
+  return out.join('\n');
+}
+const htmlMinify = (text) => {
+  const src = String(text || '').trim();
+  if (!src.includes('<')) throw new Error('HTML رو بفرست رفیق.');
+  return src.replace(/<!--[\s\S]*?-->/g, '')
+    .replace(/>\s+</g, '><').replace(/\s{2,}/g, ' ').trim();
+};
+function cssFormat(text) {
+  const src = String(text || '').trim();
+  if (!src.includes('{')) throw new Error('CSS رو بفرست رفیق؛ مثلاً: .box{color:red}');
+  return src.replace(/\s+/g, ' ')
+    .replace(/\s*\{\s*/g, ' {\n  ')
+    .replace(/;\s*/g, ';\n  ')
+    .replace(/\s*\}\s*/g, '\n}\n')
+    .replace(/,\s*/g, ', ')
+    .replace(/\n {2}\n/g, '\n')
+    .replace(/^( {2}[a-z-]+):\s*/gm, '$1: ')
+    .trim();
+}
+const cssMinify = (text) => {
+  const src = String(text || '').trim();
+  if (!src.includes('{')) throw new Error('CSS رو بفرست رفیق؛ مثلاً: .box { color: red; }');
+  return src.replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/\s+/g, ' ')
+    .replace(/\s*([{}:;,>])\s*/g, '$1')
+    .replace(/;}/g, '}')
+    .trim();
+};
+
+const regexEscape = (text) => String(text || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+function safeRegex(pattern, flags = 'g') {
+  if (pattern.length > 500) throw new Error('الگو خیلی بزرگه رفیق.');
+  if (/\([^)]*[+*][^)]*\)[+*]/.test(pattern)) throw new Error('این الگو خطر کندی شدید داره رفیق؛ ساده‌ترش کن.');
+  try { return new RegExp(pattern, flags); }
+  catch { throw new Error('الگوی regex معتبر نیست رفیق.'); }
+}
+function parsePatternText(raw) {
+  const text = String(raw || '');
+  const idx = text.search(/\s\|\s/);
+  if (idx < 0) throw new Error('این‌جوری بنویس: الگو | متن');
+  let pattern = text.slice(0, idx).trim();
+  const body = text.slice(idx).replace(/^\s\|\s/, '');
+  let flags = 'g';
+  const wrapped = pattern.match(/^\/(.*)\/([gimsuy]*)$/s);
+  if (wrapped) { pattern = wrapped[1]; flags = wrapped[2].includes('g') ? wrapped[2] : wrapped[2] + 'g'; }
+  if (!pattern || !body) throw new Error('این‌جوری بنویس: الگو | متن');
+  return { pattern, flags, body };
+}
+
+// ---------- Jellykit pending: markdown / text helpers ----------
+const mdEscapeHtml = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+function mdInline(text) {
+  return mdEscapeHtml(text)
+    .replace(/`([^`]+)`/g, '<code>$1</code>')
+    .replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, '<img alt="$1" src="$2">')
+    .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, '<a href="$2">$1</a>')
+    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+    .replace(/__([^_]+)__/g, '<strong>$1</strong>')
+    .replace(/(^|[^*])\*([^*\n]+)\*/g, '$1<em>$2</em>')
+    .replace(/~~([^~]+)~~/g, '<del>$1</del>');
+}
+function markdownToHtml(text) {
+  const src = lines(need(text, 'متن مارک‌داون رو بفرست رفیق.'));
+  const out = [];
+  let inCode = false, codeBuf = [], listType = null;
+  const closeList = () => { if (listType) { out.push(`</${listType}>`); listType = null; } };
+  for (const line of src) {
+    if (/^```/.test(line.trim())) {
+      if (inCode) { out.push(`<pre><code>${mdEscapeHtml(codeBuf.join('\n'))}</code></pre>`); codeBuf = []; inCode = false; }
+      else { closeList(); inCode = true; }
+      continue;
+    }
+    if (inCode) { codeBuf.push(line); continue; }
+    const heading = line.match(/^(#{1,6})\s+(.*)$/);
+    const ul = line.match(/^\s*[-*+]\s+(.*)$/);
+    const ol = line.match(/^\s*\d+[.)]\s+(.*)$/);
+    if (heading) { closeList(); out.push(`<h${heading[1].length}>${mdInline(heading[2].trim())}</h${heading[1].length}>`); }
+    else if (ul || ol) {
+      const type = ul ? 'ul' : 'ol';
+      if (listType !== type) { closeList(); out.push(`<${type}>`); listType = type; }
+      out.push(`  <li>${mdInline((ul || ol)[1])}</li>`);
+    } else if (/^\s*(-{3,}|\*{3,})\s*$/.test(line)) { closeList(); out.push('<hr>'); }
+    else if (/^>\s?/.test(line)) { closeList(); out.push(`<blockquote>${mdInline(line.replace(/^>\s?/, ''))}</blockquote>`); }
+    else if (!line.trim()) closeList();
+    else { closeList(); out.push(`<p>${mdInline(line.trim())}</p>`); }
+  }
+  if (inCode) out.push(`<pre><code>${mdEscapeHtml(codeBuf.join('\n'))}</code></pre>`);
+  closeList();
+  return out.join('\n');
+}
+function htmlToMarkdown(text) {
+  let src = String(need(text, 'HTML رو بفرست رفیق.'));
+  src = src.replace(/<script[\s\S]*?<\/script>/gi, '').replace(/<style[\s\S]*?<\/style>/gi, '');
+  for (let lvl = 6; lvl >= 1; lvl--) {
+    src = src.replace(new RegExp(`<h${lvl}[^>]*>([\\s\\S]*?)</h${lvl}>`, 'gi'),
+      (_, inner) => `\n\n${'#'.repeat(lvl)} ${inner.replace(/<[^>]+>/g, '').trim()}\n\n`);
+  }
+  src = src
+    .replace(/<a[^>]*href="([^"]*)"[^>]*>([\s\S]*?)<\/a>/gi, (_, href, inner) => `[${inner.replace(/<[^>]+>/g, '').trim()}](${href})`)
+    .replace(/<img[^>]*alt="([^"]*)"[^>]*src="([^"]*)"[^>]*>/gi, '![$1]($2)')
+    .replace(/<img[^>]*src="([^"]*)"[^>]*>/gi, '![]($1)')
+    .replace(/<(strong|b)[^>]*>([\s\S]*?)<\/\1>/gi, '**$2**')
+    .replace(/<(em|i)[^>]*>([\s\S]*?)<\/\1>/gi, '*$2*')
+    .replace(/<code[^>]*>([\s\S]*?)<\/code>/gi, '`$1`')
+    .replace(/<li[^>]*>([\s\S]*?)<\/li>/gi, (_, inner) => `\n- ${inner.replace(/<[^>]+>/g, '').trim()}`)
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<hr\s*\/?>/gi, '\n\n---\n\n')
+    .replace(/<\/p>/gi, '\n\n')
+    .replace(/<[^>]+>/g, '');
+  return htmlEntitiesDecode(src).replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+}
+const mdSlug = (s) => String(s).trim().toLowerCase()
+  .replace(/[^\p{L}\p{N}\s-]/gu, '').replace(/\s+/g, '-');
+function markdownHeadings(text) {
+  return lines(text)
+    .map((line) => line.match(/^(#{1,6})\s+(.+)$/))
+    .filter(Boolean)
+    .map((m) => ({ level: m[1].length, title: m[2].trim() }));
+}
+function markdownToc(text) {
+  const heads = markdownHeadings(need(text, 'متن مارک‌داون رو بفرست رفیق.'));
+  if (!heads.length) return 'سرتیتری پیدا نشد رفیق؛ با # شروعش کن.';
+  const min = Math.min(...heads.map((h) => h.level));
+  return heads.map((h) => `${'  '.repeat(h.level - min)}- [${h.title}](#${mdSlug(h.title)})`).join('\n');
+}
+function markdownLinks(text) {
+  const src = String(need(text, 'متن مارک‌داون رو بفرست رفیق.'));
+  const found = [...src.matchAll(/(!?)\[([^\]]*)\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g)];
+  if (!found.length) return 'لینکی پیدا نشد رفیق.';
+  return found.map((m) => `${m[1] ? '🖼' : '🔗'} ${m[2] || '(بدون عنوان)'} ← ${m[3]}`).join('\n');
+}
+function markdownPreview(text) {
+  const src = String(need(text, 'متن مارک‌داون رو بفرست رفیق.'));
+  const heads = markdownHeadings(src);
+  const bold = [...src.matchAll(/\*\*([^*]+)\*\*/g)].map((m) => m[1]);
+  const links = [...src.matchAll(/(?<!!)\[([^\]]+)\]\(([^)\s]+)\)/g)];
+  const items = lines(src).filter((l) => /^\s*([-*+]|\d+[.)])\s+/.test(l)).length;
+  const codeBlocks = (src.match(/```/g) || []).length / 2;
+  const plain = src.replace(/^#{1,6}\s+/gm, '').replace(/[*_`>#-]/g, '').replace(/\n{2,}/g, '\n').trim();
+  return [
+    heads.length ? `📌 سرتیترها:\n${heads.map((h) => `${'  '.repeat(h.level - 1)}${'#'.repeat(h.level)} ${h.title}`).join('\n')}` : '📌 سرتیتری نداره.',
+    bold.length ? `\n**پررنگ‌ها:** ${bold.join('، ')}` : null,
+    links.length ? `\n🔗 لینک‌ها: ${links.map((m) => `${m[1]} (${m[2]})`).join('، ')}` : null,
+    `\n📋 آیتم لیست: ${fmtNum(items, 0)} · بلوک کد: ${fmtNum(Math.floor(codeBlocks), 0)}`,
+    `\nمتن ساده:\n${plain.slice(0, 800)}`,
+  ].filter(Boolean).join('\n');
+}
+function markdownFormat(text) {
+  const src = lines(need(text, 'متن مارک‌داون رو بفرست رفیق.'));
+  const out = [];
+  let inCode = false, olCount = 0;
+  for (const raw of src) {
+    const line = raw.replace(/[ \t]+$/, '');
+    if (/^```/.test(line.trim())) { inCode = !inCode; out.push(line.trim()); continue; }
+    if (inCode) { out.push(line); continue; }
+    const heading = line.match(/^(#{1,6})\s*(.+)$/);
+    const ul = line.match(/^\s*[-*+]\s+(.*)$/);
+    const ol = line.match(/^\s*\d+[.)]\s+(.*)$/);
+    if (heading) {
+      if (out.length && out[out.length - 1] !== '') out.push('');
+      out.push(`${heading[1]} ${heading[2].trim()}`, '');
+      olCount = 0;
+    } else if (ul) { out.push(`- ${ul[1].trim()}`); olCount = 0; }
+    else if (ol) { olCount++; out.push(`${olCount}. ${ol[1].trim()}`); }
+    else if (!line.trim()) { if (out[out.length - 1] !== '') out.push(''); olCount = 0; }
+    else { out.push(line.trim().replace(/\s{2,}/g, ' ')); olCount = 0; }
+  }
+  return out.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+}
+function whitespaceVisual(text) {
+  const src = String(need(text, 'متن رو بفرست رفیق.'));
+  const counts = {
+    'فاصله': (src.match(/ /g) || []).length,
+    'تب': (src.match(/\t/g) || []).length,
+    'خط جدید': (src.match(/\n/g) || []).length,
+    'نیم‌فاصله ZWNJ': (src.match(/\u200c/g) || []).length,
+    'فاصله نشکن NBSP': (src.match(/\u00a0/g) || []).length,
+  };
+  const visual = src.replace(/ /g, '·').replace(/\t/g, '⇥').replace(/\u200c/g, '‹ZWNJ›').replace(/\u00a0/g, '␣').replace(/\n/g, '⏎\n');
+  return Object.entries(counts).map(([k, v]) => `${k}: ${fmtNum(v, 0)}`).join('\n')
+    + `\n\n${visual.slice(0, 1500)}`;
+}
+const normWord = (w) => normalizeFa(String(w).toLowerCase());
+function duplicateWords(text) {
+  const words = wordList(need(text, 'متن رو بفرست رفیق.')).map(normWord);
+  if (!words.length) return 'کلمه‌ای پیدا نشد رفیق.';
+  const counts = new Map();
+  words.forEach((w) => counts.set(w, (counts.get(w) || 0) + 1));
+  const dup = [...counts.entries()].filter(([, c]) => c > 1).sort((x, y) => y[1] - x[1]);
+  const consecutive = [];
+  for (let k = 1; k < words.length; k++) if (words[k] === words[k - 1]) consecutive.push(words[k]);
+  return [
+    `کل کلمه‌ها: ${fmtNum(words.length, 0)} · یکتا: ${fmtNum(counts.size, 0)}`,
+    dup.length ? `\nتکراری‌ها:\n${dup.slice(0, 30).map(([w, c]) => `· ${w}: ${fmtNum(c, 0)} بار`).join('\n')}` : '\nکلمه تکراری نداره ✅',
+    consecutive.length ? `\n⚠️ پشت سر هم تکرار شده: ${[...new Set(consecutive)].join('، ')}` : null,
+  ].filter(Boolean).join('\n');
+}
+function repeatedPhrases(text) {
+  const words = wordList(need(text, 'متن رو بفرست رفیق.')).map(normWord);
+  if (words.length < 4) return 'متن کوتاهه رفیق؛ حداقل چند جمله بفرست.';
+  const collect = (n) => {
+    const counts = new Map();
+    for (let k = 0; k + n <= words.length; k++) {
+      const phrase = words.slice(k, k + n).join(' ');
+      counts.set(phrase, (counts.get(phrase) || 0) + 1);
+    }
+    return [...counts.entries()].filter(([, c]) => c > 1).sort((x, y) => y[1] - x[1]).slice(0, 15);
+  };
+  const bi = collect(2), tri = collect(3);
+  if (!bi.length && !tri.length) return 'عبارت تکراری پیدا نشد ✅';
+  return [
+    tri.length ? `عبارت‌های سه‌کلمه‌ای:\n${tri.map(([p, c]) => `· «${p}» ${fmtNum(c, 0)} بار`).join('\n')}` : null,
+    bi.length ? `\nعبارت‌های دوکلمه‌ای:\n${bi.map(([p, c]) => `· «${p}» ${fmtNum(c, 0)} بار`).join('\n')}` : null,
+  ].filter(Boolean).join('\n');
+}
+const CURSIVE_UPPER = '𝒜ℬ𝒞𝒟ℰℱ𝒢ℋℐ𝒥𝒦ℒℳ𝒩𝒪𝒫𝒬ℛ𝒮𝒯𝒰𝒱𝒲𝒳𝒴𝒵';
+const CURSIVE_LOWER = '𝒶𝒷𝒸𝒹ℯ𝒻ℊ𝒽𝒾𝒿𝓀𝓁𝓂𝓃ℴ𝓅𝓆𝓇𝓈𝓉𝓊𝓋𝓌𝓍𝓎𝓏';
+const fancyCursive = (text) => {
+  const up = [...CURSIVE_UPPER], low = [...CURSIVE_LOWER];
+  return [...String(text || '')].map((c) => {
+    if (c >= 'A' && c <= 'Z') return up[c.charCodeAt(0) - 65];
+    if (c >= 'a' && c <= 'z') return low[c.charCodeAt(0) - 97];
+    return c;
+  }).join('');
+};
+
+// ---------- Jellykit pending: design helpers ----------
+const FONT_PAIRS = [
+  ['وزیرمتن + وزیرمتن', 'Vazirmatn', 'Vazirmatn', 'فارسی تمیز و یکدست؛ انتخاب امن برای رابط کاربری', 'vazirmatn وزیرمتن فارسی'],
+  ['وزیرمتن (بولد) + ساحل', 'Vazirmatn', 'Sahel', 'تیتر محکم، متن خوانا؛ هر دو فارسی', 'vazirmatn sahel ساحل فارسی'],
+  ['شبنم + وزیرمتن', 'Shabnam', 'Vazirmatn', 'تیتر دوستانه، متن حرفه‌ای', 'shabnam شبنم فارسی'],
+  ['صمیم + وزیرمتن', 'Samim', 'Vazirmatn', 'حس رسمی و مرتب', 'samim صمیم فارسی'],
+  ['گندم + وزیرمتن', 'Gandom', 'Vazirmatn', 'تیتر نمایشی فارسی', 'gandom گندم فارسی'],
+  ['Playfair Display + Inter', 'Playfair Display', 'Inter', 'لوکس و سردبیری', 'playfair inter serif'],
+  ['Poppins + Inter', 'Poppins', 'Inter', 'مدرن و استارتاپی', 'poppins inter'],
+  ['Montserrat + Open Sans', 'Montserrat', 'Open Sans', 'شرکتی و مطمئن', 'montserrat open sans'],
+  ['Space Grotesk + Inter', 'Space Grotesk', 'Inter', 'تکنولوژی و آینده‌نگر', 'space grotesk inter'],
+  ['Lora + Source Sans', 'Lora', 'Source Sans 3', 'کتابی و گرم', 'lora source'],
+];
+function fontPairing(keyword) {
+  const kw = normalizeFa(String(keyword || '').trim().toLowerCase());
+  const rows = FONT_PAIRS.filter(([name, , , desc, keys]) =>
+    !kw || normalizeFa(name.toLowerCase()).includes(kw) || keys.toLowerCase().includes(kw) || desc.includes(kw));
+  if (!rows.length) return 'جفتی با این کلیدواژه پیدا نشد رفیق.';
+  return rows.map(([name, head, body, desc]) =>
+    `${name}\n  تیتر: font-family: '${head}', sans-serif;\n  متن: font-family: '${body}', sans-serif;\n  ${desc}`).join('\n\n');
+}
+const hexOf = (rgb) => '#' + rgb.map((x) => Math.max(0, Math.min(255, Math.round(x))).toString(16).padStart(2, '0')).join('');
+const shade = (rgb, amt) => rgb.map((x) => x + (amt > 0 ? (255 - x) * amt : x * amt));
+function noiseDataUri(freq = 0.8, octaves = 4) {
+  const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='200' height='200'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='${freq}' numOctaves='${octaves}' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(#n)'/></svg>`;
+  return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+}
+const PATTERNS = {
+  dots: (c) => `background-image: radial-gradient(${c} 1.5px, transparent 1.5px);\nbackground-size: 20px 20px;`,
+  grid: (c) => `background-image: linear-gradient(${c} 1px, transparent 1px), linear-gradient(90deg, ${c} 1px, transparent 1px);\nbackground-size: 24px 24px;`,
+  diagonal: (c) => `background: repeating-linear-gradient(45deg, ${c} 0 2px, transparent 2px 14px);`,
+  checker: (c) => `background-image: conic-gradient(${c} 25%, transparent 0 50%, ${c} 0 75%, transparent 0);\nbackground-size: 32px 32px;`,
+  lines: (c) => `background: repeating-linear-gradient(0deg, ${c} 0 1px, transparent 1px 24px);`,
+};
+
+// ---------- Jellykit pending: calculator / date helpers ----------
+function scientificEval(raw) {
+  const src = toLatinDigits(raw).replace(/٫/g, '.').replace(/[×x]/gi, '*')
+    .replace(/÷/g, '/').replace(/−/g, '-').replace(/\s+/g, '').toLowerCase();
+  if (!src) throw new Error('عبارت رو بنویس رفیق؛ مثلاً: ۲+۳*۴ یا sin(۹۰)');
+  if (/[^0-9.+\-*/^%()a-z]/.test(src)) throw new Error('فقط عدد و + - * / ^ % و تابع‌ها مجازن رفیق.');
+  let pos = 0;
+  const peek = () => src[pos];
+  const FUNCS = {
+    sin: (x) => Math.sin(x * Math.PI / 180),
+    cos: (x) => Math.cos(x * Math.PI / 180),
+    tan: (x) => Math.tan(x * Math.PI / 180),
+    asin: (x) => Math.asin(x) * 180 / Math.PI,
+    acos: (x) => Math.acos(x) * 180 / Math.PI,
+    atan: (x) => Math.atan(x) * 180 / Math.PI,
+    log: (x) => Math.log10(x),
+    ln: (x) => Math.log(x),
+    sqrt: (x) => Math.sqrt(x),
+    abs: (x) => Math.abs(x),
+    exp: (x) => Math.exp(x),
+  };
+  function parseExpr() {
+    let v = parseTerm();
+    while (peek() === '+' || peek() === '-') { const op = src[pos++]; const r = parseTerm(); v = op === '+' ? v + r : v - r; }
+    return v;
+  }
+  function parseTerm() {
+    let v = parsePower();
+    while (peek() === '*' || peek() === '/' || peek() === '%') {
+      const op = src[pos++]; const r = parsePower();
+      if ((op === '/' || op === '%') && r === 0) throw new Error('تقسیم بر صفر نمی‌شه رفیق.');
+      v = op === '*' ? v * r : op === '/' ? v / r : v % r;
+    }
+    return v;
+  }
+  function parsePower() {
+    const base = parseUnary();
+    if (peek() === '^') { pos++; return base ** parsePower(); }
+    return base;
+  }
+  function parseUnary() {
+    if (peek() === '-') { pos++; return -parseUnary(); }
+    if (peek() === '+') { pos++; return parseUnary(); }
+    return parseAtom();
+  }
+  function parseAtom() {
+    if (peek() === '(') {
+      pos++;
+      const v = parseExpr();
+      if (peek() !== ')') throw new Error('پرانتز رو ببند رفیق.');
+      pos++;
+      return v;
+    }
+    const num = src.slice(pos).match(/^\d+(\.\d+)?|^\.\d+/);
+    if (num) { pos += num[0].length; return Number(num[0]); }
+    const word = src.slice(pos).match(/^[a-z]+/);
+    if (word) {
+      const name = word[0];
+      pos += name.length;
+      if (name === 'pi') return Math.PI;
+      if (name === 'e') return Math.E;
+      if (FUNCS[name]) {
+        if (peek() !== '(') throw new Error(`تابع ${name} پرانتز می‌خواد رفیق؛ مثلاً ${name}(۹۰)`);
+        pos++;
+        const v = parseExpr();
+        if (peek() !== ')') throw new Error('پرانتز رو ببند رفیق.');
+        pos++;
+        return FUNCS[name](v);
+      }
+      throw new Error(`«${name}» رو نمی‌شناسم رفیق؛ تابع‌ها: sin cos tan log ln sqrt`);
+    }
+    throw new Error('عبارت رو درست بنویس رفیق؛ مثلاً: ۲+۳*۴');
+  }
+  const result = parseExpr();
+  if (pos !== src.length) throw new Error('عبارت رو درست بنویس رفیق؛ مثلاً: ۲+۳*۴');
+  if (!Number.isFinite(result)) throw new Error('نتیجه معتبر نشد رفیق؛ ورودی‌ها رو بررسی کن.');
+  return result;
+}
+
+const TZ_CITIES = {
+  tehran: ['تهران', 'Asia/Tehran', 3.5], 'تهران': ['تهران', 'Asia/Tehran', 3.5],
+  dubai: ['دبی', 'Asia/Dubai', 4], 'دبی': ['دبی', 'Asia/Dubai', 4],
+  istanbul: ['استانبول', 'Europe/Istanbul', 3], 'استانبول': ['استانبول', 'Europe/Istanbul', 3],
+  kabul: ['کابل', 'Asia/Kabul', 4.5], 'کابل': ['کابل', 'Asia/Kabul', 4.5],
+  karachi: ['کراچی', 'Asia/Karachi', 5], delhi: ['دهلی', 'Asia/Kolkata', 5.5],
+  beijing: ['پکن', 'Asia/Shanghai', 8], tokyo: ['توکیو', 'Asia/Tokyo', 9], 'توکیو': ['توکیو', 'Asia/Tokyo', 9],
+  sydney: ['سیدنی', 'Australia/Sydney', 10],
+  moscow: ['مسکو', 'Europe/Moscow', 3], 'مسکو': ['مسکو', 'Europe/Moscow', 3],
+  berlin: ['برلین', 'Europe/Berlin', 1], 'برلین': ['برلین', 'Europe/Berlin', 1],
+  paris: ['پاریس', 'Europe/Paris', 1], london: ['لندن', 'Europe/London', 0], 'لندن': ['لندن', 'Europe/London', 0],
+  utc: ['UTC', 'UTC', 0],
+  newyork: ['نیویورک', 'America/New_York', -5], 'نیویورک': ['نیویورک', 'America/New_York', -5],
+  toronto: ['تورنتو', 'America/Toronto', -5],
+  losangeles: ['لس‌آنجلس', 'America/Los_Angeles', -8], 'لس‌آنجلس': ['لس‌آنجلس', 'America/Los_Angeles', -8],
+  vancouver: ['ونکوور', 'America/Vancouver', -8],
+};
+function resolveTz(name) {
+  const key = String(name || '').trim().toLowerCase().replace(/[\s_-]+/g, '');
+  if (TZ_CITIES[key]) return TZ_CITIES[key];
+  const raw = String(name || '').trim();
+  if (/^[A-Za-z]+\/[A-Za-z_]+$/.test(raw)) return [raw, raw, null];
+  throw new Error('شهر رو نمی‌شناسم رفیق؛ مثلاً: tehran london dubai tokyo newyork یا Asia/Tehran');
+}
+function tzOffsetMinutes(tz, fallbackHours, date = new Date()) {
+  try {
+    const parts = new Intl.DateTimeFormat('en-US', {
+      timeZone: tz, hourCycle: 'h23',
+      year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', second: '2-digit',
+    }).formatToParts(date);
+    const get = (t) => Number(parts.find((p) => p.type === t).value);
+    const asUtc = Date.UTC(get('year'), get('month') - 1, get('day'), get('hour') % 24, get('minute'), get('second'));
+    return Math.round((asUtc - date.getTime()) / 60000);
+  } catch {
+    if (fallbackHours == null) throw new Error('این منطقه زمانی رو نمی‌شناسم رفیق.');
+    return Math.round(fallbackHours * 60);
+  }
+}
+function timeInTz(tz, fallbackHours, date = new Date()) {
+  try {
+    return new Intl.DateTimeFormat('en-GB', {
+      timeZone: tz, hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+    }).format(date);
+  } catch {
+    const shifted = new Date(date.getTime() + tzOffsetMinutes(tz, fallbackHours, date) * 60000);
+    return `${String(shifted.getUTCHours()).padStart(2, '0')}:${String(shifted.getUTCMinutes()).padStart(2, '0')}`;
+  }
+}
+const parseClock = (raw) => {
+  const m = toLatinDigits(raw).trim().match(/^(\d{1,3}):([0-5]\d)(?::([0-5]\d))?$/);
+  if (!m) throw new Error('ساعت رو این‌جوری بنویس: ۱۴:۳۰');
+  return Number(m[1]) * 60 + Number(m[2]) + Number(m[3] || 0) / 60;
+};
+const fmtClock = (minutes) => {
+  const total = Math.round(minutes);
+  const sign = total < 0 ? '−' : '';
+  const abs = Math.abs(total);
+  return `${sign}${faDigits(String(Math.floor(abs / 60)).padStart(2, '0'))}:${faDigits(String(abs % 60).padStart(2, '0'))}`;
+};
+function parseAnyDate(raw) {
+  const text = toLatinDigits(raw).trim();
+  const iso = text.match(/^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2}))?)?/);
+  if (iso && Number(iso[1]) > 1700) {
+    return { date: new Date(Date.UTC(+iso[1], +iso[2] - 1, +iso[3], +(iso[4] || 0), +(iso[5] || 0), +(iso[6] || 0))), jalali: null };
+  }
+  const j = parseJalali(text.split(/\s+/)[0]);
+  const g = jalaliToGregorian(j.jy, j.jm, j.jd);
+  return { date: new Date(Date.UTC(g.gy, g.gm - 1, g.gd)), jalali: j };
+}
+function isoWeek(date) {
+  const d = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
+  const day = d.getUTCDay() || 7;
+  d.setUTCDate(d.getUTCDate() + 4 - day);
+  const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
+  return { week: Math.ceil(((d - yearStart) / 86400000 + 1) / 7), year: d.getUTCFullYear(), weekday: day };
+}
+function relativeFa(targetMs, nowMs = Date.now()) {
+  const diffSec = Math.round((targetMs - nowMs) / 1000);
+  const abs = Math.abs(diffSec);
+  const units = [[31536000, 'سال'], [2592000, 'ماه'], [604800, 'هفته'], [86400, 'روز'],
+    [3600, 'ساعت'], [60, 'دقیقه'], [1, 'ثانیه']];
+  if (abs < 45) return 'همین الان';
+  for (const [sec, label] of units) {
+    if (abs >= sec) {
+      const value = Math.round(abs / sec);
+      return diffSec > 0 ? `${fmtNum(value, 0)} ${label} دیگه` : `${fmtNum(value, 0)} ${label} پیش`;
+    }
+  }
+  return 'همین الان';
+}
+const FA_FIRST_EXTRA = ['آرش', 'نیلوفر', 'کیان', 'ترانه', 'پارسا', 'شیما', 'بابک', 'دریا', 'رامین', 'الهام',
+  'سهراب', 'مهسا', 'فرهاد', 'آناهیتا', 'کوروش', 'یاسمین', 'داریوش', 'پرستو', 'بهنام', 'رویا'];
+const FA_LAST_EXTRA = ['قاسمی', 'کریمی', 'رحیمی', 'عزیزی', 'جلالی', 'نوری', 'حیدری', 'محمودی', 'زارعی', 'مرادی'];
+const gcdBig = (a, b) => (b === 0 ? Math.abs(a) : gcdBig(b, a % b));
+
 // ---------- Registry ----------
 export const INSTANT_GROUPS = [
   ['text', '📝 متن'],
@@ -1307,6 +2081,552 @@ INSTANT_TOOLS.push(
     }
     if (rest) chunks.push(rest);
     return chunks.map((c, k) => `${faDigits(k + 1)}/${faDigits(chunks.length)}\n${c}`).join('\n\n---\n\n');
+  }, false),
+
+  // --- jellykit pending: developer / data ---
+  T('dev.regex_library', '📚 کتابخانه Regex', 'dev', 'regex library الگو آماده ایمیل موبایل', 'بدون ورودی؛ یا کلیدواژه بنویس: ایمیل', (i, a) => regexLibrary(arg(i, a)), false),
+  T('dev.jwt_decode', '🔐 خواندن JWT', 'dev', 'jwt decode توکن', 'توکن نمونه رو بفرست (واقعی نفرست!)', (i, a) => jwtDecodeInfo(need(arg(i, a), 'توکن رو بفرست رفیق؛ واقعی نفرست!'))),
+  T('dev.sql_minify', '🗄 فشرده‌سازی SQL', 'dev', 'sql minify فشرده', 'کوئری SQL رو بفرست', (i, a) => sqlMinify(need(arg(i, a), 'کوئری رو بفرست رفیق.')), false),
+  T('dev.user_agent', '🌐 تحلیل User-Agent', 'dev', 'user agent مرورگر دستگاه', 'رشته User-Agent رو بفرست', (i, a) => parseUserAgent(arg(i, a)), false),
+  T('dev.unicode_inspect', '🔤 بررسی یونیکد', 'dev', 'unicode codepoint یونیکد نویسه', 'متن کوتاه رو بفرست', (i, a) => unicodeInspect(arg(i, a)), false),
+  T('dev.json_typescript', '🗂 JSON به TypeScript', 'dev', 'json typescript interface تایپ', 'JSON رو بفرست', (i, a) => jsonToTypescript(need(arg(i, a), 'JSON رو بفرست رفیق.')), false),
+  T('dev.curl_generate', '🌐 ساخت curl', 'dev', 'curl generate ساخت درخواست', 'این‌جوری بنویس: POST https://api.site.ir | {"name":"علی"}', (i, a) => {
+    const { method, url, body } = parseHttpInput(arg(i, a));
+    const linesOut = [`curl -X ${method} '${url}'`];
+    if (body) linesOut.push(`  -H 'Content-Type: application/json'`, `  -d '${body.replace(/'/g, "'\\''")}'`);
+    return linesOut.join(body ? ' \\\n' : '');
+  }),
+  T('dev.fetch_generate', '🌐 ساخت fetch', 'dev', 'fetch generate جاوااسکریپت درخواست', 'این‌جوری بنویس: GET https://api.site.ir/users', (i, a) => {
+    const { method, url, body } = parseHttpInput(arg(i, a));
+    const parsed = httpBodyJson(body);
+    if (!body) return `const res = await fetch('${url}');\nconst data = await res.json();`;
+    return `const res = await fetch('${url}', {\n  method: '${method}',\n  headers: { 'Content-Type': 'application/json' },\n  body: JSON.stringify(${parsed ? JSON.stringify(parsed, null, 2) : body})\n});\nconst data = await res.json();`;
+  }),
+  T('dev.axios_generate', '🌐 ساخت axios', 'dev', 'axios generate درخواست', 'این‌جوری بنویس: POST https://api.site.ir | {"a":1}', (i, a) => {
+    const { method, url, body } = parseHttpInput(arg(i, a));
+    const parsed = httpBodyJson(body);
+    return body
+      ? `const { data } = await axios.${method.toLowerCase()}('${url}', ${parsed ? JSON.stringify(parsed, null, 2) : body});`
+      : `const { data } = await axios.${method.toLowerCase()}('${url}');`;
+  }),
+  T('dev.httpie_generate', '🌐 ساخت HTTPie', 'dev', 'httpie http generate درخواست', 'این‌جوری بنویس: GET https://api.site.ir', (i, a) => {
+    const { method, url, body } = parseHttpInput(arg(i, a));
+    const parsed = httpBodyJson(body);
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+      const fields = Object.entries(parsed).map(([k, v]) =>
+        typeof v === 'number' || typeof v === 'boolean' ? `${k}:=${v}` : `${k}='${v}'`).join(' ');
+      return `http ${method} ${url} ${fields}`;
+    }
+    return `http ${method} ${url}${body ? ` --raw '${body}'` : ''}`;
+  }),
+  T('dev.git_commands', '🌿 دستورهای Git', 'dev', 'git commands دستور گیت', 'بدون ورودی؛ یا کلیدواژه بنویس: branch', (i, a) => gitCommands(arg(i, a)), false),
+  T('dev.github_url', '🐙 تحلیل لینک GitHub', 'dev', 'github url لینک گیت هاب مخزن', 'لینک گیت‌هاب رو بفرست', (i, a) => githubUrlInfo(arg(i, a))),
+  T('data.csv_sql', '🗄 CSV به INSERT', 'dev', 'csv sql insert داده', 'سطر اول عنوان ستون‌ها باشه؛ اسم جدول اختیاری: table=users', (i, a) => csvToSql(need(arg(i, a), 'CSV رو بفرست رفیق.')), false),
+  T('data.json_sql', '🗄 JSON به INSERT', 'dev', 'json sql insert داده', 'آرایه JSON رو بفرست؛ اسم جدول اختیاری: table=users', (i, a) => jsonToSql(need(arg(i, a), 'JSON رو بفرست رفیق.')), false),
+  T('dev.html_format', '🏷 مرتب‌سازی HTML', 'dev', 'html format مرتب', 'HTML رو بفرست', (i, a) => htmlFormat(need(arg(i, a), 'HTML رو بفرست رفیق.')), false),
+  T('dev.html_minify', '🏷 فشرده‌سازی HTML', 'dev', 'html minify فشرده', 'HTML رو بفرست', (i, a) => htmlMinify(need(arg(i, a), 'HTML رو بفرست رفیق.')), false),
+  T('dev.css_format', '🎨 مرتب‌سازی CSS', 'dev', 'css format مرتب', 'CSS رو بفرست', (i, a) => cssFormat(need(arg(i, a), 'CSS رو بفرست رفیق.')), false),
+  T('dev.css_minify', '🎨 فشرده‌سازی CSS', 'dev', 'css minify فشرده', 'CSS رو بفرست', (i, a) => cssMinify(need(arg(i, a), 'CSS رو بفرست رفیق.')), false),
+  T('dev.regex_escape', '🧪 Escape برای Regex', 'dev', 'regex escape رگکس', 'متن رو بفرست', (i, a) => regexEscape(need(arg(i, a), 'متن رو بفرست رفیق.')), false),
+  T('dev.regex_split', '🧪 تقسیم با Regex', 'dev', 'regex split تقسیم رگکس', 'این‌جوری بنویس: \\s+ | علی رضا محمد', (i, a) => {
+    const { pattern, flags, body } = parsePatternText(arg(i, a));
+    const parts = body.split(safeRegex(pattern, flags)).filter((x) => x !== '');
+    return parts.length ? parts.map((p, k) => `${faDigits(k + 1)}. ${p}`).join('\n') : 'چیزی نموند رفیق.';
+  }),
+  T('dev.regex_extract', '🧪 استخراج با Regex', 'dev', 'regex extract استخراج گروه رگکس', 'این‌جوری بنویس: (\\d+) | قیمت ۲۵۰ و ۴۰۰', (i, a) => {
+    const { pattern, flags, body } = parsePatternText(arg(i, a));
+    const found = [...body.matchAll(safeRegex(pattern, flags))].slice(0, 50);
+    if (!found.length) return 'مطابقتی پیدا نشد.';
+    return `${fmtNum(found.length, 0)} مطابقت:\n` + found.map((m) =>
+      `· ${m[0]}${m.length > 1 ? `  ← گروه‌ها: ${m.slice(1).map((g) => g ?? '∅').join('، ')}` : ''}`).join('\n');
+  }),
+
+  // --- jellykit pending: text / markdown ---
+  T('text.markdown_preview', '👁 پیش‌نمایش مارک‌داون', 'text', 'markdown preview مارک داون پیش نمایش', 'متن مارک‌داون رو بفرست', (i, a) => markdownPreview(arg(i, a)), false),
+  T('text.whitespace', '␣ نمایش فاصله‌ها', 'text', 'whitespace فاصله نیم فاصله تب', 'متن رو بفرست', (i, a) => whitespaceVisual(arg(i, a)), false),
+  T('text.markdown_html', '🔁 مارک‌داون به HTML', 'text', 'markdown html تبدیل مارک داون', 'متن مارک‌داون رو بفرست', (i, a) => markdownToHtml(arg(i, a)), false),
+  T('text.html_markdown', '🔁 HTML به مارک‌داون', 'text', 'html markdown تبدیل مارک داون', 'HTML رو بفرست', (i, a) => htmlToMarkdown(arg(i, a)), false),
+  T('text.markdown_toc', '📑 فهرست مارک‌داون', 'text', 'markdown toc فهرست مارک داون', 'متن مارک‌داون رو بفرست', (i, a) => markdownToc(arg(i, a)), false),
+  T('text.markdown_links', '🔗 لینک‌های مارک‌داون', 'text', 'markdown links لینک مارک داون', 'متن مارک‌داون رو بفرست', (i, a) => markdownLinks(arg(i, a)), false),
+  T('text.markdown_format', '✨ مرتب‌سازی مارک‌داون', 'text', 'markdown format مرتب مارک داون', 'متن مارک‌داون رو بفرست', (i, a) => markdownFormat(arg(i, a)), false),
+  T('text.duplicate_words', '🔁 کلمه‌های تکراری', 'text', 'duplicate words تکراری کلمه', 'متن رو بفرست', (i, a) => duplicateWords(arg(i, a)), false),
+  T('text.repeated_phrases', '🔁 عبارت‌های تکراری', 'text', 'repeated phrases عبارت تکراری', 'متن رو بفرست', (i, a) => repeatedPhrases(arg(i, a)), false),
+  T('text.markdown_diff', '⚖️ مقایسه مارک‌داون', 'text', 'markdown diff مقایسه مارک داون', 'دو متن رو با خط --- جدا کن', (i, a) => {
+    const parts = String(arg(i, a)).split(/\n---\n/);
+    if (parts.length < 2) throw new Error('دو متن مارک‌داون رو با یه خط --- جدا کن رفیق.');
+    return diffLines(parts[0], parts.slice(1).join('\n---\n'));
+  }),
+  T('text.fancy_cursive', '𝒜 متن دست‌نویس فانتزی', 'text', 'fancy cursive script فانتزی دست نویس', 'متن انگلیسی رو بفرست', (i, a) => fancyCursive(arg(i, a)), false),
+  // --- jellykit pending: design ---
+  T('design.type_scale', '🔠 مقیاس تایپوگرافی', 'design', 'type scale تایپوگرافی فونت اندازه', 'اندازه پایه و نسبت رو بنویس؛ مثلاً: ۱۶ ۱.۲۵', (i, a) => {
+    const [base = 16, ratio = 1.25] = nums(String(arg(i, a)).trim() || '16 1.25');
+    if (!base || !ratio || ratio <= 1) throw new Error('اندازه پایه و نسبت بزرگ‌تر از ۱ رو بنویس رفیق.');
+    const names = [['xs', -2], ['sm', -1], ['base', 0], ['lg', 1], ['xl', 2], ['2xl', 3], ['3xl', 4], ['4xl', 5]];
+    return names.map(([name, step]) => {
+      const px = base * ratio ** step;
+      return `--text-${name}: ${px.toFixed(1)}px;  /* ${(px / 16).toFixed(3)}rem */`;
+    }).join('\n');
+  }, false),
+  T('design.font_pairing', '🔠 جفت فونت', 'design', 'font pairing فونت وزیرمتن vazirmatn', 'بدون ورودی؛ یا کلیدواژه: فارسی', (i, a) => fontPairing(arg(i, a)), false),
+  T('design.spacing', '📐 مقیاس فاصله‌گذاری', 'design', 'spacing فاصله گذاری مقیاس', 'واحد پایه رو بنویس؛ مثلاً: ۴', (i, a) => {
+    const base = parseNum(String(arg(i, a)).trim() || '4');
+    if (!base || base <= 0) throw new Error('واحد پایه رو بنویس رفیق؛ مثلاً: ۴');
+    return [0, 1, 2, 3, 4, 6, 8, 12, 16, 24].map((step) =>
+      `--space-${step}: ${base * step}px;  /* ${(base * step / 16).toFixed(3)}rem */`).join('\n');
+  }, false),
+  T('design.text_shadow', '🌫 سایه متن CSS', 'design', 'text shadow سایه متن css', 'رنگ یا شدت ۱ تا ۳ رو بنویس (اختیاری)', (i, a) => {
+    const raw = String(arg(i, a)).trim();
+    if (/^[123]$/.test(toLatinDigits(raw)) || !raw) {
+      const level = Math.min(3, Math.max(1, Math.trunc(parseNum(raw || '2'))));
+      return ['text-shadow: 0 1px 2px rgba(0,0,0,0.25);',
+        'text-shadow: 0 2px 8px rgba(0,0,0,0.35), 0 1px 2px rgba(0,0,0,0.2);',
+        'text-shadow: 0 4px 18px rgba(0,0,0,0.45), 0 2px 4px rgba(0,0,0,0.3);'][level - 1];
+    }
+    const [r, g, b] = parseColor(raw);
+    return `text-shadow: 0 2px 10px rgba(${r}, ${g}, ${b}, 0.55), 0 1px 2px rgba(${r}, ${g}, ${b}, 0.35);`;
+  }, false),
+  T('design.glassmorphism', '🪟 شیشه‌ای Glassmorphism', 'design', 'glass glassmorphism شیشه ای blur', 'رنگ پایه رو بنویس (اختیاری)؛ مثلاً: #0B4F5C', (i, a) => {
+    const raw = String(arg(i, a)).trim();
+    const [r, g, b] = raw ? parseColor(raw) : [255, 255, 255];
+    return ['background: rgba(' + `${r}, ${g}, ${b}, 0.18);`,
+      'backdrop-filter: blur(14px) saturate(160%);',
+      '-webkit-backdrop-filter: blur(14px) saturate(160%);',
+      'border: 1px solid rgba(255, 255, 255, 0.35);',
+      'border-radius: 20px;',
+      'box-shadow: 0 8px 32px rgba(0, 0, 0, 0.18);'].join('\n');
+  }, false),
+  T('design.neumorphism', '🧊 نئومورفیسم', 'design', 'neumorphism نئومورفیسم سافت', 'رنگ پس‌زمینه رو بنویس؛ مثلاً: #E0E5EC', (i, a) => {
+    const raw = String(arg(i, a)).trim() || '#E0E5EC';
+    const rgb = parseColor(raw);
+    return [`background: ${hexOf(rgb)};`,
+      'border-radius: 24px;',
+      `box-shadow: 9px 9px 18px ${hexOf(shade(rgb, -0.18))}, -9px -9px 18px ${hexOf(shade(rgb, 0.55))};`,
+      '/* حالت فشرده: box-shadow inset با همون دو رنگ */'].join('\n');
+  }, false),
+  T('design.neo_brutalism', '🟨 نئو-بروتالیسم', 'design', 'neo brutalism بروتالیسم', 'رنگ اصلی رو بنویس (اختیاری)؛ مثلاً: #FFD23F', (i, a) => {
+    const raw = String(arg(i, a)).trim();
+    const bg = raw ? hexOf(parseColor(raw)) : '#FFD23F';
+    return [`background: ${bg};`,
+      'color: #111;',
+      'border: 3px solid #111;',
+      'border-radius: 0;',
+      'box-shadow: 6px 6px 0 #111;',
+      'font-weight: 800;'].join('\n');
+  }, false),
+  T('design.css_button', '🔘 دکمه CSS', 'design', 'button دکمه css', 'رنگ دکمه رو بنویس (اختیاری)؛ مثلاً: #0B4F5C', (i, a) => {
+    const raw = String(arg(i, a)).trim();
+    const rgb = raw ? parseColor(raw) : parseColor('#0B4F5C');
+    return ['.btn {',
+      `  background: ${hexOf(rgb)};`,
+      '  color: #fff;',
+      '  padding: 12px 28px;',
+      '  border: none;',
+      '  border-radius: 999px;',
+      '  font: inherit;',
+      '  font-weight: 700;',
+      '  cursor: pointer;',
+      '  transition: transform .15s ease, background .15s ease;',
+      '}',
+      `.btn:hover { background: ${hexOf(shade(rgb, -0.15))}; transform: translateY(-1px); }`,
+      '.btn:active { transform: translateY(0); }'].join('\n');
+  }, false),
+  T('design.css_blob', '🫧 شکل Blob', 'design', 'blob شکل ارگانیک border radius', 'بدون ورودی؛ هر بار یه شکل شانسی', () => {
+    const r = () => randInt(35, 70);
+    return `border-radius: ${r()}% ${100 - r()}% ${r()}% ${100 - r()}% / ${r()}% ${r()}% ${100 - r()}% ${100 - r()}%;`;
+  }, false),
+  T('design.css_noise', '🌫 بافت نویز CSS', 'design', 'noise نویز بافت grain css', 'شدت رو بنویس ۱ تا ۳ (اختیاری)', (i, a) => {
+    const level = Math.min(3, Math.max(1, Math.trunc(parseNum(String(arg(i, a)).trim() || '2'))));
+    const opacity = [0.04, 0.08, 0.14][level - 1];
+    return ['.noise::after {',
+      '  content: "";',
+      '  position: absolute; inset: 0;',
+      '  pointer-events: none;',
+      `  opacity: ${opacity};`,
+      `  background-image: ${noiseDataUri(0.9, 4)};`,
+      '}'].join('\n');
+  }, false),
+  T('design.noise_css', '🌫 نویز SVG', 'design', 'noise svg turbulence نویز بافت', 'فرکانس و اکتاو رو بنویس (اختیاری)؛ مثلاً: ۰.۸ ۴', (i, a) => {
+    const [freq = 0.8, octaves = 4] = nums(String(arg(i, a)).trim() || '0.8 4');
+    if (!freq || freq <= 0 || freq > 2) throw new Error('فرکانس بین ۰ تا ۲ باشه رفیق؛ مثلاً: ۰.۸');
+    return `background-image: ${noiseDataUri(freq, Math.min(8, Math.max(1, Math.trunc(octaves))))};\n/* روی یه لایه با opacity کم بذارش تا بافت فیلم بده */`;
+  }, false),
+  T('design.clamp', '📐 clamp ریسپانسیو', 'design', 'clamp ریسپانسیو اندازه سیال', 'کمینه، بیشینه، عرض کمینه و بیشینه رو بنویس؛ مثلاً: ۱۶ ۲۴ ۳۶۰ ۱۲۸۰', (i, a) => {
+    const [min, max, minVw = 360, maxVw = 1280] = nums(arg(i, a));
+    if (!min || !max || max <= min || maxVw <= minVw) throw new Error('این‌جوری بنویس: ۱۶ ۲۴ ۳۶۰ ۱۲۸۰');
+    const slope = (max - min) / (maxVw - minVw) * 100;
+    const intercept = min - slope * minVw / 100;
+    return `font-size: clamp(${min}px, ${intercept.toFixed(2)}px + ${slope.toFixed(3)}vw, ${max}px);`;
+  }),
+  T('design.responsive_font', '📐 فونت ریسپانسیو', 'design', 'responsive font فونت ریسپانسیو clamp', 'اندازه موبایل و دسکتاپ رو بنویس؛ مثلاً: ۱۶ ۲۰', (i, a) => {
+    const [mobile, desktop] = nums(arg(i, a));
+    if (!mobile || !desktop) throw new Error('دو اندازه بنویس رفیق؛ مثلاً: ۱۶ ۲۰');
+    const slope = (desktop - mobile) / (1280 - 360) * 100;
+    const intercept = mobile - slope * 360 / 100;
+    return [`font-size: clamp(${mobile}px, ${intercept.toFixed(2)}px + ${slope.toFixed(3)}vw, ${desktop}px);`,
+      `line-height: 1.7; /* برای فارسی معمولاً ۱.۷ تا ۱.۹ خوبه */`].join('\n');
+  }),
+  T('design.background_css', '🖼 پس‌زمینه CSS', 'design', 'background پس زمینه css گرادیان', 'یه یا دو رنگ بنویس؛ مثلاً: #0B4F5C #E39A2D', (i, a) => {
+    const parts = String(arg(i, a)).trim().split(/\s+/).filter(Boolean);
+    if (!parts.length) return 'background: linear-gradient(135deg, #0B4F5C, #E39A2D);\nbackground-size: cover;\nbackground-position: center;';
+    if (parts.length === 1) return `background-color: ${hexOf(parseColor(parts[0]))};`;
+    return `background: linear-gradient(135deg, ${hexOf(parseColor(parts[0]))}, ${hexOf(parseColor(parts[1]))});\nbackground-size: cover;\nbackground-position: center;`;
+  }, false),
+  T('design.pattern_css', '🔲 الگوی پس‌زمینه CSS', 'design', 'pattern الگو پس زمینه نقطه گرید', 'نوع و رنگ رو بنویس: dots #0B4F5C (dots/grid/diagonal/checker/lines)', (i, a) => {
+    const parts = String(arg(i, a)).trim().split(/\s+/).filter(Boolean);
+    const type = (parts[0] || 'dots').toLowerCase();
+    if (!PATTERNS[type]) throw new Error('نوع الگو: dots یا grid یا diagonal یا checker یا lines');
+    const color = parts[1] ? hexOf(parseColor(parts[1])) : 'rgba(0,0,0,0.12)';
+    return PATTERNS[type](color);
+  }, false),
+  T('design.viewport', '📱 اندازه Viewport', 'design', 'viewport اندازه صفحه دستگاه موبایل', 'بدون ورودی؛ یا عرض و ارتفاع بنویس: ۳۹۰ ۸۴۴', (i, a) => {
+    const raw = String(arg(i, a)).trim();
+    if (!raw) {
+      return ['آیفون SE: 375×667', 'آیفون ۱۴/۱۵: 390×844', 'آیفون Pro Max: 430×932',
+        'گلکسی S: 360×780', 'پیکسل: 412×915', 'آیپد: 820×1180', 'لپ‌تاپ: 1366×768', 'دسکتاپ: 1920×1080',
+        '', '<meta name="viewport" content="width=device-width, initial-scale=1">'].join('\n');
+    }
+    const [w, h] = nums(raw);
+    if (!w || !h) throw new Error('عرض و ارتفاع رو بنویس رفیق.');
+    const g = gcd(Math.round(w), Math.round(h));
+    const kind = w < 600 ? 'موبایل 📱' : w < 1024 ? 'تبلت' : 'دسکتاپ 💻';
+    return `ابعاد: ${fmtNum(w, 0)}×${fmtNum(h, 0)}\nنسبت: ${fmtNum(w / g, 0)}:${fmtNum(h / g, 0)}\nدسته: ${kind}`;
+  }, false),
+  T('design.grid_calc', '🔲 محاسبه گرید', 'design', 'grid گرید ستون layout', 'عرض کانتینر، ستون و فاصله رو بنویس؛ مثلاً: ۱۲۰۰ ۱۲ ۲۴', (i, a) => {
+    const [container, cols, gutter = 24] = nums(arg(i, a));
+    if (!container || !cols || gutter == null) throw new Error('این‌جوری بنویس: ۱۲۰۰ ۱۲ ۲۴');
+    const colWidth = (container - gutter * (cols - 1)) / cols;
+    if (colWidth <= 0) throw new Error('فاصله‌ها از کانتینر بزرگ‌ترن رفیق.');
+    return [`عرض هر ستون: ${fmtNum(colWidth, 1)} پیکسل`,
+      `مجموع فاصله‌ها: ${fmtNum(gutter * (cols - 1), 0)} پیکسل`,
+      '', '.grid {',
+      '  display: grid;',
+      `  grid-template-columns: repeat(${Math.trunc(cols)}, 1fr);`,
+      `  gap: ${gutter}px;`,
+      `  max-width: ${container}px;`,
+      '}'].join('\n');
+  }),
+  T('design.golden_ratio', '✨ نسبت طلایی', 'design', 'golden ratio نسبت طلایی فیبوناچی', 'عدد رو بنویس؛ مثلاً: ۱۰۰۰', (i, a) => {
+    const n = parseNum(arg(i, a));
+    if (!n) throw new Error('عدد رو بنویس رفیق.');
+    const phi = (1 + Math.sqrt(5)) / 2;
+    return [`φ = ${fmtNum(phi, 6)}`,
+      `${fmtNum(n)} × φ = ${fmtNum(n * phi, 2)}`,
+      `${fmtNum(n)} ÷ φ = ${fmtNum(n / phi, 2)}`,
+      `تقسیم طلایی: ${fmtNum(n / phi, 2)} + ${fmtNum(n - n / phi, 2)}`].join('\n');
+  }),
+  // --- jellykit pending: calculators ---
+  T('calc.scientific', '🧮 ماشین‌حساب علمی', 'calc', 'scientific علمی سینوس کسینوس لگاریتم', 'عبارت رو بنویس: ۲+۳*۴ یا sin(۹۰) (زاویه درجه‌ست)', (i, a) =>
+    `${String(arg(i, a)).trim()} = ${fmtNum(scientificEval(arg(i, a)))}`),
+  T('calc.cagr', '📈 رشد سالانه CAGR', 'calc', 'cagr رشد سالانه مرکب', 'مقدار شروع، پایان و سال رو بنویس', (i, a) => {
+    const [start, end, years] = nums(arg(i, a));
+    if (!start || !end || !years) throw new Error('شروع، پایان و سال رو بنویس رفیق.');
+    return `CAGR: ${fmtNum(((end / start) ** (1 / years) - 1) * 100, 2)}٪ در سال`;
+  }),
+  T('calc.time_calc', '⏱ جمع و تفریق زمان', 'calc', 'زمان ساعت جمع تفریق مدت', 'این‌جوری بنویس: ۰۱:۳۰ + ۰۰:۴۵', (i, a) => {
+    const expr = toLatinDigits(arg(i, a)).trim();
+    const tokens = expr.match(/\d+:\d{2}(?::\d{2})?|[+-]/g) || [];
+    if (tokens.length < 3 || tokens.length % 2 === 0) throw new Error('این‌جوری بنویس: ۰۱:۳۰ + ۰۰:۴۵');
+    let total = parseClock(tokens[0]);
+    for (let k = 1; k < tokens.length; k += 2) {
+      if (!['+', '-'].includes(tokens[k])) throw new Error('فقط + و − بین ساعت‌ها بذار رفیق.');
+      total += (tokens[k] === '+' ? 1 : -1) * parseClock(tokens[k + 1]);
+    }
+    return `نتیجه: ${fmtClock(total)}${Math.abs(total) >= 1440 ? ` (${fmtNum(Math.abs(total) / 1440, 2)} روز)` : ''}`;
+  }),
+  T('calc.timezone', '🌍 تبدیل منطقه زمانی', 'calc', 'timezone منطقه زمانی ساعت شهر', 'ساعت و شهرها رو بنویس: ۱۴:۰۰ tehran london', (i, a) => {
+    const parts = String(arg(i, a)).trim().split(/\s+/);
+    if (parts.length < 2) throw new Error('این‌جوری بنویس: ۱۴:۰۰ tehran london');
+    const minutes = parseClock(parts[0]);
+    const from = parts.length >= 3 ? resolveTz(parts[1]) : resolveTz('tehran');
+    const to = resolveTz(parts[parts.length - 1]);
+    const diff = tzOffsetMinutes(to[1], to[2]) - tzOffsetMinutes(from[1], from[2]);
+    const result = minutes + diff;
+    const dayNote = result >= 1440 ? ' (روز بعد)' : result < 0 ? ' (روز قبل)' : '';
+    return `${fmtClock(minutes)} ${from[0]} = ${fmtClock(((result % 1440) + 1440) % 1440)} ${to[0]}${dayNote}\nاختلاف: ${fmtNum(diff / 60, 2)} ساعت`;
+  }),
+  T('calc.resolution', '🖥 رزولوشن و PPI', 'calc', 'resolution ppi رزولوشن پیکسل اینچ', 'عرض، ارتفاع و قطر اینچ رو بنویس؛ مثلاً: ۱۹۲۰ ۱۰۸۰ ۲۴', (i, a) => {
+    const [w, h, diagonal] = nums(arg(i, a));
+    if (!w || !h) throw new Error('عرض و ارتفاع رو بنویس رفیق.');
+    const g = gcd(Math.round(w), Math.round(h));
+    const out = [`نسبت ابعاد: ${fmtNum(w / g, 0)}:${fmtNum(h / g, 0)}`,
+      `مگاپیکسل: ${fmtNum(w * h / 1e6, 2)}`];
+    if (diagonal) out.push(`PPI: ${fmtNum(Math.hypot(w, h) / diagonal, 1)}`);
+    return out.join('\n');
+  }),
+  T('calc.sip', '📈 سرمایه‌گذاری ماهانه SIP', 'calc', 'sip سرمایه گذاری ماهانه پس انداز', 'مبلغ ماهانه، نرخ سالانه٪ و سال رو بنویس', (i, a) => {
+    const [monthly, rate, years] = nums(arg(i, a));
+    if (!monthly || rate == null || !years) throw new Error('مبلغ ماهانه، نرخ و سال رو بنویس رفیق.');
+    const months = Math.round(years * 12);
+    const r = rate / 100 / 12;
+    const fv = r === 0 ? monthly * months : monthly * (((1 + r) ** months - 1) / r) * (1 + r);
+    return [`مجموع واریزی: ${fmtMoney(monthly * months)}`,
+      `مبلغ نهایی: ${fmtMoney(fv)}`,
+      `سود: ${fmtMoney(fv - monthly * months)}`].join('\n');
+  }),
+  T('calc.inflation', '📉 اثر تورم', 'calc', 'inflation تورم قدرت خرید', 'مبلغ، نرخ تورم٪ و سال رو بنویس', (i, a) => {
+    const [amount, rate, years] = nums(arg(i, a));
+    if (!amount || rate == null || !years) throw new Error('مبلغ، تورم و سال رو بنویس رفیق.');
+    const future = amount * (1 + rate / 100) ** years;
+    return [`برای همون قدرت خرید، ${fmtNum(years, 0)} سال دیگه لازم داری: ${fmtMoney(future)}`,
+      `ارزش واقعی ${fmtMoney(amount)} بعد از این مدت: ${fmtMoney(amount / (1 + rate / 100) ** years)}`].join('\n');
+  }),
+  T('calc.savings_goal', '🎯 هدف پس‌انداز', 'calc', 'savings goal هدف پس انداز', 'هدف، پس‌انداز ماهانه و نرخ سالانه٪ رو بنویس', (i, a) => {
+    const [goal, monthly, rate = 0] = nums(arg(i, a));
+    if (!goal || !monthly) throw new Error('هدف و پس‌انداز ماهانه رو بنویس رفیق.');
+    const r = rate / 100 / 12;
+    let months;
+    if (r === 0) months = goal / monthly;
+    else {
+      const ratio = goal * r / (monthly * (1 + r)) + 1;
+      if (ratio <= 0) throw new Error('با این اعداد به هدف نمی‌رسی رفیق.');
+      months = Math.log(ratio) / Math.log(1 + r);
+    }
+    return `زمان رسیدن به هدف: ${fmtNum(Math.ceil(months), 0)} ماه (حدود ${fmtNum(months / 12, 1)} سال)\nمجموع واریزی: ${fmtMoney(monthly * Math.ceil(months))}`;
+  }),
+  T('calc.rule72', '📈 قانون ۷۲', 'calc', 'rule 72 قانون دو برابر شدن', 'نرخ سود سالانه٪ رو بنویس', (i, a) => {
+    const rate = parseNum(arg(i, a));
+    if (!rate || rate <= 0) throw new Error('نرخ مثبت بنویس رفیق.');
+    return `پولت حدود ${fmtNum(72 / rate, 1)} سال طول می‌کشه دو برابر بشه.\n(دقیق: ${fmtNum(Math.log(2) / Math.log(1 + rate / 100), 2)} سال)`;
+  }),
+  T('calc.unit_price', '🏷 مقایسه قیمت واحد', 'calc', 'unit price قیمت واحد مقایسه خرید', 'قیمت و مقدار هر دو رو بنویس: ۵۰۰۰۰ ۵۰۰ ۹۰۰۰۰ ۱۰۰۰', (i, a) => {
+    const [p1, q1, p2, q2] = nums(arg(i, a));
+    if (!p1 || !q1 || !p2 || !q2) throw new Error('چهار عدد بنویس رفیق: قیمت۱ مقدار۱ قیمت۲ مقدار۲');
+    const u1 = p1 / q1, u2 = p2 / q2;
+    const winner = Math.abs(u1 - u2) < 1e-9 ? 'برابرن ⚖️' : u1 < u2 ? 'اولی به‌صرفه‌تره ✅' : 'دومی به‌صرفه‌تره ✅';
+    return [`قیمت واحد اول: ${fmtMoney(u1)}`, `قیمت واحد دوم: ${fmtMoney(u2)}`, winner].join('\n');
+  }),
+  T('calc.weighted_average', '📊 میانگین وزنی', 'calc', 'weighted average میانگین وزنی معدل', 'این‌جوری بنویس: ۱۸:۳ ۱۵:۲ ۲۰:۱', (i, a) => {
+    const pairs = toLatinDigits(arg(i, a)).trim().split(/[\s,،]+/).filter(Boolean).map((p) => {
+      const [v, w] = p.split(':').map(Number);
+      if (!Number.isFinite(v) || !Number.isFinite(w) || w <= 0) throw new Error('این‌جوری بنویس: ۱۸:۳ ۱۵:۲');
+      return [v, w];
+    });
+    if (!pairs.length) throw new Error('این‌جوری بنویس: ۱۸:۳ ۱۵:۲');
+    const totalW = pairs.reduce((s, [, w]) => s + w, 0);
+    const avg = pairs.reduce((s, [v, w]) => s + v * w, 0) / totalW;
+    return `میانگین وزنی: ${fmtNum(avg, 2)}\nمجموع وزن‌ها: ${fmtNum(totalW, 0)}`;
+  }),
+  T('calc.exponent', '🔢 توان', 'calc', 'exponent توان power', 'پایه و توان رو بنویس؛ مثلاً: ۲ ۱۰', (i, a) => {
+    const [base, exp] = nums(arg(i, a));
+    if (base == null || exp == null) throw new Error('پایه و توان رو بنویس رفیق.');
+    return `${fmtNum(base)} به توان ${fmtNum(exp)} = ${fmtNum(base ** exp)}`;
+  }),
+  T('calc.logarithm', '🔢 لگاریتم', 'calc', 'logarithm log لگاریتم', 'عدد و مبنا رو بنویس؛ مثلاً: ۱۰۰۰ ۱۰', (i, a) => {
+    const [value, base = 10] = nums(arg(i, a));
+    if (!value || value <= 0 || base <= 0 || base === 1) throw new Error('عدد مثبت و مبنای معتبر بنویس رفیق.');
+    return `log${fmtNum(base, 0)}(${fmtNum(value)}) = ${fmtNum(Math.log(value) / Math.log(base))}\nln(${fmtNum(value)}) = ${fmtNum(Math.log(value))}`;
+  }),
+  T('calc.modulo', '🔢 باقیمانده تقسیم', 'calc', 'modulo mod باقیمانده تقسیم', 'دو عدد بنویس؛ مثلاً: ۱۷ ۵', (i, a) => {
+    const [x, y] = nums(arg(i, a));
+    if (x == null || !y) throw new Error('دو عدد بنویس رفیق؛ دومی صفر نباشه.');
+    return `${fmtNum(x)} ÷ ${fmtNum(y)} = ${fmtNum(Math.trunc(x / y), 0)} و باقیمانده ${fmtNum(x % y)}`;
+  }),
+  T('calc.fraction', '➗ کسر', 'calc', 'fraction کسر ساده جمع ضرب', 'این‌جوری بنویس: ۱/۲ + ۱/۳ یا فقط ۶/۸', (i, a) => {
+    const expr = toLatinDigits(arg(i, a)).trim().replace(/×/g, '*').replace(/÷/g, '/');
+    const m = expr.match(/^(-?\d+)\s*\/\s*(-?\d+)(?:\s*([+\-*\/])\s*(-?\d+)\s*\/\s*(-?\d+))?$/);
+    if (!m) throw new Error('این‌جوری بنویس: ۱/۲ + ۱/۳');
+    let [n1, d1] = [Number(m[1]), Number(m[2])];
+    if (!d1) throw new Error('مخرج صفر نمی‌شه رفیق.');
+    if (m[3]) {
+      const [n2, d2] = [Number(m[4]), Number(m[5])];
+      if (!d2) throw new Error('مخرج صفر نمی‌شه رفیق.');
+      if (m[3] === '+') { n1 = n1 * d2 + n2 * d1; d1 = d1 * d2; }
+      else if (m[3] === '-') { n1 = n1 * d2 - n2 * d1; d1 = d1 * d2; }
+      else if (m[3] === '*') { n1 = n1 * n2; d1 = d1 * d2; }
+      else { if (!n2) throw new Error('تقسیم بر صفر نمی‌شه رفیق.'); n1 = n1 * d2; d1 = d1 * n2; }
+    }
+    if (d1 < 0) { n1 = -n1; d1 = -d1; }
+    const g = gcdBig(n1, d1) || 1;
+    const [sn, sd] = [n1 / g, d1 / g];
+    return `نتیجه: ${fmtNum(sn, 0)}/${fmtNum(sd, 0)} = ${fmtNum(sn / sd, 4)}`;
+  }),
+  T('calc.mortgage', '🏠 وام مسکن', 'calc', 'mortgage مسکن وام خانه قسط', 'قیمت خانه، پیش‌پرداخت، نرخ٪ و سال رو بنویس', (i, a) => {
+    const [price, down, rate, years] = nums(arg(i, a));
+    if (!price || down == null || rate == null || !years) throw new Error('قیمت، پیش‌پرداخت، نرخ و سال رو بنویس رفیق.');
+    const loan = price - down;
+    if (loan <= 0) throw new Error('پیش‌پرداخت از قیمت بیشتره رفیق؛ وام لازم نیست 🎉');
+    const months = Math.round(years * 12);
+    const r = rate / 100 / 12;
+    const emi = r === 0 ? loan / months : loan * r / (1 - (1 + r) ** -months);
+    return [`مبلغ وام: ${fmtMoney(loan)}`,
+      `قسط ماهانه: ${fmtMoney(emi)}`,
+      `مجموع پرداختی: ${fmtMoney(emi * months + down)}`,
+      `سود کل وام: ${fmtMoney(emi * months - loan)}`].join('\n');
+  }),
+  T('calc.calorie', '🔥 کالری و BMR', 'calc', 'calorie کالری bmr tdee متابولیسم', 'وزن، قد، سن، جنسیت و فعالیت ۱ تا ۵ رو بنویس: ۷۰ ۱۷۵ ۲۵ مرد ۳', (i, a) => {
+    const raw = String(arg(i, a));
+    const list = nums(raw.replace(/مرد|زن|male|female/gi, ' '));
+    const [kg, cm, age, activity = 3] = list;
+    if (!kg || !cm || !age) throw new Error('وزن، قد و سن رو بنویس رفیق؛ مثلاً: ۷۰ ۱۷۵ ۲۵ مرد ۳');
+    const female = /زن|female|خانم/i.test(raw);
+    const bmr = 10 * kg + 6.25 * cm - 5 * age + (female ? -161 : 5);
+    const factors = [1.2, 1.375, 1.55, 1.725, 1.9];
+    const factor = factors[Math.min(5, Math.max(1, Math.trunc(activity))) - 1];
+    const tdee = bmr * factor;
+    return [`BMR (متابولیسم پایه): ${fmtNum(Math.round(bmr), 0)} کالری`,
+      `TDEE (مصرف روزانه): ${fmtNum(Math.round(tdee), 0)} کالری`,
+      `برای کاهش وزن ملایم: ${fmtNum(Math.round(tdee - 400), 0)} کالری`,
+      `برای افزایش وزن ملایم: ${fmtNum(Math.round(tdee + 300), 0)} کالری`,
+      '(تخمینیه؛ برنامه دقیق رو با متخصص بچین)'].join('\n');
+  }),
+  T('calc.electricity', '💡 هزینه برق', 'calc', 'electricity برق مصرف وات کیلووات', 'توان وات، ساعت در روز، روز و قیمت هر کیلووات‌ساعت رو بنویس: ۱۰۰ ۵ ۳۰ ۵۰۰', (i, a) => {
+    const [watts, hours, days = 30, price] = nums(arg(i, a));
+    if (!watts || !hours) throw new Error('توان و ساعت رو بنویس رفیق؛ مثلاً: ۱۰۰ ۵');
+    const kwh = watts * hours * days / 1000;
+    return [`مصرف: ${fmtNum(kwh, 2)} کیلووات‌ساعت در ${fmtNum(days, 0)} روز`,
+      price ? `هزینه: ${fmtMoney(kwh * price)}` : null].filter(Boolean).join('\n');
+  }),
+
+  // --- jellykit pending: date / random ---
+  T('date.world_clock', '🌍 ساعت جهانی', 'date', 'world clock ساعت جهانی شهرها', 'بدون ورودی؛ یا شهر بنویس: london', (i, a) => {
+    const raw = String(arg(i, a)).trim();
+    const now = new Date();
+    if (raw) {
+      const [name, tz, fallback] = resolveTz(raw);
+      return `${name}: ${faDigits(timeInTz(tz, fallback, now))}`;
+    }
+    const cities = ['tehran', 'dubai', 'istanbul', 'moscow', 'berlin', 'london', 'newyork', 'losangeles', 'tokyo', 'sydney'];
+    return cities.map((key) => {
+      const [name, tz, fallback] = TZ_CITIES[key];
+      return `${name}: ${faDigits(timeInTz(tz, fallback, now))}`;
+    }).join('\n');
+  }, false),
+  T('date.week_number', '📅 شماره هفته', 'date', 'week number شماره هفته', 'بدون ورودی؛ یا تاریخ شمسی بنویس: ۱۴۰۳/۰۱/۰۱', (i, a) => {
+    const raw = String(arg(i, a)).trim();
+    const j = raw ? parseJalali(raw) : todayJalali();
+    const g = jalaliToGregorian(j.jy, j.jm, j.jd);
+    const { week, year, weekday } = isoWeek(new Date(Date.UTC(g.gy, g.gm - 1, g.gd)));
+    const dayOfYear = j2d(j.jy, j.jm, j.jd) - j2d(j.jy, 1, 1) + 1;
+    const dowNames = ['دوشنبه', 'سه‌شنبه', 'چهارشنبه', 'پنجشنبه', 'جمعه', 'شنبه', 'یکشنبه'];
+    return [`${fmtJalali(j)} (${dowNames[weekday - 1]})`,
+      `هفته ISO: ${fmtNum(week, 0)} از سال ${fmtNum(year, 0)}`,
+      `روز ${fmtNum(dayOfYear, 0)} از سال شمسی`].join('\n');
+  }, false),
+  T('date.iso8601', '📅 ISO 8601', 'date', 'iso8601 iso تاریخ فرمت', 'بدون ورودی؛ یا تاریخ شمسی/ISO بنویس', (i, a) => {
+    const raw = String(arg(i, a)).trim();
+    if (!raw) {
+      const now = new Date();
+      return `الان (UTC): ${now.toISOString()}\nتهران: ${faDigits(timeInTz('Asia/Tehran', 3.5, now))} · ${fmtJalali(todayJalali())}`;
+    }
+    if (/^\d{4}-\d{2}-\d{2}/.test(toLatinDigits(raw)) && Number(toLatinDigits(raw).slice(0, 4)) > 1700) {
+      const { date } = parseAnyDate(raw);
+      const j = gregorianToJalali(date.getUTCFullYear(), date.getUTCMonth() + 1, date.getUTCDate());
+      return `ISO: ${date.toISOString()}\nشمسی: ${fmtJalali(j)}\nیونیکس: ${fmtNum(Math.floor(date.getTime() / 1000), 0)}`;
+    }
+    const j = parseJalali(raw);
+    const g = jalaliToGregorian(j.jy, j.jm, j.jd);
+    const iso = `${g.gy}-${String(g.gm).padStart(2, '0')}-${String(g.gd).padStart(2, '0')}`;
+    return `${fmtJalali(j)} = ${iso}T00:00:00+03:30`;
+  }, false),
+  T('date.relative', '🕰 زمان نسبی', 'date', 'relative نسبی چند روز پیش دیگه', 'تاریخ شمسی یا ISO رو بنویس؛ مثلاً: ۱۴۰۳/۰۱/۰۱', (i, a) => {
+    const { date, jalali } = parseAnyDate(need(arg(i, a), 'تاریخ رو بنویس رفیق.'));
+    const label = jalali ? fmtJalali(jalali) : date.toISOString().slice(0, 10);
+    return `${label} ← ${relativeFa(date.getTime())}`;
+  }),
+  T('date.duration', '⏳ مدت بین دو زمان', 'date', 'duration مدت اختلاف زمان', 'دو تاریخ شمسی یا دو ساعت بنویس: ۰۹:۰۰ ۱۷:۳۰', (i, a) => {
+    const parts = String(arg(i, a)).trim().split(/\s+/);
+    if (parts.length < 2) throw new Error('دو تاریخ یا دو ساعت بنویس رفیق.');
+    if (parts.every((p) => /^\d{1,2}:\d{2}/.test(toLatinDigits(p)))) {
+      let diff = parseClock(parts[1]) - parseClock(parts[0]);
+      if (diff < 0) diff += 1440;
+      return `مدت: ${fmtClock(diff)} (${fmtNum(diff / 60, 2)} ساعت)`;
+    }
+    const d1 = parseAnyDate(parts[0]).date;
+    const d2 = parseAnyDate(parts[1]).date;
+    const ms = Math.abs(d2 - d1);
+    const days = ms / 86400000;
+    return [`مدت: ${fmtNum(days, 0)} روز`,
+      `حدود ${fmtNum(days / 30.44, 1)} ماه · ${fmtNum(days / 365.25, 2)} سال`,
+      `ساعت: ${fmtNum(ms / 3600000, 0)}`].join('\n');
+  }),
+  T('random.name', '🎲 اسم شانسی فارسی', 'random', 'random name اسم شانسی نام', 'تعداد رو بنویس (اختیاری)؛ مثلاً: ۵', (i, a) => {
+    const count = Math.min(20, Math.max(1, Math.trunc(parseNum(String(arg(i, a)).trim() || '1'))));
+    const firsts = [...FA_FIRST, ...FA_FIRST_EXTRA];
+    const lasts = [...FA_LAST, ...FA_LAST_EXTRA];
+    return Array.from({ length: count }, () =>
+      `${firsts[randInt(0, firsts.length - 1)]} ${lasts[randInt(0, lasts.length - 1)]}`).join('\n');
+  }, false),
+
+  // --- jellykit pending: finance ---
+  T('finance.revenue', '💰 درآمد و سود فروش', 'finance', 'revenue درآمد فروش سود', 'قیمت فروش، تعداد و هزینه هر واحد رو بنویس', (i, a) => {
+    const [price, qty, cost = 0] = nums(arg(i, a));
+    if (!price || !qty) throw new Error('قیمت و تعداد رو بنویس رفیق.');
+    const revenue = price * qty;
+    const profit = (price - cost) * qty;
+    return [`درآمد: ${fmtMoney(revenue)}`,
+      cost ? `هزینه کل: ${fmtMoney(cost * qty)}` : null,
+      cost ? `سود: ${fmtMoney(profit)} (حاشیه ${fmtNum(profit / revenue * 100, 1)}٪)` : null].filter(Boolean).join('\n');
+  }),
+  T('finance.commission', '💰 کمیسیون', 'finance', 'commission کمیسیون درصد فروش', 'مبلغ فروش و درصد کمیسیون رو بنویس', (i, a) => {
+    const [amount, rate, fixed = 0] = nums(arg(i, a));
+    if (!amount || rate == null) throw new Error('مبلغ و درصد رو بنویس رفیق.');
+    const commission = amount * rate / 100 + fixed;
+    return [`کمیسیون: ${fmtMoney(commission)}`,
+      `دریافتی خالص فروشنده: ${fmtMoney(amount - commission)}`].join('\n');
+  }),
+  T('finance.salary', '💰 حقوق خالص', 'finance', 'salary حقوق خالص بیمه مالیات', 'حقوق ناخالص، بیمه٪ و مالیات٪ رو بنویس: ۲۰۰۰۰۰۰۰ ۷ ۱۰', (i, a) => {
+    const [gross, insurance = 7, tax = 0] = nums(arg(i, a));
+    if (!gross) throw new Error('حقوق ناخالص رو بنویس رفیق.');
+    const net = gross * (1 - insurance / 100 - tax / 100);
+    return [`ناخالص: ${fmtMoney(gross)}`,
+      `بیمه (${fmtNum(insurance, 1)}٪): ${fmtMoney(gross * insurance / 100)}`,
+      tax ? `مالیات (${fmtNum(tax, 1)}٪): ${fmtMoney(gross * tax / 100)}` : null,
+      `خالص ماهانه: ${fmtMoney(net)}`,
+      `خالص سالانه: ${fmtMoney(net * 12)}`,
+      `ساعتی (فرض ۲۲۰ ساعت): ${fmtMoney(net / 220)}`].filter(Boolean).join('\n');
+  }),
+  T('finance.roas', '📣 بازده تبلیغ ROAS', 'finance', 'roas تبلیغ بازده', 'درآمد تبلیغ و هزینه تبلیغ رو بنویس', (i, a) => {
+    const [revenue, spend] = nums(arg(i, a));
+    if (!revenue || !spend) throw new Error('درآمد و هزینه تبلیغ رو بنویس رفیق.');
+    return [`ROAS: ${fmtNum(revenue / spend, 2)} برابر`,
+      `سود ناخالص تبلیغ: ${fmtMoney(revenue - spend)}`].join('\n');
+  }),
+  T('finance.conversion_rate', '📣 نرخ تبدیل', 'finance', 'conversion rate نرخ تبدیل', 'تعداد تبدیل و بازدید رو بنویس', (i, a) => {
+    const [conversions, visitors] = nums(arg(i, a));
+    if (conversions == null || !visitors) throw new Error('تبدیل و بازدید رو بنویس رفیق.');
+    return `نرخ تبدیل: ${fmtNum(conversions / visitors * 100, 2)}٪\n(${fmtNum(conversions, 0)} از ${fmtNum(visitors, 0)})`;
+  }),
+  T('finance.invoice_hours', '🧾 فاکتور ساعتی', 'finance', 'invoice فاکتور ساعت نرخ مالیات', 'ساعت، نرخ ساعتی و مالیات٪ رو بنویس: ۲۰ ۵۰۰۰۰۰ ۱۰', (i, a) => {
+    const [hours, rate, tax = 0] = nums(arg(i, a));
+    if (!hours || !rate) throw new Error('ساعت و نرخ رو بنویس رفیق.');
+    const subtotal = hours * rate;
+    const total = subtotal * (1 + tax / 100);
+    return ['🧾 خلاصه فاکتور',
+      `کار: ${fmtNum(hours, 1)} ساعت × ${fmtMoney(rate)}`,
+      `جمع جزء: ${fmtMoney(subtotal)}`,
+      tax ? `مالیات (${fmtNum(tax, 1)}٪): ${fmtMoney(subtotal * tax / 100)}` : null,
+      `مبلغ قابل پرداخت: ${fmtMoney(total)}`,
+      `به حروف: ${numberToWordsFa(Math.round(total))} تومان`].filter(Boolean).join('\n');
+  }),
+  T('finance.freelance_rate', '💼 نرخ فریلنسری', 'finance', 'freelance فریلنس نرخ ساعتی', 'درآمد ماهانه هدف، ساعت قابل‌صورتحساب و درصد هزینه/مالیات رو بنویس: ۳۰۰۰۰۰۰۰ ۸۰ ۲۰', (i, a) => {
+    const [target, billableHours, buffer = 20] = nums(arg(i, a));
+    if (!target || !billableHours) throw new Error('درآمد هدف و ساعت ماهانه رو بنویس رفیق.');
+    const hourly = target * (1 + buffer / 100) / billableHours;
+    return [`نرخ ساعتی پیشنهادی: ${fmtMoney(hourly)}`,
+      `نرخ روزانه (۸ ساعت): ${fmtMoney(hourly * 8)}`,
+      `پروژه ۴۰ ساعته: ${fmtMoney(hourly * 40)}`,
+      `(با ${fmtNum(buffer, 0)}٪ حاشیه هزینه و مالیات)`].join('\n');
+  }),
+
+  // --- jellykit pending: security guidance ---
+  T('security.secret_guide', '🛡 راهنمای نگهداری رازها', 'security', 'secret راز کلید رمز نگهداری امنیت', 'بدون ورودی', () =>
+    'رازها (رمز، توکن، کلید API) رو اینجا نساز و نفرست رفیق 🛡\n\n'
+    + '· ساخت و نگهداری فقط روی دستگاه خودت؛ با مدیر رمز (مثل Bitwarden یا 1Password).\n'
+    + '· کلید API رو توی متغیر محیطی (.env) بذار، نه توی کد و نه توی گیت.\n'
+    + '· .env رو به .gitignore اضافه کن.\n'
+    + '· برای هر سرویس یه راز جدا؛ اگه لو رفت، فوری عوضش کن (rotate).\n'
+    + '· رمزها رو با احراز دومرحله‌ای (2FA) کامل کن.', false),
+  T('security.jwt_guide', '🛡 راهنمای JWT', 'security', 'jwt guide راهنما توکن امنیت', 'بدون ورودی؛ یا توکن نمونه (ساختگی) بفرست', (i, a) => {
+    const raw = String(arg(i, a)).trim();
+    const guide = 'JWT سه بخشه: header.payload.signature 🛡\n\n'
+      + '· payload فقط رمزگذاری Base64 شده، مخفی نیست؛ هرکی توکن رو داشته باشه می‌خوندش.\n'
+      + '· اعتماد فقط بعد از بررسی امضا روی سرور با کلید درست.\n'
+      + '· الگوریتم none رو هرگز قبول نکن.\n'
+      + '· exp کوتاه بذار و اطلاعات حساس توی payload نذار.\n'
+      + '· توکن واقعی رو توی چت نفرست؛ فقط نمونه ساختگی.';
+    if (!raw) return guide;
+    const { header, payload } = jwtParts(raw);
+    return `${guide}\n\nنمونه‌ای که فرستادی:\nالگوریتم: ${header.alg || 'نامشخص'} · نوع: ${header.typ || 'نامشخص'}\nکلیدهای payload: ${Object.keys(payload).join('، ') || '(خالی)'}\n(مقدارها رو نشون نمی‌دم؛ امضا هم بررسی نشده)`;
   }, false),
 
   // --- security (non-secret samples + local-only guidance) ---

@@ -3,18 +3,18 @@
 Every Jellykit tool mapped to exactly one of: **existing** (engine already in the bot/worker),
 **new-engine:<family>** (to build), **mini-app** (visual surface, Phase 2), **excluded:<reason>**.
 
-## Summary (v1 recount, 2026-12-19)
+## Summary (v1.1 recount, 2026-12-19)
 
-Recounted against the live gateway (revision 20), the 146 instant tools in
-`tgcloud/lib/instant.js`, and the 103 worker engines in `worker-pack1`.
+Recounted against the live gateway (revision 21), the 229 instant tools in
+`tgcloud/lib/instant.js`, and the 113 worker engines in `worker-pack1`.
 Original classification is kept for history; **v1 status** is the current truth.
 
 - Total tools: **552** (rows verified by script)
-- Implemented in the bot: **422**
+- Implemented in the bot: **513**
 - Mini App surfaces (Phase 2): **15**
 - Excluded (device capture, hardware, timers, code execution, network proxy): **13**
-- Secure local-only (secrets never collected/delivered via Telegram chat; guidance only): **9**
-- Pending (not yet built): **93**
+- Secure local-only (secrets never collected/delivered via Telegram chat; guidance only): **11**
+- Pending (not yet built): **0**
 - Engine families (original mapping): **155**
 
 ## Image tools
@@ -34,7 +34,7 @@ Original classification is kept for history; **v1 status** is the current truth.
 | `batch-resize` | Batch Resize | existing | image.transform | implemented |
 | `batch-convert` | Batch Converter | existing | image.general | implemented |
 | `batch-compress` | Batch Compressor | existing | image.optimize | implemented |
-| `image-redact` | Blur & Redact | new-engine:image | image.redact | pending |
+| `image-redact` | Blur & Redact | new-engine:image | image.redact | implemented |
 | `image-pixelate` | Pixelate | new-engine:image | image.effects | implemented |
 | `image-split` | Image Splitter | new-engine:image | image.organize | implemented |
 | `image-combine` | Image Combiner | new-engine:image | image.combine | implemented |
@@ -44,7 +44,7 @@ Original classification is kept for history; **v1 status** is the current truth.
 | `image-dimensions` | Image Dimensions | existing | image.inspect | implemented |
 | `image-compare` | Image Compare | new-engine:image | image.inspect | implemented |
 | `image-watermark` | Image Watermark | existing | image.annotate | implemented |
-| `image-watermark-remover` | Remove Watermark from Image | new-engine:image | image.annotate | pending |
+| `image-watermark-remover` | Remove Watermark from Image | new-engine:image | image.annotate | implemented |
 | `image-filters` | Image Filters | new-engine:image | image.effects | implemented |
 | `image-effects` | Image Effects | new-engine:image | image.effects | implemented |
 | `grayscale-image` | Grayscale Image | new-engine:image | image.datetime | implemented |
@@ -106,7 +106,7 @@ Original classification is kept for history; **v1 status** is the current truth.
 | `add-caption` | Add Caption to Image | new-engine:image | image.social | implemented |
 | `add-text-to-image` | Add Text to Image | new-engine:image | image.datetime | implemented |
 | `image-to-ascii` | Image to ASCII Art | new-engine:image | image.effects | implemented |
-| `sprite-sheet-generator` | Sprite Sheet Generator | new-engine:image | image.generate | pending |
+| `sprite-sheet-generator` | Sprite Sheet Generator | new-engine:image | image.generate | implemented |
 | `placeholder-image` | Placeholder Image Generator | new-engine:image | image.datetime | implemented |
 | `image-to-base64` | Image to Base64 | new-engine:image | image.encode | implemented |
 ## PDF tools
@@ -128,16 +128,16 @@ Original classification is kept for history; **v1 status** is the current truth.
 | `pdf-reverse` | Reverse Pages | new-engine:pdf | pdf.general | implemented |
 | `pdf-organizer` | Page Organizer | new-engine:pdf | pdf.general | mini-app |
 | `pdf-annotate` | PDF Annotator | new-engine:pdf | pdf.annotate | mini-app |
-| `pdf-sign` | Sign PDF | new-engine:pdf | pdf.sign | pending |
+| `pdf-sign` | Sign PDF | new-engine:pdf | pdf.sign | implemented |
 | `pdf-to-images` | PDF to Images | existing | pdf.datetime | implemented |
 | `pdf-to-text` | PDF to Text | existing | pdf.general | implemented |
 | `pdf-inspector` | PDF Metadata | new-engine:pdf | pdf.general | implemented |
 | `pdf-remove-metadata` | Remove PDF Metadata | new-engine:pdf | pdf.inspect | implemented |
 | `pdf-size-analyzer` | PDF Size Analyzer | new-engine:pdf | pdf.general | implemented |
 | `pdf-watermark` | Add Watermark | existing | pdf.annotate | implemented |
-| `pdf-watermark-remover` | Remove PDF Watermark | new-engine:pdf | pdf.annotate | pending |
+| `pdf-watermark-remover` | Remove PDF Watermark | new-engine:pdf | pdf.annotate | implemented |
 | `pdf-page-numbers` | Add Page Numbers | new-engine:pdf | pdf.datetime | implemented |
-| `pdf-images` | Extract PDF Images | new-engine:pdf | pdf.datetime | pending |
+| `pdf-images` | Extract PDF Images | new-engine:pdf | pdf.datetime | implemented |
 | `pdf-screenshot` | PDF Screenshot | mini-app | pdf.general | implemented |
 | `pdf-delete-blank` | Remove Pages by Range | new-engine:pdf | pdf.general | implemented |
 | `pdf-compare` | Compare PDFs | new-engine:pdf | pdf.inspect | implemented |
@@ -161,7 +161,7 @@ Original classification is kept for history; **v1 status** is the current truth.
 | `html-to-pdf` | HTML to PDF | new-engine:pdf | pdf.html | implemented |
 | `pdf-word-counter` | PDF Word Counter | new-engine:pdf | pdf.text | implemented |
 | `pdf-to-html` | PDF to HTML | new-engine:pdf | pdf.html | implemented |
-| `pdf-presentation` | PDF Presentation Mode | new-engine:pdf | pdf.general | pending |
+| `pdf-presentation` | PDF Presentation Mode | new-engine:pdf | pdf.general | implemented |
 | `pdf-to-webp` | PDF to WebP | new-engine:pdf | pdf.general | implemented |
 | `pdf-to-jpg` | PDF to JPG | existing | pdf.general | implemented |
 | `pdf-to-png` | PDF to PNG | existing | pdf.general | implemented |
@@ -210,9 +210,9 @@ Original classification is kept for history; **v1 status** is the current truth.
 | Tool ID | Title | Classification | Engine family | v1 status |
 |---|---|---|---|---|
 | `regex-tester` | Regex Tester | new-engine:developer | developer.regex | implemented |
-| `regex-library` | Regex Patterns | new-engine:developer | developer.regex | pending |
+| `regex-library` | Regex Patterns | new-engine:developer | developer.regex | implemented |
 | `diff-checker` | Diff Checker | new-engine:developer | developer.validate | implemented |
-| `jwt-decoder` | JWT Decoder | new-engine:developer | developer.encode | pending |
+| `jwt-decoder` | JWT Decoder | new-engine:developer | developer.encode | implemented |
 | `base64` | Base64 Encoder | new-engine:developer | developer.encode | implemented |
 | `base64-decode` | Base64 Decoder | existing | dev.encode | implemented |
 | `url-encoder` | URL Encoder | new-engine:developer | developer.encode | implemented |
@@ -224,7 +224,7 @@ Original classification is kept for history; **v1 status** is the current truth.
 | `nanoid-generator` | Nano ID Generator | new-engine:developer | developer.generate | implemented |
 | `timestamp-converter` | Timestamp Converter | new-engine:calculator | calculator.convert | implemented |
 | `sql-formatter` | SQL Formatter | new-engine:developer | developer.format | implemented |
-| `sql-minifier` | SQL Minifier | new-engine:developer | developer.format | pending |
+| `sql-minifier` | SQL Minifier | new-engine:developer | developer.format | implemented |
 | `yaml-formatter` | YAML Formatter | new-engine:developer | developer.yaml | implemented |
 | `yaml-json` | YAML ⇄ JSON | new-engine:developer | developer.json | implemented |
 | `xml-formatter` | XML Formatter | new-engine:developer | developer.xml | implemented |
@@ -232,7 +232,7 @@ Original classification is kept for history; **v1 status** is the current truth.
 | `cron-helper` | Cron Expression Helper | new-engine:developer | developer.devops | implemented |
 | `http-status` | HTTP Status Codes | new-engine:developer | developer.general | implemented |
 | `mime-lookup` | MIME Type Lookup | new-engine:developer | developer.general | implemented |
-| `user-agent` | User-Agent Inspector | new-engine:calculator | calculator.datetime | pending |
+| `user-agent` | User-Agent Inspector | new-engine:calculator | calculator.datetime | implemented |
 | `browser-info` | Browser Info | excluded:browser info | —.general | excluded |
 | `keyboard-tester` | Keyboard Inspector | excluded:hardware test | —.validate | excluded |
 | `hex-encoder` | Hex Encoder | new-engine:developer | developer.encode | implemented |
@@ -245,7 +245,7 @@ Original classification is kept for history; **v1 status** is the current truth.
 | `base32-encoder` | Base32 Encode / Decode | new-engine:developer | developer.encode | implemented |
 | `rot13` | ROT13 | new-engine:developer | developer.general | implemented |
 | `morse-code` | Morse Code Translator | new-engine:developer | developer.general | implemented |
-| `unicode-inspector` | Unicode Character Inspector | new-engine:developer | developer.general | pending |
+| `unicode-inspector` | Unicode Character Inspector | new-engine:developer | developer.general | implemented |
 | `json-minifier` | JSON Minifier | existing | dev.json | implemented |
 | `json-sort-keys` | JSON Sort Keys | new-engine:developer | developer.json | implemented |
 | `json-flatten` | JSON Flatten | new-engine:developer | developer.json | implemented |
@@ -253,7 +253,7 @@ Original classification is kept for history; **v1 status** is the current truth.
 | `json-escape` | JSON Escape | new-engine:developer | developer.json | implemented |
 | `json-unescape` | JSON Unescape | new-engine:developer | developer.json | implemented |
 | `json-path` | JSONPath Tester | new-engine:developer | developer.json | implemented |
-| `json-to-typescript` | JSON to TypeScript | new-engine:developer | developer.json | pending |
+| `json-to-typescript` | JSON to TypeScript | new-engine:developer | developer.json | implemented |
 | `url-parser` | URL Parser | new-engine:developer | developer.parse | implemented |
 | `url-cleaner` | URL Cleaner | existing | dev.text | implemented |
 | `utm-cleaner` | UTM Cleaner | new-engine:developer | developer.text | implemented |
@@ -262,36 +262,36 @@ Original classification is kept for history; **v1 status** is the current truth.
 | `utm-builder` | UTM Link Builder | mini-app | developer.general | implemented |
 | `http-client` | HTTP Client | new-engine:developer | developer.general | excluded |
 | `curl-converter` | cURL Converter | new-engine:developer | developer.convert | implemented |
-| `curl-generator` | cURL Generator | new-engine:developer | developer.generate | pending |
-| `fetch-generator` | fetch() Code Generator | new-engine:developer | developer.generate | pending |
-| `axios-generator` | Axios Code Generator | new-engine:developer | developer.generate | pending |
-| `httpie-generator` | HTTPie Command Generator | new-engine:developer | developer.generate | pending |
+| `curl-generator` | cURL Generator | new-engine:developer | developer.generate | implemented |
+| `fetch-generator` | fetch() Code Generator | new-engine:developer | developer.generate | implemented |
+| `axios-generator` | Axios Code Generator | new-engine:developer | developer.generate | implemented |
+| `httpie-generator` | HTTPie Command Generator | new-engine:developer | developer.generate | implemented |
 | `http-headers-reference` | HTTP Headers Reference | new-engine:developer | developer.general | implemented |
-| `git-commands` | Git Command Reference | new-engine:developer | developer.general | pending |
+| `git-commands` | Git Command Reference | new-engine:developer | developer.general | implemented |
 | `ascii-table` | ASCII Table | new-engine:data | data.effects | implemented |
 | `gitignore-generator` | Gitignore Generator | new-engine:developer | developer.generate | implemented |
 | `conventional-commit` | Conventional Commit Builder | new-engine:developer | developer.general | implemented |
 | `git-branch-name` | Git Branch Name Generator | new-engine:developer | developer.generate | implemented |
 | `semver-calculator` | SemVer Calculator | new-engine:calculator | calculator.calculator | implemented |
 | `semver-parser` | SemVer Parser | new-engine:developer | developer.parse | implemented |
-| `github-url-parser` | GitHub URL Parser | new-engine:developer | developer.parse | pending |
-| `csv-to-sql` | CSV to SQL INSERT | new-engine:data | data.csv | pending |
-| `json-to-sql` | JSON to SQL INSERT | new-engine:developer | developer.json | pending |
+| `github-url-parser` | GitHub URL Parser | new-engine:developer | developer.parse | implemented |
+| `csv-to-sql` | CSV to SQL INSERT | new-engine:data | data.csv | implemented |
+| `json-to-sql` | JSON to SQL INSERT | new-engine:developer | developer.json | implemented |
 | `sql-insert-generator` | SQL INSERT Generator | new-engine:developer | developer.generate | implemented |
 | `sql-in-clause` | SQL IN Clause Generator | new-engine:developer | developer.sql | implemented |
 | `mock-data-generator` | Mock Data Generator | new-engine:data | data.generate | implemented |
 | `mock-json` | Mock JSON Generator | new-engine:developer | developer.json | implemented |
 | `mock-csv` | Mock CSV Generator | new-engine:data | data.csv | implemented |
-| `html-formatter` | HTML Formatter | new-engine:developer | developer.format | pending |
-| `html-minifier` | HTML Minifier | new-engine:developer | developer.format | pending |
-| `css-formatter` | CSS Formatter | new-engine:developer | developer.format | pending |
-| `css-minifier` | CSS Minifier | new-engine:developer | developer.format | pending |
+| `html-formatter` | HTML Formatter | new-engine:developer | developer.format | implemented |
+| `html-minifier` | HTML Minifier | new-engine:developer | developer.format | implemented |
+| `css-formatter` | CSS Formatter | new-engine:developer | developer.format | implemented |
+| `css-minifier` | CSS Minifier | new-engine:developer | developer.format | implemented |
 | `html-playground` | HTML / CSS / JS Playground | mini-app | developer.html | excluded |
 | `css-playground` | CSS Playground | mini-app | developer.css | excluded |
 | `javascript-playground` | JavaScript Playground | mini-app | developer.network | excluded |
-| `regex-escape` | Regex Escape | new-engine:developer | developer.regex | pending |
-| `regex-splitter` | Regex Splitter | new-engine:developer | developer.organize | pending |
-| `regex-match-extractor` | Regex Match Extractor | new-engine:developer | developer.extract | pending |
+| `regex-escape` | Regex Escape | new-engine:developer | developer.regex | implemented |
+| `regex-splitter` | Regex Splitter | new-engine:developer | developer.organize | implemented |
+| `regex-match-extractor` | Regex Match Extractor | new-engine:developer | developer.extract | implemented |
 | `jwt-generator` | JWT Generator / Signer | new-engine:developer | developer.jwt | secure-local-only |
 | `subnet-calculator` | Subnet / CIDR Calculator | new-engine:developer | developer.calculator | implemented |
 | `cidr-splitter` | Subnet Splitter | new-engine:developer | developer.organize | implemented |
@@ -305,7 +305,7 @@ Original classification is kept for history; **v1 status** is the current truth.
 | Tool ID | Title | Classification | Engine family | v1 status |
 |---|---|---|---|---|
 | `markdown-editor` | Markdown Editor | mini-app | text.markdown | mini-app |
-| `markdown-preview` | Markdown Preview | new-engine:developer | developer.markdown | pending |
+| `markdown-preview` | Markdown Preview | new-engine:developer | developer.markdown | implemented |
 | `latex-editor` | LaTeX Editor | mini-app | text.latex | mini-app |
 | `text-cleaner` | Text Cleaner | existing | text.text | implemented |
 | `text-analyzer` | Text Analyzer | new-engine:text | text.general | implemented |
@@ -330,14 +330,14 @@ Original classification is kept for history; **v1 status** is the current truth.
 | `text-diff` | Text Diff | new-engine:developer | developer.diff | implemented |
 | `find-replace` | Find & Replace | new-engine:text | text.general | implemented |
 | `line-numbers` | Line Numbers | new-engine:text | text.general | implemented |
-| `whitespace-visualizer` | Whitespace Visualizer | new-engine:text | text.general | pending |
-| `markdown-to-html` | Markdown to HTML | new-engine:developer | developer.html | pending |
-| `html-to-markdown` | HTML to Markdown | new-engine:developer | developer.html | pending |
-| `markdown-toc` | Markdown TOC Generator | new-engine:developer | developer.markdown | pending |
-| `markdown-link-extractor` | Markdown Link Extractor | new-engine:developer | developer.extract | pending |
-| `markdown-formatter` | Markdown Formatter | new-engine:developer | developer.format | pending |
-| `duplicate-word-finder` | Duplicate Word Finder | new-engine:text | text.general | pending |
-| `repeated-phrase-finder` | Repeated Phrase Finder | new-engine:text | text.general | pending |
+| `whitespace-visualizer` | Whitespace Visualizer | new-engine:text | text.general | implemented |
+| `markdown-to-html` | Markdown to HTML | new-engine:developer | developer.html | implemented |
+| `html-to-markdown` | HTML to Markdown | new-engine:developer | developer.html | implemented |
+| `markdown-toc` | Markdown TOC Generator | new-engine:developer | developer.markdown | implemented |
+| `markdown-link-extractor` | Markdown Link Extractor | new-engine:developer | developer.extract | implemented |
+| `markdown-formatter` | Markdown Formatter | new-engine:developer | developer.format | implemented |
+| `duplicate-word-finder` | Duplicate Word Finder | new-engine:text | text.general | implemented |
+| `repeated-phrase-finder` | Repeated Phrase Finder | new-engine:text | text.general | implemented |
 | `shuffle-lines` | Shuffle Lines | new-engine:text | text.general | implemented |
 | `trim-whitespace` | Trim Whitespace | new-engine:text | text.edit | implemented |
 | `remove-extra-spaces` | Remove Extra Spaces | new-engine:text | text.general | implemented |
@@ -355,11 +355,11 @@ Original classification is kept for history; **v1 status** is the current truth.
 | `sentence-counter` | Sentence Counter | new-engine:text | text.text | implemented |
 | `paragraph-counter` | Paragraph Counter | new-engine:text | text.text | implemented |
 | `line-counter` | Line Counter | new-engine:text | text.text | implemented |
-| `markdown-diff` | Markdown Diff | new-engine:developer | developer.diff | pending |
+| `markdown-diff` | Markdown Diff | new-engine:developer | developer.diff | implemented |
 | `fancy-text-generator` | Fancy Text Generator | new-engine:text | text.generate | implemented |
 | `bold-text-generator` | Bold Text Generator | new-engine:text | text.generate | implemented |
 | `italic-text-generator` | Italic Text Generator | new-engine:text | text.generate | implemented |
-| `cursive-text-generator` | Cursive Text Generator | new-engine:text | text.generate | pending |
+| `cursive-text-generator` | Cursive Text Generator | new-engine:text | text.generate | implemented |
 | `strikethrough-text` | Strikethrough Text | new-engine:text | text.general | implemented |
 | `upside-down-text` | Upside Down Text | new-engine:text | text.general | implemented |
 | `small-caps-text` | Small Caps Text | new-engine:text | text.general | implemented |
@@ -375,33 +375,33 @@ Original classification is kept for history; **v1 status** is the current truth.
 | `css-shadow` | Shadow Generator | new-engine:developer | developer.css | implemented |
 | `border-radius` | Border Radius | new-engine:design | design.frame | implemented |
 | `contrast-checker` | Contrast Checker | new-engine:design | design.color | implemented |
-| `type-scale` | Type Scale | new-engine:design | design.general | pending |
-| `font-pairing` | Font Pairing | new-engine:text | text.typography | pending |
-| `font-inspector` | Font Preview | new-engine:text | text.typography | pending |
+| `type-scale` | Type Scale | new-engine:design | design.general | implemented |
+| `font-pairing` | Font Pairing | new-engine:text | text.typography | implemented |
+| `font-inspector` | Font Preview | new-engine:text | text.typography | implemented |
 | `svg-tools` | SVG Viewer | new-engine:developer | developer.svg | implemented |
 | `svg-optimizer` | SVG Optimizer | new-engine:developer | developer.svg | implemented |
 | `svg-to-png` | SVG to PNG | existing | image.svg | implemented |
 | `svg-inspector` | SVG Inspector | new-engine:developer | developer.svg | implemented |
-| `spacing-calculator` | Spacing Calculator | new-engine:calculator | calculator.calculator | pending |
-| `text-shadow-generator` | Text Shadow Generator | new-engine:text | text.generate | pending |
-| `glassmorphism-generator` | Glassmorphism Generator | new-engine:design | design.generate | pending |
-| `neumorphism-generator` | Neumorphism Generator | new-engine:design | design.generate | pending |
-| `neo-brutalism-generator` | Neo-Brutalism Generator | new-engine:design | design.generate | pending |
-| `css-button-generator` | CSS Button Generator | new-engine:developer | developer.generate | pending |
-| `css-blob-generator` | CSS Blob Generator | new-engine:developer | developer.generate | pending |
-| `css-noise-generator` | CSS Noise Generator | new-engine:developer | developer.generate | pending |
-| `clamp-generator` | CSS clamp() Generator | new-engine:developer | developer.generate | pending |
-| `responsive-font-calculator` | Responsive Font Calculator | new-engine:text | text.typography | pending |
+| `spacing-calculator` | Spacing Calculator | new-engine:calculator | calculator.calculator | implemented |
+| `text-shadow-generator` | Text Shadow Generator | new-engine:text | text.generate | implemented |
+| `glassmorphism-generator` | Glassmorphism Generator | new-engine:design | design.generate | implemented |
+| `neumorphism-generator` | Neumorphism Generator | new-engine:design | design.generate | implemented |
+| `neo-brutalism-generator` | Neo-Brutalism Generator | new-engine:design | design.generate | implemented |
+| `css-button-generator` | CSS Button Generator | new-engine:developer | developer.generate | implemented |
+| `css-blob-generator` | CSS Blob Generator | new-engine:developer | developer.generate | implemented |
+| `css-noise-generator` | CSS Noise Generator | new-engine:developer | developer.generate | implemented |
+| `clamp-generator` | CSS clamp() Generator | new-engine:developer | developer.generate | implemented |
+| `responsive-font-calculator` | Responsive Font Calculator | new-engine:text | text.typography | implemented |
 | `color-blindness-simulator` | Color Blindness Simulator | new-engine:design | design.color | implemented |
-| `background-generator` | Background Generator | new-engine:design | design.background | pending |
+| `background-generator` | Background Generator | new-engine:design | design.background | implemented |
 | `mesh-gradient-generator` | Mesh Gradient Generator | mini-app | design.generate | mini-app |
-| `pattern-generator` | Pattern Generator | new-engine:design | design.generate | pending |
-| `noise-texture-generator` | Noise Texture Generator | new-engine:text | text.generate | pending |
-| `css-pattern-generator` | CSS Pattern Generator | new-engine:developer | developer.generate | pending |
+| `pattern-generator` | Pattern Generator | new-engine:design | design.generate | implemented |
+| `noise-texture-generator` | Noise Texture Generator | new-engine:text | text.generate | implemented |
+| `css-pattern-generator` | CSS Pattern Generator | new-engine:developer | developer.generate | implemented |
 | `px-to-rem` | px ⇄ rem / em Converter | new-engine:calculator | calculator.general | implemented |
-| `viewport-calculator` | Viewport Unit Calculator | new-engine:calculator | calculator.calculator | pending |
-| `grid-calculator` | 8px Grid Calculator | new-engine:calculator | calculator.calculator | pending |
-| `golden-ratio` | Golden Ratio Calculator | new-engine:calculator | calculator.general | pending |
+| `viewport-calculator` | Viewport Unit Calculator | new-engine:calculator | calculator.calculator | implemented |
+| `grid-calculator` | 8px Grid Calculator | new-engine:calculator | calculator.calculator | implemented |
+| `golden-ratio` | Golden Ratio Calculator | new-engine:calculator | calculator.general | implemented |
 ## File tools
 
 | Tool ID | Title | Classification | Engine family | v1 status |
@@ -424,7 +424,7 @@ Original classification is kept for history; **v1 status** is the current truth.
 |---|---|---|---|---|
 | `unix-timestamp` | Unix Timestamp | new-engine:calculator | calculator.datetime | implemented |
 | `aspect-ratio` | Aspect Ratio Calculator | new-engine:calculator | calculator.general | implemented |
-| `scientific-calculator-pro` | Scientific Calculator Pro | new-engine:calculator | calculator.calculator | pending |
+| `scientific-calculator-pro` | Scientific Calculator Pro | new-engine:calculator | calculator.calculator | implemented |
 | `unit-converter` | Unit Converter | new-engine:calculator | calculator.convert | implemented |
 | `length-converter` | Length Converter | new-engine:calculator | calculator.convert | implemented |
 | `weight-converter` | Weight Converter | new-engine:calculator | calculator.convert | implemented |
@@ -437,38 +437,38 @@ Original classification is kept for history; **v1 status** is the current truth.
 | `percentage-change` | Percentage Change | new-engine:calculator | calculator.datetime | implemented |
 | `ratio-calculator` | Ratio Calculator | new-engine:calculator | calculator.calculator | implemented |
 | `compound-interest` | Compound Interest | new-engine:calculator | calculator.general | implemented |
-| `cagr-calculator` | CAGR Calculator | new-engine:calculator | calculator.calculator | pending |
+| `cagr-calculator` | CAGR Calculator | new-engine:calculator | calculator.calculator | implemented |
 | `loan-calculator` | Loan Calculator | new-engine:calculator | calculator.calculator | implemented |
 | `emi-calculator` | EMI Calculator | new-engine:calculator | calculator.calculator | implemented |
 | `discount-calculator` | Discount Calculator | new-engine:calculator | calculator.text | implemented |
 | `tip-calculator` | Tip Calculator | new-engine:calculator | calculator.calculator | implemented |
-| `time-calculator` | Time Calculator | new-engine:calculator | calculator.calculator | pending |
+| `time-calculator` | Time Calculator | new-engine:calculator | calculator.calculator | implemented |
 | `date-difference` | Date Difference | new-engine:developer | developer.diff | implemented |
-| `timezone-converter` | Time Zone Converter | new-engine:calculator | calculator.convert | pending |
+| `timezone-converter` | Time Zone Converter | new-engine:calculator | calculator.convert | implemented |
 | `dpi-calculator` | DPI & Print Size | new-engine:calculator | calculator.calculator | implemented |
-| `resolution-calculator` | Resolution Calculator | new-engine:calculator | calculator.calculator | pending |
-| `scientific-calculator` | Scientific Calculator | new-engine:calculator | calculator.calculator | pending |
+| `resolution-calculator` | Resolution Calculator | new-engine:calculator | calculator.calculator | implemented |
+| `scientific-calculator` | Scientific Calculator | new-engine:calculator | calculator.calculator | implemented |
 | `simple-interest` | Simple Interest | new-engine:calculator | calculator.general | implemented |
-| `sip-calculator` | SIP Calculator | new-engine:calculator | calculator.calculator | pending |
-| `inflation-calculator` | Inflation Calculator | new-engine:calculator | calculator.calculator | pending |
-| `savings-goal` | Savings Goal Calculator | new-engine:calculator | calculator.validate | pending |
-| `rule-of-72` | Rule of 72 | new-engine:utilities | utilities.general | pending |
-| `unit-price` | Unit Price Comparison | new-engine:business | business.convert | pending |
+| `sip-calculator` | SIP Calculator | new-engine:calculator | calculator.calculator | implemented |
+| `inflation-calculator` | Inflation Calculator | new-engine:calculator | calculator.calculator | implemented |
+| `savings-goal` | Savings Goal Calculator | new-engine:calculator | calculator.validate | implemented |
+| `rule-of-72` | Rule of 72 | new-engine:utilities | utilities.general | implemented |
+| `unit-price` | Unit Price Comparison | new-engine:business | business.convert | implemented |
 | `vat-calculator` | VAT / GST / Sales Tax | new-engine:business | business.calculator | implemented |
 | `average-calculator` | Average Calculator | new-engine:calculator | calculator.calculator | implemented |
-| `weighted-average` | Weighted Average | new-engine:calculator | calculator.datetime | pending |
+| `weighted-average` | Weighted Average | new-engine:calculator | calculator.datetime | implemented |
 | `prime-checker` | Prime Number Checker | new-engine:utilities | utilities.validate | implemented |
 | `gcd-lcm` | GCD & LCM Calculator | new-engine:calculator | calculator.general | implemented |
 | `factorial-calculator` | Factorial Calculator | new-engine:calculator | calculator.calculator | implemented |
-| `exponent-calculator` | Exponent & Root Calculator | new-engine:calculator | calculator.calculator | pending |
-| `logarithm-calculator` | Logarithm Calculator | new-engine:calculator | calculator.calculator | pending |
-| `modulo-calculator` | Modulo Calculator | new-engine:calculator | calculator.calculator | pending |
+| `exponent-calculator` | Exponent & Root Calculator | new-engine:calculator | calculator.calculator | implemented |
+| `logarithm-calculator` | Logarithm Calculator | new-engine:calculator | calculator.calculator | implemented |
+| `modulo-calculator` | Modulo Calculator | new-engine:calculator | calculator.calculator | implemented |
 | `quadratic-solver` | Quadratic Equation Solver | new-engine:utilities | utilities.general | implemented |
-| `fraction-calculator` | Fraction Calculator | new-engine:calculator | calculator.calculator | pending |
+| `fraction-calculator` | Fraction Calculator | new-engine:calculator | calculator.calculator | implemented |
 | `split-bill` | Split Bill Calculator | new-engine:calculator | calculator.organize | implemented |
 | `proportion-calculator` | Proportion Calculator | new-engine:calculator | calculator.calculator | implemented |
-| `mortgage-calculator` | Mortgage Calculator | new-engine:calculator | calculator.calculator | pending |
-| `world-clock` | World Clock | new-engine:utilities | utilities.general | pending |
+| `mortgage-calculator` | Mortgage Calculator | new-engine:calculator | calculator.calculator | implemented |
+| `world-clock` | World Clock | new-engine:utilities | utilities.general | implemented |
 | `qr-generator` | QR Code Generator | existing | qr.qr | implemented |
 | `wifi-qr` | Wi-Fi QR Code | new-engine:developer | developer.qr | implemented |
 | `vcard-qr` | Contact QR Code (vCard) | new-engine:developer | developer.qr | implemented |
@@ -476,16 +476,16 @@ Original classification is kept for history; **v1 status** is the current truth.
 | `barcode-generator` | Barcode Generator | new-engine:developer | developer.qr | implemented |
 | `ean-barcode` | EAN-13 Barcode | new-engine:developer | developer.qr | implemented |
 | `upc-barcode` | UPC-A Barcode | new-engine:developer | developer.qr | implemented |
-| `week-number` | Week Number | new-engine:utilities | utilities.general | pending |
-| `iso-8601-formatter` | ISO 8601 Formatter | new-engine:utilities | utilities.format | pending |
-| `relative-time` | Relative Time | new-engine:calculator | calculator.datetime | pending |
+| `week-number` | Week Number | new-engine:utilities | utilities.general | implemented |
+| `iso-8601-formatter` | ISO 8601 Formatter | new-engine:utilities | utilities.format | implemented |
+| `relative-time` | Relative Time | new-engine:calculator | calculator.datetime | implemented |
 | `countdown-timer` | Countdown | excluded:timer | —.text | excluded |
-| `duration-calculator` | Duration Calculator | new-engine:calculator | calculator.calculator | pending |
+| `duration-calculator` | Duration Calculator | new-engine:calculator | calculator.calculator | implemented |
 | `working-days` | Working Days Calculator | new-engine:calculator | calculator.general | implemented |
 | `add-days` | Add / Subtract Days | new-engine:utilities | utilities.general | implemented |
 | `random-number` | Random Number Generator | new-engine:utilities | utilities.random | implemented |
 | `random-color` | Random Color Generator | new-engine:design | design.color | implemented |
-| `random-name` | Random Name Generator | new-engine:utilities | utilities.random | pending |
+| `random-name` | Random Name Generator | new-engine:utilities | utilities.random | implemented |
 | `random-picker` | Random Picker | new-engine:utilities | utilities.random | implemented |
 | `dice-roller` | Dice Roller & Coin Flip | new-engine:utilities | utilities.random | implemented |
 | `number-base-converter` | Number Base Converter | new-engine:calculator | calculator.convert | implemented |
@@ -496,10 +496,10 @@ Original classification is kept for history; **v1 status** is the current truth.
 | `timer` | Countdown Timer | excluded:timer | —.datetime | excluded |
 | `pomodoro-timer` | Pomodoro Timer | excluded:timer | —.datetime | excluded |
 | `bmi-calculator` | BMI Calculator | new-engine:calculator | calculator.calculator | implemented |
-| `calorie-calculator` | Calorie Calculator (TDEE) | new-engine:calculator | calculator.calculator | pending |
+| `calorie-calculator` | Calorie Calculator (TDEE) | new-engine:calculator | calculator.calculator | implemented |
 | `age-calculator` | Age Calculator | new-engine:calculator | calculator.calculator | implemented |
 | `fuel-cost-calculator` | Fuel Cost Calculator | new-engine:calculator | calculator.calculator | implemented |
-| `electricity-cost-calculator` | Electricity Cost Calculator | new-engine:calculator | calculator.calculator | pending |
+| `electricity-cost-calculator` | Electricity Cost Calculator | new-engine:calculator | calculator.calculator | implemented |
 | `pace-calculator` | Running Pace Calculator | new-engine:calculator | calculator.calculator | implemented |
 ## Business tools
 
@@ -514,20 +514,20 @@ Original classification is kept for history; **v1 status** is the current truth.
 | `profit-margin` | Profit Margin Calculator | new-engine:business | business.finance | implemented |
 | `markup-calculator` | Markup Calculator | new-engine:calculator | calculator.calculator | implemented |
 | `break-even-calculator` | Break-even Calculator | new-engine:calculator | calculator.calculator | implemented |
-| `revenue-calculator` | Revenue Calculator | new-engine:calculator | calculator.calculator | pending |
-| `commission-calculator` | Commission Calculator | new-engine:calculator | calculator.calculator | pending |
-| `salary-calculator` | Hourly ↔ Annual Salary | new-engine:developer | developer.calculator | pending |
+| `revenue-calculator` | Revenue Calculator | new-engine:calculator | calculator.calculator | implemented |
+| `commission-calculator` | Commission Calculator | new-engine:calculator | calculator.calculator | implemented |
+| `salary-calculator` | Hourly ↔ Annual Salary | new-engine:developer | developer.calculator | implemented |
 | `roi-calculator` | ROI Calculator | new-engine:calculator | calculator.calculator | implemented |
-| `roas-calculator` | ROAS Calculator | new-engine:calculator | calculator.calculator | pending |
-| `conversion-rate` | Conversion Rate Calculator | new-engine:calculator | calculator.general | pending |
+| `roas-calculator` | ROAS Calculator | new-engine:calculator | calculator.calculator | implemented |
+| `conversion-rate` | Conversion Rate Calculator | new-engine:calculator | calculator.general | implemented |
 | `ctr-calculator` | CTR Calculator | new-engine:calculator | calculator.calculator | implemented |
 | `cpm-calculator` | CPM Calculator | new-engine:calculator | calculator.calculator | implemented |
 | `cpc-calculator` | CPC Calculator | new-engine:calculator | calculator.calculator | implemented |
-| `invoice-hours` | Timesheet to Invoice | mini-app | business.document | pending |
+| `invoice-hours` | Timesheet to Invoice | mini-app | business.document | implemented |
 | `purchase-order` | Purchase Order Generator | new-engine:business | business.general | implemented |
 | `proforma-invoice` | Proforma Invoice | mini-app | business.document | implemented |
 | `credit-note` | Credit Note | new-engine:business | business.general | implemented |
-| `freelance-rate-calculator` | Freelance Rate Calculator | new-engine:calculator | calculator.calculator | pending |
+| `freelance-rate-calculator` | Freelance Rate Calculator | new-engine:calculator | calculator.calculator | implemented |
 ## Social media tools
 
 | Tool ID | Title | Classification | Engine family | v1 status |
@@ -556,11 +556,11 @@ Original classification is kept for history; **v1 status** is the current truth.
 | `password-generator` | Password Generator | existing | dev.password | implemented |
 | `passphrase-generator` | Passphrase Generator | new-engine:privacy | privacy.generate | implemented |
 | `random-string` | Random String Generator | new-engine:privacy | privacy.random | implemented |
-| `secret-generator` | Secret Key Generator | new-engine:privacy | privacy.generate | pending |
+| `secret-generator` | Secret Key Generator | new-engine:privacy | privacy.generate | secure-local |
 | `exif-viewer` | EXIF Viewer | new-engine:privacy | privacy.viewer | implemented |
 | `exif-remover` | EXIF Remover | new-engine:privacy | privacy.general | implemented |
 | `text-redactor` | Text Redactor | new-engine:text | text.redact | implemented |
-| `jwt-inspect` | Token Inspector | new-engine:developer | developer.jwt | pending |
+| `jwt-inspect` | Token Inspector | new-engine:developer | developer.jwt | secure-local |
 | `random-hex` | Random Hex Generator | new-engine:privacy | privacy.random | implemented |
 | `random-base64` | Random Base64 / Key Generator | new-engine:developer | developer.encode | implemented |
 | `pin-generator` | PIN Generator | new-engine:privacy | privacy.generate | implemented |
