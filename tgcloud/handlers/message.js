@@ -334,6 +334,9 @@ export default async function (message) {
     if (!argParts.length && tool.needsArgs) return send(chatId, `${tool.title}\n${tool.usage}`);
     return instantResult(chatId, tool, '', argParts.join(' '), message.from.id);
   }
+  if (text.startsWith('/app')) {
+    return sendCard(chatId, '<b>مینی‌اپ انجامینو</b> 📱\n\nداره ساخته می‌شه رفیق؛ همه ابزارها با پردازش روی گوشی خودت میان اینجا.\nفعلاً هر کاری داری همین‌جا بفرست، انجامش می‌دم.', await homeKeyboard(message.from.id));
+  }
   if (text.startsWith('/start')) {
     await sendCard(chatId, WELCOME, replyKeyboard('main'));
     return sendCard(chatId, 'از کجا شروع کنیم؟', await homeKeyboard(message.from.id));

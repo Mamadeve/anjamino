@@ -6,8 +6,8 @@
 [jellykit.site](https://jellykit.site) با برند، تجربه کاربری و معماری مستقل.
 
 - ربات: `@AnjaminoToolsBot`
-- نسخه: **v1.1.0** (فاز ۱ کامل؛ فاز ۲ مینی‌اپ در حال طراحی)
-- گیت‌وی تلگرام Serverless: ریویژن ۲۳
+- نسخه: **v1.3.0** (فاز ۱ کامل؛ برش اول مینی‌اپ ساخته شد)
+- گیت‌وی تلگرام Serverless: ریویژن ۲۴ (دستور `/app` اضافه شد)
 - ابزار فوری داخل گیت‌وی: ۲۲۹
 - موتور ورکر: ۱۱۳
 - پوشش کاتالوگ ۵۵۲ ابزاری: ۵۱۳ پیاده‌شده، ۱۵ مینی‌اپ، ۱۳ حذف‌شده،
@@ -31,7 +31,7 @@
 - **ماشین‌حساب و کسب‌وکار:** واحد، درصد، وام، تاریخ شمسی، رنگ و کنتراست،
   فاکتور و رسید فارسی با مبلغ به حروف، بارکد و QR
 
-دستورها: `/start` `/tools` `/search` `/calc` `/text` `/dev` `/invoice`
+دستورها: `/start` `/app` `/tools` `/search` `/calc` `/text` `/dev` `/invoice`
 `/barcode` `/qr` `/favorites` `/history` `/cancel` `/help`
 
 ## معماری
@@ -41,6 +41,9 @@
 - `worker-pack1/` — موتورهای پردازش سنگین (Pillow، PyMuPDF، ffmpeg)
 - `src/anjamino/` — هسته مستقل از پلتفرم: رجیستری، تشخیص ورودی، pipeline
 - `docs/` — نقشه پوشش، طراحی، نقشه راه، متن BotFather
+- `miniapp/` — مینی‌اپ استاتیک: گرید ۵۵۲ ابزار از کاتالوگ مشترک، فارسی/انگلیسی،
+  ۵۱ ابزار همین حالا روی گوشی (متن، رنگ، درصد، واحد، عکس با Canvas)؛
+  کاتالوگ با `python3 miniapp/build_catalog.py` از `docs/COVERAGE.md` ساخته می‌شه
 
 پردازش سنگین در ورکر انجام می‌شه؛ فایل کاربر فقط برای همان کار نگه داشته و
 بعد از تحویل حذف می‌شه. رازها هیچ‌وقت از چت گرفته یا تحویل داده نمی‌شن.
@@ -64,12 +67,14 @@ for f in tgcloud/schema.js tgcloud/lib/*.js tgcloud/handlers/*.js tgcloud/endpoi
 independent brand and architecture. Send a file, photo, PDF, video, audio,
 text, or link; the bot detects its type and offers the relevant tools.
 
-v1.1 ships a Telegram Serverless gateway (revision 23, dynamic reply keyboard, smart defaults, next-step suggestions) with 229 instant
+v1.3 ships a Telegram Serverless gateway (revision 24, /app command, dynamic reply keyboard, smart defaults, next-step suggestions) with 229 instant
 tools, a VM worker with 113 processing engines (image, PDF, media, data,
 business documents), Persian/Jalali infrastructure, mandatory channel
 membership, job queue with progress and cancel, favorites, history, search,
 and inline mode. Coverage of the 552-tool catalog: 513 implemented,
 15 Mini App (Phase 2), 13 excluded, 11 secure local-only, 0 pending —
-see `docs/COVERAGE.md`. Phase 2 rebuilds jellykit.site/tools faithfully as the bot's Mini App:
+see `docs/COVERAGE.md`. Phase 2 first slice is built in `miniapp/` (static, catalog-driven from
+COVERAGE.md, fa/en RTL, 51 on-phone tools; hosting + WebApp button pending).
+It rebuilds jellykit.site/tools faithfully as the bot's Mini App:
 Persian/English, on-phone processing, one shared catalog manifest mapping
 bot buttons and Mini App tools. Session continuation: docs/SESSION-HANDOFF.md.
