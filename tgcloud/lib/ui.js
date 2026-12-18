@@ -1,5 +1,11 @@
 import { api } from 'sdk';
 
+export const MINIAPP_URL = 'https://anjamino.pages.dev/';
+export const miniAppButton = (text = '🧰 مینی‌اپ', toolId = '') => ({
+  text,
+  web_app: { url: toolId ? `${MINIAPP_URL}?tool=${encodeURIComponent(toolId)}` : MINIAPP_URL },
+});
+
 export async function send(chatId, text, replyMarkup) {
   return api.sendMessage({
     chat_id: chatId,
@@ -49,11 +55,13 @@ export function toolKeyboard(tools, inputId) {
       callback_data: `tool:${inputId}:${toolId}`,
     })));
   }
+  rows.push([miniAppButton('🧰 همه ابزارها در مینی‌اپ')]);
   return keyboard(rows);
 }
 
 export function mainKeyboard(recent = []) {
   const rows = [
+    [miniAppButton()],
     [{ text: '🧰 ابزارها', callback_data: 'menu:tools' },
      { text: '🔍 جستجو', callback_data: 'menu:search' }],
   ];
@@ -87,7 +95,7 @@ export const HELP = `<b>راهنما</b>
 ۳. نتیجه همین‌جا برمی‌گرده و قدم بعدی رو هم پیشنهاد می‌دم.
 ۴. انتخاب‌های قبلیت، مثل کیفیت و فرمت، یادم می‌مونه.
 
-/tools ابزارها · /app مینی‌اپ (به‌زودی)
+/tools ابزارها · /app مینی‌اپ
 /calc ماشین‌حساب و ابزارهای سریع
 /text ابزارهای متن · /dev ابزارهای توسعه‌دهنده
 /search جستجوی ابزار
@@ -529,6 +537,7 @@ export function searchCard(found, query = '') {
     }
   }
   lines.push('یکی رو انتخاب کن:');
+  rows.push([miniAppButton('🧰 جستجو در مینی‌اپ')]);
   rows.push([{ text: '🏠 منوی اصلی', callback_data: 'menu:home' }]);
   return [lines.join('\n'), keyboard(rows)];
 }
@@ -549,8 +558,8 @@ export const REPLY_ACTIONS = {
 };
 const REPLY_ROWS = {
   main: [
-    ['🧰 ابزارها', '🔍 جستجو'],
-    ['🧮 ابزار سریع', '🧾 فاکتور'],
+    ['🧰 مینی‌اپ', '🔍 جستجو'],
+    ['🧰 ابزارها', '🧾 فاکتور'],
     ['⭐ محبوب‌ها', '🕘 کارهای اخیر'],
     ['🏠 منوی اصلی', '❓ راهنما'],
   ],
@@ -577,7 +586,7 @@ const REPLY_PLACEHOLDER = {
 export function replyKeyboard(state = 'main') {
   const rows = REPLY_ROWS[state] || REPLY_ROWS.main;
   return {
-    keyboard: rows.map((row) => row.map((text) => ({ text }))),
+    keyboard: rows.map((row) => row.map((text) => (text === '🧰 مینی‌اپ' ? miniAppButton() : { text }))),
     resize_keyboard: true,
     is_persistent: true,
     input_field_placeholder: REPLY_PLACEHOLDER[state] || REPLY_PLACEHOLDER.main,

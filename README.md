@@ -6,8 +6,8 @@
 [jellykit.site](https://jellykit.site) با برند، تجربه کاربری و معماری مستقل.
 
 - ربات: `@AnjaminoToolsBot`
-- نسخه: **v1.3.0** (فاز ۱ کامل؛ برش اول مینی‌اپ ساخته شد)
-- گیت‌وی تلگرام Serverless: ریویژن ۲۴ (دستور `/app` اضافه شد)
+- نسخه: **v1.4.0** (فاز ۱ کامل؛ مینی‌اپ زنده و وصل به ربات)
+- گیت‌وی تلگرام Serverless: ریویژن ۲۵ (دکمه WebApp مینی‌اپ در منوی اصلی، کیبورد پایین، پنل فایل و جستجو؛ `/app` واقعی)
 - ابزار فوری داخل گیت‌وی: ۲۲۹
 - موتور ورکر: ۱۱۳
 - پوشش کاتالوگ ۵۵۲ ابزاری: ۵۱۳ پیاده‌شده، ۱۵ مینی‌اپ، ۱۳ حذف‌شده،
@@ -67,13 +67,13 @@ for f in tgcloud/schema.js tgcloud/lib/*.js tgcloud/handlers/*.js tgcloud/endpoi
 independent brand and architecture. Send a file, photo, PDF, video, audio,
 text, or link; the bot detects its type and offers the relevant tools.
 
-v1.3 ships a Telegram Serverless gateway (revision 24, /app command, dynamic reply keyboard, smart defaults, next-step suggestions) with 229 instant
+v1.4 ships a Telegram Serverless gateway (revision 25, Mini App WebApp buttons, dynamic reply keyboard, smart defaults, next-step suggestions) with 229 instant
 tools, a VM worker with 113 processing engines (image, PDF, media, data,
 business documents), Persian/Jalali infrastructure, mandatory channel
 membership, job queue with progress and cancel, favorites, history, search,
 and inline mode. Coverage of the 552-tool catalog: 513 implemented,
 15 Mini App (Phase 2), 13 excluded, 11 secure local-only, 0 pending —
-see `docs/COVERAGE.md`. Phase 2 first slice is built in `miniapp/` (static, catalog-driven from
+see `docs/COVERAGE.md`. Phase 2 Mini App is live at https://anjamino.pages.dev/ (Cloudflare Pages), built in `miniapp/` (static, catalog-driven from
 COVERAGE.md, fa/en RTL, 51 on-phone tools; hosting + WebApp button pending).
 It rebuilds jellykit.site/tools faithfully as the bot's Mini App:
 Persian/English, on-phone processing, one shared catalog manifest mapping
