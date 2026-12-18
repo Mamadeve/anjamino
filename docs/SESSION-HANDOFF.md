@@ -182,3 +182,6 @@ ps aux | grep "[r]unner.py"; bash worker/ensure-worker.sh
   مرورگر headless نبود؛ تست زنده با محمد.
 - `miniapp-dist.zip` تازه با vendor؛ دیپلوی کلادفلر قدم مرورگری جدا.
 - موج بعدی: C متن/توسعه‌دهنده/ماشین‌حساب کامل روی گوشی.
+
+## Astra code retrieval note (2026-12-19)
+- Astra wrote text-studio.js (~2500 lines, 61 text tools) in Arena chat limoolife account; retrieval in 400-line chunks started (chunk1 received in chat). Owner will send external LLM site-structure analysis; wait for it before continuing Wave C.
