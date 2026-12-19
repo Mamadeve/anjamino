@@ -411,6 +411,39 @@ border:1.5px solid var(--edge-strong);border-radius:var(--r-lg);box-shadow:var(-
 padding:14px 16px;animation:fade-in var(--dur) var(--ease)}
 .handoff-banner b{font-size:15px}
 .handoff-banner p{margin:6px 0 12px;color:var(--ink-2);font-weight:650;font-size:13.5px}
+/* bridge: bot CTA buttons, chunked progress, recent bot files/jobs */
+.bot-cta-btns{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.bot-cta .bot-cta-hint{color:var(--ink-2);font-weight:700;font-size:13.5px;flex:1;min-width:180px}
+.bot-cta button:disabled,.handoff-banner button:disabled{opacity:.55;cursor:wait}
+.bot-progress{flex:1 1 100%;display:flex;align-items:center;gap:10px;min-width:0}
+.bot-progress[hidden]{display:none}
+.bot-progress-bar{flex:1;height:10px;border:1.5px solid var(--edge-strong);
+border-radius:999px;background:var(--surface);overflow:hidden}
+.bot-progress-bar i{display:block;height:100%;width:0;background:var(--mint);
+transition:width var(--dur-fast) var(--ease)}
+.bot-cta .bot-progress span,.handoff-banner .bot-progress span{
+flex:none;min-width:0;color:var(--ink-2);font-weight:700;font-size:12.5px;
+white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:55%}
+.bot-recent{flex:1 1 100%;min-width:0}
+.bot-recent[hidden]{display:none}
+.bot-recent h4{margin:4px 0 8px;font-size:13px;font-weight:900;color:var(--ink-2)}
+.bot-recent-list{display:flex;gap:8px;flex-wrap:wrap}
+.bot-cta .bot-recent-item{flex:0 1 auto;display:flex;flex-direction:column;
+align-items:flex-start;gap:1px;padding:8px 12px;border-radius:var(--r);
+border:1.5px solid var(--edge-strong);background:var(--surface);color:var(--ink);
+font-weight:800;font-size:13px;cursor:pointer;box-shadow:var(--sh-sm);
+max-width:100%;text-align:start}
+.bot-recent-item small{color:var(--ink-3);font-weight:650;font-size:11.5px}
+.handoff-meta{font-weight:800}
+.handoff-error{color:var(--danger,var(--ink));font-weight:800}
+.handoff-actions{display:flex;gap:10px;flex-wrap:wrap}
+.handoff-banner .bot-progress{margin-top:12px}
+@media (max-width:860px){
+ .bot-cta-btns{flex:1 1 100%}
+ .bot-cta-btns button{flex:1 1 100%}
+ .handoff-actions button{flex:1 1 100%}
+ .bot-cta .bot-recent-item{flex:1 1 100%;min-height:0}
+}
 /* settings */
 .setrow{display:flex;gap:14px;align-items:center;background:var(--surface);border:1px solid var(--edge);
 border-radius:var(--r-lg);padding:16px;margin-bottom:12px;box-shadow:var(--sh-sm);flex-wrap:wrap}

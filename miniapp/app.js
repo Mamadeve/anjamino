@@ -145,7 +145,17 @@ function wireAvatarFallback(root) {
   if (img.complete && img.naturalWidth === 0) drop();
 }
 
-/* ---------- bot connection (@AnjaminoToolsBot) ---------- */
+/* ---------- bot connection (@AnjaminoToolsBot) + bridge ----------
+   Bridge: POST /api/bridge (Cloudflare Pages _worker.js proxies to the
+   bot's tgcloud endpoint) with Authorization: TMA <base64(initData)>.
+   The server validates initData's HMAC with the bot token, so bridge
+   actions are real per-account operations, unlike the client-side gate.
+   If the HTTP route is unreachable (no proxy deployed yet, network
+   failure), fall back to tg.Serverless.call('bridge', payload) when the
+   client exposes it. Application errors (expired handoff, wrong owner,
+   auth) are never retried through the fallback: they are answers, and
+   retrying could duplicate a send. Guests / public-web visitors have no
+   initData, so bridge actions honestly report that they need Telegram. */
 const BOT_USERNAME = 'AnjaminoToolsBot';
 let toastTimer = 0;
 function toast(msg) {
@@ -157,7 +167,7 @@ function toast(msg) {
   }
   el.textContent = msg; el.hidden = false;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { el.hidden = true; }, 2800);
+  toastTimer = setTimeout(() => { el.hidden = true; }, 3400);
 }
 async function copyText(text) {
   try { await navigator.clipboard.writeText(text); return true; } catch {}
@@ -172,20 +182,290 @@ function botToolUrl(tool) {
   const id = typeof tool === 'string' ? tool : tool.id;
   return `https://t.me/${BOT_USERNAME}?start=tool_${encodeURIComponent(id)}`;
 }
-function openInBot(tool) {
-  const url = botToolUrl(tool);
+function openTelegramUrl(url) {
   try {
     if (tg && tg.openTelegramLink) { tg.openTelegramLink(url); return; }
   } catch {}
   window.open(url, '_blank', 'noopener');
 }
-/* sendData only reaches the bot when the Mini App was opened from a
-   reply-keyboard button; otherwise it throws or goes nowhere, so any
-   failure (or an over-long result) falls back to copy + toast. */
+function openInBot(tool) { openTelegramUrl(botToolUrl(tool)); }
+function openBotChat() { openTelegramUrl(`https://t.me/${BOT_USERNAME}`); }
+
+const initDataRaw = () => (tg && tg.initData) || hashInitData || '';
+function bridgeAvailable() {
+  return Boolean(initDataRaw()) && Boolean(ACCOUNT) &&
+    !ACCOUNT.guest && !ACCOUNT.dev;
+}
+function bridgeError(code, status, message) {
+  const e = new Error(message || code || 'bridge_error');
+  e.code = code || ''; e.status = status || 0; e.isBridgeError = true;
+  return e;
+}
+function unwrapBridge(data, status) {
+  if (!data || typeof data !== 'object')
+    throw bridgeError('bad_response', status);
+  const code = data.code ||
+    (data.error && typeof data.error === 'object' ? data.error.code : data.error) || '';
+  if (data.ok === false || (status >= 400 && code))
+    throw bridgeError(String(code || 'http_' + status), status,
+      typeof data.message === 'string' ? data.message
+        : (data.error && typeof data.error.message === 'string'
+          ? data.error.message : ''));
+  /* Tolerate {ok,data:{...}} and flat {...} response shapes. A string
+     `data` field is a base64 chunk, not a wrapper, so keep it as-is. */
+  if (data.data && typeof data.data === 'object')
+    return { ...data, ...data.data };
+  return data;
+}
+async function bridgeViaServerless(payload) {
+  const call = tg && tg.Serverless && tg.Serverless.call;
+  if (typeof call !== 'function') return null;
+  let res = await call.call(tg.Serverless, 'bridge', payload);
+  if (typeof res === 'string') {
+    try { res = JSON.parse(res); } catch { return null; }
+  }
+  if (!res || typeof res !== 'object') return null;
+  return unwrapBridge(res, 200);
+}
+async function bridge(action, params = {}, timeoutMs = 30000) {
+  if (!bridgeAvailable()) throw bridgeError('guest', 0);
+  const payload = { action, ...params };
+  let transportFailed = false;
+  try {
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), timeoutMs);
+    let res;
+    try {
+      res = await fetch('/api/bridge', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: 'TMA ' + btoa(initDataRaw()),
+        },
+        body: JSON.stringify(payload),
+        signal: ctl.signal,
+      });
+    } finally { clearTimeout(timer); }
+    const text = await res.text();
+    let data = null;
+    try { data = JSON.parse(text); } catch {}
+    if (!data) {
+      /* No JSON: the proxy route is missing (static host 404 page) or an
+         upstream HTML error — a transport problem, fallback may work. */
+      if ([404, 405, 501, 502, 503].includes(res.status))
+        transportFailed = true;
+      else throw bridgeError('bad_response', res.status);
+    } else {
+      return unwrapBridge(data, res.status);
+    }
+  } catch (e) {
+    if (e && e.isBridgeError) throw e;
+    transportFailed = true; /* network error / timeout / abort */
+  }
+  if (transportFailed) {
+    const via = await bridgeViaServerless(payload).catch((e) => {
+      if (e && e.isBridgeError) throw e;
+      return null;
+    });
+    if (via) return via;
+    throw bridgeError('unreachable', 0);
+  }
+  throw bridgeError('unreachable', 0);
+}
+function bridgeErrText(e) {
+  const code = String((e && e.code) || '').toLowerCase();
+  const status = (e && e.status) || 0;
+  if (code === 'guest') return t().guestBot;
+  if (/not_member|membership/.test(code)) return t().notMember;
+  if (status === 410 || /expired|not_found|gone|no_handoff/.test(code))
+    return t().handoffExpired;
+  if (status === 403 || /not_owner|owner|forbidden/.test(code))
+    return t().handoffOwner;
+  if (status === 401 || /unauthor|auth|initdata|signature/.test(code))
+    return t().bridgeAuth;
+  if (/too_big|too_large/.test(code) || status === 413) return t().tooLarge;
+  /* Server messages are friendly Persian; use them as-is in fa UI. */
+  const msg = e && e.message && e.message !== code ? e.message : '';
+  if (lang === 'fa' && msg && msg.length <= 160) return msg;
+  return t().bridgeFail;
+}
+const humanSize = (n) => {
+  const v = Number(n) || 0;
+  if (v < 1024) return `${faNum(v)} B`;
+  if (v < 1024 * 1024) return `${faNum((v / 1024).toFixed(1))} KB`;
+  return `${faNum((v / 1024 / 1024).toFixed(1))} MB`;
+};
+function bytesToB64(buf) {
+  const bytes = new Uint8Array(buf);
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += 0x8000)
+    bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(bin);
+}
+function b64ToBytes(b64) {
+  const bin = atob(String(b64).replace(/\s/g, ''));
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return bytes;
+}
+/* Progress row inside a CTA/banner container (markup from botCtaHtml /
+   handoff banner); pct null hides it. */
+function setBotProgress(root, pct, label) {
+  const box = root && root.querySelector('.bot-progress');
+  if (!box) return;
+  if (pct === null || pct === undefined) { box.hidden = true; return; }
+  box.hidden = false;
+  const bar = box.querySelector('i');
+  if (bar) bar.style.width = Math.max(0, Math.min(100, pct)) + '%';
+  const cap = box.querySelector('span');
+  if (cap) cap.textContent = label || '';
+}
+const progressHtml = `<div class="bot-progress" hidden>
+  <div class="bot-progress-bar"><i></i></div><span></span></div>`;
+
+/* ---------- capture: selected files + download outputs ----------
+   Studios produce downloads through blob: anchors and take input through
+   file inputs, without telling the shell. Intercept both so "send to
+   bot chat" can offer the current selected file or the last output. */
+const blobUrlMap = new Map(); /* object URL -> Blob */
+const lastSelectedByTool = new Map(); /* tool id -> {files, at} */
+const lastOutputByTool = new Map(); /* tool id -> {blob, name, at} */
+const lastTextByTool = new Map(); /* tool id -> {text, at} */
+const currentToolId = () =>
+  (routeState && routeState.tool && routeState.tool.id) || '';
+try {
+  const origCreate = URL.createObjectURL.bind(URL);
+  const origRevoke = URL.revokeObjectURL.bind(URL);
+  URL.createObjectURL = (obj) => {
+    const url = origCreate(obj);
+    if (obj instanceof Blob) {
+      blobUrlMap.set(url, obj);
+      if (blobUrlMap.size > 64)
+        blobUrlMap.delete(blobUrlMap.keys().next().value);
+    }
+    return url;
+  };
+  URL.revokeObjectURL = (url) => {
+    /* Keep the blob reachable for send-to-bot even after the studio
+       revokes its URL; the map above is capped. */
+    origRevoke(url);
+  };
+} catch {}
+function recordSelected(files) {
+  const list = [...(files || [])].filter((f) => f instanceof Blob);
+  if (!list.length) return;
+  lastSelectedByTool.set(currentToolId(), { files: list, at: Date.now() });
+}
+document.addEventListener('change', (e) => {
+  if (e.target && e.target.matches &&
+      e.target.matches('input[type=file]'))
+    recordSelected(e.target.files);
+}, true);
+document.addEventListener('drop', (e) => {
+  if (e.dataTransfer) recordSelected(e.dataTransfer.files);
+}, true);
+document.addEventListener('paste', (e) => {
+  if (e.clipboardData) recordSelected(e.clipboardData.files);
+}, true);
+document.addEventListener('click', (e) => {
+  const a = e.target && e.target.closest && e.target.closest('a');
+  if (!a) return;
+  const href = a.getAttribute('href') || '';
+  const name = a.getAttribute('download') || '';
+  if (href.startsWith('blob:')) {
+    const blob = blobUrlMap.get(href);
+    if (blob && (name || a.hasAttribute('download')))
+      lastOutputByTool.set(currentToolId(),
+        { blob, name: name || 'anjamino-output', at: Date.now() });
+  } else if (href.startsWith('data:') && name && href.length < 32 * 1024 * 1024) {
+    fetch(href).then((r) => r.blob()).then((blob) => {
+      lastOutputByTool.set(currentToolId(), { blob, name, at: Date.now() });
+    }).catch(() => {});
+  }
+}, true);
+
+/* ---------- bridge state (recent bot files/jobs, favorites) ---------- */
+let bridgeState = null;
+let bridgeStatePromise = null;
+function applyBridgeFavorites(state) {
+  const remote = state && (state.favorites || state.favs);
+  if (!Array.isArray(remote)) return;
+  const remoteIds = remote
+    .map((x) => (x && typeof x === 'object'
+      ? (x.catalog_id || x.id || x.tool_id) : x))
+    .filter(Boolean).map(String);
+  const merged = [...new Set([...remoteIds, ...favs])];
+  if (merged.length !== favs.length) {
+    favs = merged;
+    store.set('favorites', favs);
+    if (catalog.tools.length) renderSidebar();
+  }
+}
+function fetchBridgeState(force = false) {
+  if (!bridgeAvailable()) return Promise.resolve(null);
+  if (bridgeState && !force) return Promise.resolve(bridgeState);
+  if (bridgeStatePromise && !force) return bridgeStatePromise;
+  bridgeStatePromise = bridge('state')
+    .then((res) => {
+      bridgeState = (res && res.state) || res || {};
+      applyBridgeFavorites(bridgeState);
+      return bridgeState;
+    })
+    .catch(() => { bridgeStatePromise = null; return null; });
+  return bridgeStatePromise;
+}
+async function bridgeBoot() {
+  if (!bridgeAvailable()) return; /* guest/public: stay silent until a CTA */
+  try { await bridge('ping'); } catch { return; }
+  const state = await fetchBridgeState();
+  /* Handoff token without a tool (bot could not deep-link the tool):
+     ask the bridge which tool the file belongs to, then go there. */
+  const h = getHandoffAny();
+  if (h && !h.tool && (!location.hash || location.hash === '#/')) {
+    try {
+      const info = await bridge('handoff_info', { token: h.token });
+      const toolId = (info.tool && info.tool.catalog_id) ||
+        (info.handoff && info.handoff.catalog_id) ||
+        info.catalog_id || info.tool_id;
+      if (toolId && byId(toolId)) {
+        setHandoffToken(h.token, toolId);
+        location.hash = '#/tool/' + toolId;
+      }
+    } catch {}
+  }
+  return state;
+}
+
+/* ---------- send result / file to the bot chat ---------- */
+const SEND_RESULT_CAP = 50000; /* server rejects longer results */
 async function sendToChat(tool, text) {
   const id = typeof tool === 'string' ? tool : (tool && tool.id);
+  const toolObj = (tool && typeof tool === 'object') ? tool : byId(id);
   const result = String(text ?? '');
   if (!result.trim()) { toast(t().noResult); return false; }
+  if (id) lastTextByTool.set(id, { text: result, at: Date.now() });
+  /* Secure-local tools: the secret never leaves the device, not even to
+     the bot chat. Copy is the only way out. */
+  if (toolObj && toolObj.surface === 'secure-local') {
+    toast(await copyText(result) ? t().copied : t().copyFail);
+    return false;
+  }
+  if (bridgeAvailable()) {
+    const clipped = result.slice(0, SEND_RESULT_CAP);
+    try {
+      await bridge('send_result', {
+        tool: id, tool_id: id, text: clipped, result: clipped,
+        truncated: result.length > SEND_RESULT_CAP,
+      });
+      toast(result.length > SEND_RESULT_CAP ? t().sentTruncated : t().sentChat);
+      return true;
+    } catch (e) {
+      if (e && e.code !== 'unreachable') { toast(bridgeErrText(e)); return false; }
+      /* unreachable: fall through to sendData/copy below */
+    }
+  }
+  /* sendData only reaches the bot when the Mini App was opened from a
+     reply-keyboard button and caps at ~4 KB; failure falls back to copy. */
   const payload = JSON.stringify({ tool: id, result });
   if (tg && tg.sendData && new Blob([payload]).size <= 4000) {
     try { tg.sendData(payload); toast(t().sentChat); return true; } catch {}
@@ -193,9 +473,110 @@ async function sendToChat(tool, text) {
   toast(await copyText(result) ? t().copied : t().copyFail);
   return false;
 }
+const UPLOAD_CHUNK = 768 * 1024; /* server chunk_bytes; begin may override */
+const UPLOAD_MAX = 20 * 1024 * 1024; /* bridge upload/handoff cap */
+async function uploadBlobToBot(tool, blob, name, onProgress) {
+  if (blob.size > UPLOAD_MAX) throw bridgeError('too_large', 413);
+  const mime = blob.type || 'application/octet-stream';
+  const begin = await bridge('upload_start', {
+    tool: tool.id, tool_id: tool.id, name, filename: name, file_name: name,
+    size: blob.size, mime, mime_type: mime, type: mime,
+    purpose: 'send_to_chat',
+  });
+  const uploadId = begin.upload_id || begin.uploadId || begin.id || begin.token;
+  if (!uploadId) throw bridgeError('bad_response', 0);
+  /* Chunk size is server-dictated: it validates each chunk's exact
+     decoded length against its own chunk_bytes. */
+  const chunkSize = Number(begin.chunk_bytes) || UPLOAD_CHUNK;
+  const chunks = Number(begin.total_chunks) ||
+    Math.max(1, Math.ceil(blob.size / chunkSize));
+  for (let index = 0; index < chunks; index++) {
+    const offset = index * chunkSize;
+    const slice = blob.slice(offset, offset + chunkSize);
+    const data = bytesToB64(await slice.arrayBuffer());
+    await bridge('upload_chunk', {
+      upload_id: uploadId, id: uploadId, idx: index, index, offset,
+      data_b64: data, data, chunk: data,
+    }, 60000);
+    if (onProgress)
+      onProgress(Math.min(blob.size, offset + slice.size), blob.size);
+  }
+  return bridge('upload_finish', {
+    upload_id: uploadId, id: uploadId, tool: tool.id, tool_id: tool.id,
+    name, filename: name, size: blob.size, mime, type: mime, chunks,
+    purpose: 'send_to_chat',
+  }, 60000);
+}
+function scanTextResult() {
+  const body = $('toolBody');
+  if (!body) return '';
+  let best = '';
+  body.querySelectorAll('.out, [data-result], output, textarea[readonly]')
+    .forEach((el) => {
+      const text = (el.value !== undefined && el.tagName === 'TEXTAREA'
+        ? el.value : el.textContent || '').trim();
+      if (text.length > best.length) best = text;
+    });
+  return best;
+}
+/* Send whatever the user most recently produced/selected in this tool:
+   the fresher of (selected input file, downloaded output), else the
+   text result on screen. */
+async function sendCurrentToBot(tool, root) {
+  if (tool.surface === 'secure-local') { toast(t().secureNoSend); return; }
+  if (!bridgeAvailable()) { toast(t().guestBot); return; }
+  const selected = lastSelectedByTool.get(tool.id);
+  const output = lastOutputByTool.get(tool.id);
+  const files = [];
+  if (output && (!selected || output.at >= selected.at))
+    files.push({ blob: output.blob, name: output.name });
+  else if (selected)
+    selected.files.forEach((f) =>
+      files.push({ blob: f, name: f.name || 'anjamino-file' }));
+  if (!files.length) {
+    const text = scanTextResult() ||
+      (lastTextByTool.get(tool.id) || {}).text || '';
+    if (text.trim()) { await sendToChat(tool, text); return; }
+    toast(t().noSendable);
+    return;
+  }
+  const total = files.reduce((a, f) => a + f.blob.size, 0);
+  let done = 0;
+  try {
+    for (const f of files) {
+      const base = done;
+      await uploadBlobToBot(tool, f.blob, f.name, (sent) => {
+        setBotProgress(root, total ? (base + sent) / total * 100 : 100,
+          `${t().sendingBot} ${bdiText(f.name)} · ` +
+          `${humanSize(base + sent)} / ${humanSize(total)}`);
+      });
+      done += f.blob.size;
+    }
+    setBotProgress(root, 100, t().sentBotFile);
+    toast(t().sentBotFile);
+    fetchBridgeState(true);
+    setTimeout(() => setBotProgress(root, null), 2600);
+  } catch (e) {
+    setBotProgress(root, null);
+    toast(bridgeErrText(e));
+  }
+}
+/* Plain-text bdi for progress labels (textContent, so no esc needed). */
+const bdiText = (s) => '\u2066' + String(s ?? '') + '\u2069';
+/* Continue in the bot: bridge open_tool asks the bot to post this tool's
+   panel in the chat; any failure falls back to the start deep link. */
+async function openToolInBot(tool) {
+  if (!bridgeAvailable()) { toast(t().guestBot); openInBot(tool); return; }
+  try {
+    const res = await bridge('open_tool', { tool: tool.id, tool_id: tool.id });
+    toast(t().openedBot);
+    openTelegramUrl(res.url || res.deep_link || res.link ||
+      `https://t.me/${BOT_USERNAME}`);
+  } catch { openInBot(tool); }
+}
 /* Deep links: ?tool=<id>, ?start=tool_<id>, tg start_param tool_<id>,
    and bot handoff ?handoff=<token>&tool=<id> (token kept in sessionStorage
-   only, stripped from the URL; the file itself never reaches the Mini App). */
+   only, stripped from the URL; the file is fetched via the bridge). */
 function parseLaunchParams() {
   const q = new URLSearchParams(location.search);
   const startParam = (tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param) ||
@@ -204,7 +585,10 @@ function parseLaunchParams() {
   const start = q.get('start') || '';
   if (!toolId && start.startsWith('tool_')) toolId = start.slice(5);
   if (!toolId && startParam.startsWith('tool_')) toolId = startParam.slice(5);
-  const handoff = q.get('handoff') || '';
+  let handoff = q.get('handoff') || '';
+  if (!handoff && start.startsWith('handoff_')) handoff = start.slice(8);
+  if (!handoff && startParam.startsWith('handoff_'))
+    handoff = startParam.slice(8);
   if (handoff) {
     try {
       sessionStorage.setItem(nsKey('handoff'),
@@ -218,19 +602,36 @@ function parseLaunchParams() {
   return { toolId, handoff };
 }
 const launchParams = AUTHORIZED ? parseLaunchParams() : { toolId: '', handoff: '' };
-function getHandoff(tool) {
+function getHandoffAny() {
   try {
     const h = JSON.parse(sessionStorage.getItem(nsKey('handoff')) || 'null');
-    if (h && h.token && (!h.tool || h.tool === tool.id)) return h;
+    if (h && h.token) return h;
   } catch {}
   return null;
+}
+function getHandoff(tool) {
+  const h = getHandoffAny();
+  return h && (!h.tool || h.tool === tool.id) ? h : null;
+}
+function setHandoffToken(token, toolId) {
+  try {
+    sessionStorage.setItem(nsKey('handoff'),
+      JSON.stringify({ token, tool: toolId || null, at: Date.now() }));
+  } catch {}
+}
+function clearHandoff() {
+  try { sessionStorage.removeItem(nsKey('handoff')); } catch {}
 }
 function toolCtx(tool) {
   return {
     tool, lang, tg, botUsername: BOT_USERNAME, toast, copyText,
-    openInBot: () => openInBot(tool),
+    openInBot: () => openToolInBot(tool),
     sendToChat: (a, b) => (typeof a === 'string' && b === undefined)
       ? sendToChat(tool, a) : sendToChat(a || tool, b),
+    sendFileToBot: (blob, name) => bridgeAvailable()
+      ? uploadBlobToBot(tool, blob, name || 'anjamino-output')
+      : Promise.reject(bridgeError('guest', 0)),
+    bridge, bridgeAvailable,
     handoff: getHandoff(tool),
     isFav: () => favs.includes(tool.id),
     toggleFav: () => toggleFav(tool.id),
@@ -325,15 +726,36 @@ const I18N = {
     faq2: 'رایگانه؟', faq2a: 'آره، بدون ثبت‌نام و بدون واترمارک.',
     run: 'انجامش بده', copy: 'کپی', send: 'ارسال به چت', download: 'دانلود',
     continueBot: 'ادامه در ربات 🤖',
-    continueBotHint: 'فایل یا متن رو به ربات بفرست تا همون‌جا انجامش بده.',
+    continueBotHint: 'همین فایل یا نتیجه رو به چت ربات بفرست، یا اونجا ادامه بده.',
     continueBotHintSecure: 'بدون فرستادن رازت؛ ربات فقط راهنماییت می‌کنه.',
     copied: 'کپی شد ✓', copyFail: 'کپی نشد؛ دستی کپی کن.',
     sentChat: 'به چت فرستاده شد ✓', noResult: 'اول نتیجه رو بساز.',
     handoffT: '📎 فایلت از ربات اومده',
-    handoffB: 'این ابزار از ربات باز شده و فایلت دست رباته؛ اینجا دانلود نمی‌شه. برای ادامه با همون فایل، دکمه زیر رو بزن تا درخواستت به ربات برگرده. اگه نشد، فایل رو دوباره به ربات بفرست.',
+    handoffB: 'این فایل از ربات اومده. می‌تونی بیاریش روی گوشی و همین‌جا توی ابزار بذاریش، یا بگی ربات خودش انجامش بده.',
     handoffBtn: 'ادامه با فایل ربات',
     handoffSent: 'درخواست به ربات فرستاده شد',
     handoffNoTg: 'این دکمه فقط داخل تلگرام کار می‌کنه؛ فایل رو دوباره به ربات بفرست.',
+    guestBot: 'این کار فقط داخل تلگرام و از راه ربات انجام می‌شه؛ اینجا مهمانی و به چتت دسترسی ندارم.',
+    sendBotChat: 'فرستادن به چت ربات 📤', sendingBot: 'دارم می‌فرستم به ربات…',
+    sentBotFile: 'به چت ربات فرستاده شد ✓', openedBot: 'ابزار توی ربات باز شد؛ برو چت ربات 🤖',
+    bridgeFail: 'ارتباط با ربات نشد رفیق؛ دوباره بزن.',
+    bridgeAuth: 'تلگرام هویتت رو تأیید نکرد؛ مینی‌اپ رو از داخل ربات دوباره باز کن.',
+    tooLarge: 'این فایل برای این مسیر زیادی بزرگه (حداکثر ۲۰ مگابایت)؛ مستقیم به ربات بفرستش.',
+    notMember: 'اول عضو کانال انجامینو شو رفیق، بعد برگرد.',
+    noSendable: 'اول یه فایل انتخاب کن یا نتیجه بساز، بعد بفرستش به ربات.',
+    sentTruncated: 'به چت فرستاده شد ✓ (متن خیلی بلند بود، کوتاه شد)',
+    secureNoSend: 'این ابزار امنه و رازش از گوشی بیرون نمی‌ره؛ خودت کپی‌اش کن.',
+    handoffLoading: 'دارم مشخصات فایل رو از ربات می‌گیرم…',
+    downloadInject: 'بیار روی گوشی و بذار توی ابزار ⬇️',
+    downloadingBot: 'دارم از ربات می‌گیرم…',
+    runBotWorker: 'ربات انجامش بده 🤖', openBotPanel: 'پنل ربات',
+    handoffExpired: 'این فایل دیگه دست ربات نیست یا مهلتش تموم شده؛ دوباره به ربات بفرستش.',
+    handoffOwner: 'این فایل مال یه حساب دیگه‌ست؛ با همون حسابی که به ربات فرستادی بازش کن.',
+    injected: 'فایل اومد توی ابزار ✓', downloadedPhone: 'فایل دانلود شد روی گوشی ✓',
+    handoffRunSent: 'به ربات گفتم انجامش بده؛ نتیجه توی چت ربات میاد 🤖',
+    handoffPanelSent: 'پنل ربات باز شد؛ برو چت ربات 🤖',
+    recentBot: 'فایل‌ها و کارهای اخیر ربات', recentJob: 'کار ربات',
+    continueHere: 'ادامه همین‌جا',
     input: 'متن رو اینجا بنویس…', result: 'نتیجه',
     soon: 'این ابزار فعلاً در ربات انجام می‌شه؛ فایل یا متن رو به ربات بفرست تا انجامش بده.',
     excludedNote: 'این ابزار به سخت‌افزار یا اجرای کد نیاز داره و در انجامینو ارائه نمی‌شه.',
@@ -378,15 +800,36 @@ const I18N = {
     faq2: 'Is it free?', faq2a: 'Yes, with no sign-up and no watermark.',
     run: 'Do it', copy: 'Copy', send: 'Send to chat', download: 'Download',
     continueBot: 'Continue in bot 🤖',
-    continueBotHint: 'Send the file or text to the bot and it will do it there.',
+    continueBotHint: 'Send this file or result to the bot chat, or continue there.',
     continueBotHintSecure: 'Without sending your secret; the bot only guides you.',
     copied: 'Copied ✓', copyFail: 'Copy failed; copy it manually.',
     sentChat: 'Sent to chat ✓', noResult: 'Create a result first.',
     handoffT: '📎 Your file came from the bot',
-    handoffB: 'This tool was opened from the bot and your file stays with the bot; it is not downloaded here. To continue with that file, tap below to send the request back to the bot. If that fails, send the file to the bot again.',
+    handoffB: 'This file came from the bot. Bring it to your phone and drop it into this tool, or let the bot run it for you.',
     handoffBtn: 'Continue with bot file',
     handoffSent: 'Request sent to the bot',
     handoffNoTg: 'This button only works inside Telegram; send the file to the bot again.',
+    guestBot: 'That only works inside Telegram through the bot; you are a guest here and I cannot reach your chat.',
+    sendBotChat: 'Send to bot chat 📤', sendingBot: 'Sending to the bot…',
+    sentBotFile: 'Sent to the bot chat ✓', openedBot: 'Tool opened in the bot; check the bot chat 🤖',
+    bridgeFail: 'Could not reach the bot; try again.',
+    bridgeAuth: 'Telegram did not verify you; reopen the Mini App from inside the bot.',
+    tooLarge: 'This file is too large for this route (20 MB max); send it straight to the bot.',
+    notMember: 'Join the Anjamino channel first, then come back.',
+    noSendable: 'Pick a file or create a result first, then send it to the bot.',
+    sentTruncated: 'Sent to chat ✓ (the text was very long and got trimmed)',
+    secureNoSend: 'This is a secure tool and its secret never leaves your phone; copy it yourself.',
+    handoffLoading: 'Getting the file details from the bot…',
+    downloadInject: 'Bring to phone & put in tool ⬇️',
+    downloadingBot: 'Fetching from the bot…',
+    runBotWorker: 'Let the bot run it 🤖', openBotPanel: 'Bot panel',
+    handoffExpired: 'The bot no longer has this file, or it expired; send it to the bot again.',
+    handoffOwner: 'This file belongs to a different account; open it with the account that sent it to the bot.',
+    injected: 'File is in the tool ✓', downloadedPhone: 'Downloaded to your phone ✓',
+    handoffRunSent: 'Told the bot to run it; the result lands in the bot chat 🤖',
+    handoffPanelSent: 'Bot panel opened; check the bot chat 🤖',
+    recentBot: 'Recent bot files & jobs', recentJob: 'Bot job',
+    continueHere: 'Continue here',
     input: 'Type your text here…', result: 'Result',
     soon: 'This tool currently runs in the bot; send the file or text there.',
     excludedNote: 'This tool needs device hardware or code execution and is not offered in Anjamino.',
@@ -496,6 +939,23 @@ function saveSettings() { store.set('settings', settings); applyTheme(); }
 function toggleFav(id) {
   favs = favs.includes(id) ? favs.filter((x) => x !== id) : [id, ...favs];
   store.set('favorites', favs);
+  /* Best-effort sync to the bot account; local state already applied. */
+  if (bridgeAvailable())
+    bridge('toggle_favorite', {
+      tool: id, tool_id: id, favorite: favs.includes(id),
+    }).then((res) => {
+      /* The server toggles its own row; if we were out of sync its
+         answer is authoritative, so reconcile local state to it. */
+      if (res && typeof res.favorite === 'boolean' &&
+          res.favorite !== favs.includes(id)) {
+        favs = res.favorite ? [id, ...favs] : favs.filter((x) => x !== id);
+        store.set('favorites', favs);
+        if (catalog.tools.length) renderSidebar();
+        const star = $('favBtn');
+        if (star && routeState.tool && routeState.tool.id === id)
+          star.textContent = res.favorite ? '⭐' : '☆';
+      }
+    }).catch(() => {});
 }
 function pushRecent(id) {
   recents = [id, ...recents.filter((x) => x !== id)].slice(0, 30);
@@ -1407,36 +1867,250 @@ function imageTool(tool, body) {
 function botCtaHtml(tool, prominent) {
   const hint = tool.surface === 'secure-local'
     ? t().continueBotHintSecure : t().continueBotHint;
-  return `<div class="bot-cta${prominent ? ' prominent' : ' compact'}">
-    <button type="button" class="${prominent ? 'primary' : 'secondary'}" data-bot-tool="${tool.id}">${t().continueBot}</button>
-    ${prominent ? `<span>${hint}</span>` : ''}</div>`;
+  const sendBtn = tool.surface === 'secure-local' ? ''
+    : `<button type="button" class="secondary" data-bot-send>${t().sendBotChat}</button>`;
+  return `<div class="bot-cta${prominent ? ' prominent' : ' compact'}" data-bot-cta>
+    <div class="bot-cta-btns">
+      <button type="button" class="${prominent ? 'primary' : 'secondary'}" data-bot-tool="${tool.id}">${t().continueBot}</button>
+      ${sendBtn}
+    </div>
+    ${prominent ? `<span class="bot-cta-hint">${hint}</span>` : ''}
+    ${progressHtml}
+    <div class="bot-recent" hidden></div></div>`;
 }
 function handoffHtml(tool) {
   const h = getHandoff(tool);
   if (!h) return '';
-  return `<div class="handoff-banner" role="note">
+  return `<div class="handoff-banner" role="note" data-handoff-banner>
     <b>${t().handoffT}</b><p>${t().handoffB}</p>
-    <button type="button" class="primary" data-handoff-btn>${t().handoffBtn}</button></div>`;
+    <div class="handoff-body"><p class="handoff-meta">${t().handoffLoading}</p></div>
+    ${progressHtml}</div>`;
+}
+/* Recent bot files/jobs from bridge state: one tap continues the file
+   here in the Mini App (sets the handoff token and opens its tool). */
+function renderBotRecent(root, tool) {
+  const box = root.querySelector('.bot-recent');
+  if (!box || !bridgeAvailable()) return;
+  fetchBridgeState().then((state) => {
+    if (!state || !box.isConnected) return;
+    const files = state.inputs || state.recent_files ||
+      state.recentFiles || state.files || [];
+    const jobs = state.recent_jobs || state.recentJobs || state.jobs || [];
+    const items = [
+      ...(Array.isArray(files) ? files : []).map((f) => ({ ...f, kind: 'file' })),
+      ...(Array.isArray(jobs) ? jobs : []).map((j) => ({ ...j, kind: 'job' })),
+    ].slice(0, 6);
+    if (!items.length) return;
+    box.hidden = false;
+    box.innerHTML = `<h4>${t().recentBot}</h4><div class="bot-recent-list">` +
+      items.map((it, i) => {
+        const name = it.file_name || it.name || it.filename ||
+          (it.output && it.output.file_name) || it.title ||
+          (it.kind === 'job' ? t().recentJob : t().recentBot);
+        const toolObj = byId(it.catalog_id || it.tool || '');
+        const size = it.file_size || it.size ||
+          (it.output && it.output.file_size);
+        const meta = [toolObj ? toolObj.title : (it.title || ''),
+          size ? humanSize(size) : '',
+          it.status || ''].filter(Boolean).join(' · ');
+        return `<button type="button" class="bot-recent-item" data-recent="${i}">
+          <span>${it.kind === 'job' ? '⚙️' : '📎'} ${bdi(name)}</span>
+          ${meta ? `<small>${bdi(meta)}</small>` : ''}</button>`;
+      }).join('') + '</div>';
+    box.querySelectorAll('[data-recent]').forEach((b) => {
+      b.onclick = () => {
+        const it = items[Number(b.dataset.recent)];
+        const token = it.handoff || it.token || it.handoff_token || '';
+        const toolId = it.catalog_id || it.tool || tool.id;
+        if (token) {
+          setHandoffToken(String(token), toolId);
+          if (toolId !== tool.id && byId(toolId))
+            location.hash = '#/tool/' + toolId;
+          else renderAll();
+        } else if (byId(toolId)) {
+          openToolInBot(byId(toolId));
+        } else {
+          toast(it.status ? `${t().recentJob}: ${it.status}` : t().bridgeFail);
+        }
+      };
+    });
+  });
+}
+async function downloadHandoffBlob(tool, token, info, root) {
+  if (typeof info.text === 'string' && info.text &&
+      (info.kind === 'text' || !info.size))
+    return new Blob([info.text], { type: info.mime || 'text/plain' });
+  const total = Number(info.size || info.file_size) || 0;
+  const parts = [];
+  let received = 0;
+  for (let index = 0; index < 4096; index++) {
+    const res = await bridge('handoff_chunk', {
+      token, tool: tool.id, tool_id: tool.id, index, offset: received,
+    }, 60000);
+    const b64 = res.data_b64 || res.data || res.base64 || res.chunk || '';
+    if (!b64) break;
+    const bytes = b64ToBytes(b64);
+    if (!bytes.length) break;
+    parts.push(bytes);
+    received += bytes.length;
+    if (received > 64 * 1024 * 1024) throw bridgeError('too_large', 413);
+    setBotProgress(root, total ? received / total * 100 : 50,
+      `${t().downloadingBot} ${humanSize(received)}` +
+      (total ? ` / ${humanSize(total)}` : ''));
+    if (res.done || res.eof || (total && received >= total)) break;
+  }
+  if (!received) throw bridgeError('expired', 410);
+  return new Blob(parts, { type: info.mime || info.type ||
+    'application/octet-stream' });
+}
+/* Put the fetched file into the tool: its file input if it has one, else
+   a textarea for text, else a plain download to the phone. */
+async function injectHandoffFile(tool, blob, name) {
+  const body = $('toolBody');
+  const file = new File([blob], name, { type: blob.type });
+  const input = body && body.querySelector('input[type=file]');
+  if (input) {
+    try {
+      const dt = new DataTransfer();
+      dt.items.add(file);
+      input.files = dt.files;
+      recordSelected([file]);
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+      body.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      return 'injected';
+    } catch {}
+  }
+  const isText = blob.type.startsWith('text/') ||
+    /\.(txt|md|csv|json|xml|ya?ml|log|html?|css|js|ts|py)$/i.test(name);
+  const area = body && body.querySelector('textarea:not([readonly])');
+  if (area && isText) {
+    area.value = await blob.text();
+    area.dispatchEvent(new Event('input', { bubbles: true }));
+    area.dispatchEvent(new Event('change', { bubbles: true }));
+    body.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    return 'injected';
+  }
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+  return 'downloaded';
+}
+function bindHandoffBanner(root, tool) {
+  const banner = root.querySelector('[data-handoff-banner]');
+  if (!banner) return;
+  const bodyEl = banner.querySelector('.handoff-body');
+  const h = getHandoff(tool);
+  if (!h) return;
+  if (!bridgeAvailable()) {
+    bodyEl.innerHTML = `<p class="handoff-error">${t().guestBot}</p>
+      <div class="handoff-actions">
+        <button type="button" class="primary" data-handoff-openbot>${t().continueBot}</button>
+      </div>`;
+    bodyEl.querySelector('[data-handoff-openbot]').onclick =
+      () => openInBot(tool);
+    return;
+  }
+  const fail = (e) => {
+    const code = String((e && e.code) || '');
+    if ((e && (e.status === 410 || e.status === 403)) ||
+        /expired|not_found|not_owner|owner/.test(code))
+      clearHandoff(); /* dead token: do not resurrect the banner */
+    bodyEl.innerHTML = `<p class="handoff-error">${esc(bridgeErrText(e))}</p>
+      <div class="handoff-actions">
+        <button type="button" class="secondary" data-handoff-retry>${t().retry}</button>
+        <button type="button" class="primary" data-handoff-openbot>${t().continueBot}</button>
+      </div>`;
+    bodyEl.querySelector('[data-handoff-retry]').onclick = () => load();
+    bodyEl.querySelector('[data-handoff-openbot]').onclick =
+      () => openInBot(tool);
+  };
+  const load = async () => {
+    bodyEl.innerHTML = `<p class="handoff-meta">${t().handoffLoading}</p>`;
+    let info;
+    try {
+      info = await bridge('handoff_info',
+        { token: h.token, tool: tool.id, tool_id: tool.id });
+    } catch (e) { fail(e); return; }
+    if (!banner.isConnected) return;
+    /* Server shape: {handoff:{expires_at(sec),catalog_id}, tool:{...},
+       input:{file_name,file_size,mime_type,kind,text?}} — flatten it. */
+    const inp = info.input || {};
+    info = { ...info, ...inp,
+      name: inp.file_name || info.name || info.filename,
+      size: inp.file_size || info.size,
+      mime: inp.mime_type || info.mime || info.type,
+      text: inp.text || info.text,
+      kind: inp.kind || info.kind,
+      expires_at: (info.handoff && info.handoff.expires_at) ||
+        info.expires_at };
+    const name = info.name || 'anjamino-file';
+    const expiresMs = Number(info.expires_at) > 0
+      ? (Number(info.expires_at) < 1e12
+        ? Number(info.expires_at) * 1000 : Number(info.expires_at)) : 0;
+    const meta = [name, info.size ? humanSize(info.size) : '',
+      info.mime || '',
+      expiresMs ? new Date(expiresMs).toLocaleString(
+        lang === 'fa' ? 'fa-IR' : 'en-GB') : ''].filter(Boolean);
+    bodyEl.innerHTML = `
+      <p class="handoff-meta">📎 ${meta.map((m) => bdi(m)).join(' · ')}</p>
+      <div class="handoff-actions">
+        <button type="button" class="primary" data-handoff-download>${t().downloadInject}</button>
+        <button type="button" class="secondary" data-handoff-run>${t().runBotWorker}</button>
+        <button type="button" class="secondary" data-handoff-panel>${t().openBotPanel}</button>
+      </div>`;
+    const busy = (on) => bodyEl.querySelectorAll('button')
+      .forEach((b) => { b.disabled = on; });
+    bodyEl.querySelector('[data-handoff-download]').onclick = async () => {
+      busy(true);
+      try {
+        const blob = await downloadHandoffBlob(tool, h.token, info, banner);
+        const how = await injectHandoffFile(tool, blob, name);
+        setBotProgress(banner, 100,
+          how === 'injected' ? t().injected : t().downloadedPhone);
+        toast(how === 'injected' ? t().injected : t().downloadedPhone);
+        setTimeout(() => setBotProgress(banner, null), 2600);
+      } catch (e) {
+        setBotProgress(banner, null);
+        if (e && (e.status === 410 || e.status === 403)) fail(e);
+        else toast(bridgeErrText(e));
+      } finally { busy(false); }
+    };
+    const botAction = (action, doneMsg) => async () => {
+      busy(true);
+      try {
+        const res = await bridge(action,
+          { token: h.token, tool: tool.id, tool_id: tool.id });
+        toast(doneMsg);
+        openTelegramUrl(res.url || res.deep_link || res.link ||
+          `https://t.me/${BOT_USERNAME}`);
+      } catch (e) {
+        if (e && (e.status === 410 || e.status === 403)) fail(e);
+        else { toast(bridgeErrText(e)); openInBot(tool); }
+      } finally { busy(false); }
+    };
+    bodyEl.querySelector('[data-handoff-run]').onclick =
+      botAction('handoff_run', t().handoffRunSent);
+    bodyEl.querySelector('[data-handoff-panel]').onclick =
+      botAction('handoff_panel', t().handoffPanelSent);
+  };
+  load();
 }
 function bindBotButtons(root, tool) {
-  root.querySelectorAll('[data-bot-tool]').forEach((b) => {
-    b.onclick = () => openInBot(b.dataset.botTool);
+  root.querySelectorAll('[data-bot-cta]').forEach((cta) => {
+    const go = cta.querySelector('[data-bot-tool]');
+    if (go) go.onclick = () => openToolInBot(tool);
+    const send = cta.querySelector('[data-bot-send]');
+    if (send) send.onclick = async () => {
+      send.disabled = true;
+      try { await sendCurrentToBot(tool, cta); }
+      finally { send.disabled = false; }
+    };
+    renderBotRecent(cta, tool);
   });
-  const hb = root.querySelector('[data-handoff-btn]');
-  if (hb) hb.onclick = () => {
-    const h = getHandoff(tool);
-    if (!h) return;
-    /* Placeholder only: asks the bot to continue with its file.
-       No fake download happens in the Mini App. */
-    if (tg && tg.sendData) {
-      try {
-        tg.sendData(JSON.stringify(
-          { action: 'handoff_download', token: h.token, tool: tool.id }));
-        toast(t().handoffSent); return;
-      } catch {}
-    }
-    toast(t().handoffNoTg);
-  };
+  bindHandoffBanner(root, tool);
 }
 
 /* ---------- tool page anatomy ---------- */
@@ -1776,6 +2450,7 @@ fetch('catalog.json').then((r) => r.json()).then((data) => {
   document.documentElement.dir = t().dir;
   renderFooter();
   route();
+  bridgeBoot();
   scheduleIdlePrefetch();
   const startTool = launchParams.toolId;
   if (startTool && byId(startTool) &&
