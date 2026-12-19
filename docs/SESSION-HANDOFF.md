@@ -296,3 +296,7 @@ ps aux | grep "[r]unner.py"; bash worker/ensure-worker.sh
   data/APIs. No such endpoint exists yet; bot-side web_app_data still only
   arrives via Telegram and is membership-gated.
 - miniapp-dist.zip rebuilt; Cloudflare Pages deploy = parent browser step.
+- Fonts (2026-12-19): self-hosted variable woff2 in miniapp/vendor/fonts/
+  (Vazirmatn-Variable v33.003 111KB fa-first stack, InterVariable +
+  InterVariable-Italic v4.1 en-first stack, @font-face font-display:swap,
+  system-ui fallbacks, preload normal faces, OFL texts included).
