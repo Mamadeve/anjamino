@@ -191,7 +191,10 @@ export default async function (input) {
     // (inputs.source_message_id / jobs.status_message_id / marker), probe
     // upward for the real top of the chat, then delete downward.
     const broadcastId = String(input.broadcast_id || 'update-2026-12-19').replace(/[^a-z0-9_-]/gi, '').slice(0, 64);
-    const count = Math.min(50, Math.max(1, Number(input.count) || 50));
+    // all=true: owner-requested full wipe — every id from chat top down to 1,
+    // no count cap and no consecutive-failure stop. Separate one-time marker.
+    const all = !!input.all;
+    const count = all ? Infinity : Math.min(50, Math.max(1, Number(input.count) || 50));
     const rows = await db.select().from(settings).all();
     const marks = rows.filter((r) => r.key.startsWith(`broadcast:${broadcastId}:`));
     const allInputs = await db.select().from(inputs).all().catch(() => []);
@@ -214,7 +217,7 @@ export default async function (input) {
         hasMarkerId: !!v?.message_id };
     }).filter((c) => c.chatId);
     if (input.dry_run) {
-      return { ok: true, recipients: chats.length, count,
+      return { ok: true, recipients: chats.length, count: all ? 'all' : count,
         chats: chats.map(({ idx, anchor, anchorAt, markerAt, hasMarkerId }) =>
           ({ idx, anchor, anchorAt, markerAt, hasMarkerId })) };
     }
@@ -243,7 +246,9 @@ export default async function (input) {
     const todo = input.only_idx === undefined ? chats
       : chats.filter((c) => c.idx === Number(input.only_idx));
     for (const chat of todo) {
-      const doneKey = `broadcast_delete_recent:${broadcastId}:${chat.chatId}`;
+      const doneKey = all
+        ? `broadcast_delete_all:${broadcastId}:${chat.chatId}`
+        : `broadcast_delete_recent:${broadcastId}:${chat.chatId}`;
       const doneRow = await db.select().from(settings)
         .where(eq(settings.key, doneKey)).get().catch(() => null);
       if (doneRow && !input.force) {
@@ -251,19 +256,43 @@ export default async function (input) {
         results.push({ idx: chat.idx, skipped_already_done: true, prev });
         continue;
       }
+      // Reuse the previous cleanup's known top as anchor when present, so
+      // the upward probe only has to cover messages sent since then.
+      let anchor = chat.anchor;
+      const prevRow = await db.select().from(settings)
+        .where(eq(settings.key, `broadcast_delete_recent:${broadcastId}:${chat.chatId}`))
+        .get().catch(() => null);
+      if (prevRow) {
+        try { anchor = Math.max(anchor, Number(JSON.parse(prevRow.value)?.top) || 0); } catch {}
+      }
       // Find the top: linear probe upward from the anchor. Sparse chats
       // (only a menu + the broadcast left, big deleted-id gaps) break
-      // exponential probing, so scan until 150 consecutive missing ids.
-      let top = Math.max(1, chat.anchor), probes = 0, misses = 0;
-      for (let id = top + 1; misses < 150 && id < top + 5000; id++) {
-        probes++;
-        if (await exists(chat.chatId, id)) { top = id; misses = 0; }
-        else misses++;
+      // exponential probing, so scan until 150 consecutive missing ids
+      // (60 when re-anchored on the previous known top).
+      const missCap = anchor > chat.anchor ? 60 : 150;
+      let top = Math.max(1, anchor), probes = 0, misses = 0;
+      if (all && anchor <= 1) {
+        // No stored anchor at all: scan from id 1 upward to find the top.
+        top = 1;
+        for (let id = 1; id <= 500; id++) {
+          probes++;
+          if (await exists(chat.chatId, id)) top = id;
+        }
+      } else {
+        for (let id = top + 1; misses < missCap && id < top + 5000; id++) {
+          probes++;
+          if (await exists(chat.chatId, id)) { top = id; misses = 0; }
+          else misses++;
+        }
       }
-      // Delete downward from the top until `count` messages are gone.
-      // Stop at id 1 or after 120 consecutive failures (old/deleted ids).
+      if (input.force) {
+        await db.delete(settings).where(eq(settings.key, doneKey)).run().catch(() => {});
+      }
+      // Delete downward from the top until `count` messages are gone
+      // (all=true: every id down to 1). Stop at id 1 or, unless all,
+      // after 120 consecutive failures (old/deleted ids).
       let deleted = 0, failed = 0, consecutiveFail = 0, lowestTried = top;
-      for (let id = top; id >= 1 && deleted < count && consecutiveFail < 120; id--) {
+      for (let id = top; id >= 1 && deleted < count && (all || consecutiveFail < 120); id--) {
         lowestTried = id;
         try {
           await api.deleteMessage({ chat_id: chat.chatId, message_id: id });
@@ -276,7 +305,7 @@ export default async function (input) {
         value: JSON.stringify({ ...result, at: nowSec() }) }).run().catch(() => {});
       results.push(result);
     }
-    return { ok: true, recipients: chats.length, count,
+    return { ok: true, recipients: chats.length, count: all ? 'all' : count,
       total_deleted: results.reduce((s, r) => s + (r.deleted || 0), 0), results };
   }
 
