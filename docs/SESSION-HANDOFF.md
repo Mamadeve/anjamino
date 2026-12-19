@@ -7,7 +7,7 @@
 ## وضعیت فعلی (تأییدشده)
 
 - ربات: `@AnjaminoToolsBot` — انجامینو، «بفرست، انجامش می‌دم.»
-- گیت‌وی Telegram Serverless: **ریویژن ۲۵** زنده (مینی‌اپ وصل: دکمه WebApp «🧰 مینی‌اپ» در منوی اصلی، کیبورد پایین، پنل فایل و جستجو؛ `/app` کارت باز کردن مینی‌اپ)، app id عمومی `app9169014267`
+- گیت‌وی Telegram Serverless: **ریویژن ۲۶** زنده (اتصال دوطرفه مینی‌اپ: `/start tool_<id>`، `web_app_data`، دکمه‌های `?tool=<id>` در پنل/جستجو/پارامتر/پایان کار؛ `/app [tool-id]`)، app id عمومی `app9169014267`
 - موتور ورکر: **۱۱۳** ابزار (`worker-pack1/`)، ابزار فوری گیت‌وی: **۲۲۹** (`tgcloud/lib/instant.js`)
 - پوشش کاتالوگ Jellykit ‏(۵۵۲ ابزار): **۵۱۳ پیاده‌شده**، ۱۵ مینی‌اپ (فاز ۲)،
   ۱۳ حذف‌شده با دلیل، ۱۱ محلیِ امن (فقط راهنما)، **۰ در انتظار**.
@@ -236,3 +236,29 @@ ps aux | grep "[r]unner.py"; bash worker/ensure-worker.sh
 - Tests: node --check all miniapp JS, HTTP 200 all assets, vm audits.
   No headless browser / live Telegram test yet — Mohammad smoke test next.
   miniapp-dist.zip rebuilt; Cloudflare deploy = parent browser step.
+
+## Gateway rev26 — Mini App bridge (2026-12-19)
+- New `tgcloud/lib/catalog.js`: generated bridge for all 552 catalog ids
+  (categoryFa, input kind, bot tool id, title, status); 532 map to a bot
+  engine (instant/text/worker), 20 unmapped = excluded/mini-app/secure-local
+  (honest guidance + Mini App button). Reverse map BOT_TO_CATALOG.
+- `/start tool_<catalogId>` opens the tool in-bot: instant tools prompt
+  (await_tool) or run immediately when no args needed; text tools prompt;
+  business/barcode/QR prompt via await_text; file tools set
+  `await_catalog:<user>` so the next file panel puts that tool first (▶️);
+  every card carries a `?tool=<id>` Mini App deep-link button.
+- `web_app_data` handled after membership gate: `{tool,result}` replies
+  with the result text + continue buttons; `{action:'handoff_download',
+  token,tool}` resolves `handoff:<token>` setting or numeric input id,
+  verifies ownership, and reopens the file panel with the chosen tool
+  first; unknown/expired handoff asks to resend (no fake download).
+- Deep-link buttons: file/text panel (first tool), param screen, done
+  card, search results (first 2 mapped), recent/instant prompt+result,
+  category page. `/app <catalogId>` deep-links too.
+- Audits: node --check all gateway JS; named-import audit clean;
+  callback-once guard unchanged (check:member/fav answered once);
+  membership gate intact before /start payload and web_app_data.
+- Deployed expected-revision 25 -> revision 26 (app9169014267);
+  migrate-status db_changes [] ; webhook in_sync true, pending 0.
+- Note: sendData only reaches bot from reply-keyboard WebApp button;
+  inline/menu WebApp opens use ?tool= deep links + /start tool_<id>.

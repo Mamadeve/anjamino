@@ -2,10 +2,11 @@ import { api, db } from 'sdk';
 import { desc, eq } from 'sdk/db';
 import { favorites, inputs, jobs, settings, users } from '../schema.js';
 import { detectFile, detectText, FILE_TOOLS, runTextTool, searchTools, TEXT_TOOLS } from '../lib/tools.js';
-import { categoriesKeyboard, esc, keyboard, miniAppButton, favoritesText, formatSize, HELP, historyText, jobCard, KIND_LABEL, REPLY_ACTIONS, replyKeyboard, searchCard, send, sendCard, toolKeyboard, TOOLS_TEXT, WELCOME } from '../lib/ui.js';
+import { categoriesKeyboard, esc, keyboard, miniAppButton, favoritesText, formatSize, HELP, historyText, jobCard, KIND_LABEL, REPLY_ACTIONS, replyKeyboard, searchCard, send, sendCard, TOOL_TITLE, toolKeyboard, TOOLS_TEXT, WELCOME } from '../lib/ui.js';
 import { homeKeyboard, rememberTool, toolLabel } from '../lib/prefs.js';
 import { isMember, sendJoin } from '../lib/membership.js';
 import { INSTANT_BY_ID, INSTANT_GROUPS, instantGroupsKeyboard, instantKeyboard, runInstant } from '../lib/instant.js';
+import { CATALOG_BY_ID } from '../lib/catalog.js';
 
 const instantResult = async (chatId, tool, input, args, userId) => {
   if (userId) await rememberTool(userId, tool.id);
@@ -28,6 +29,127 @@ async function ensureUser(from) {
   }
 }
 
+
+// --- Mini App bridge (rev26): catalog deep links + web_app_data ---
+const setSetting = async (key, value) => {
+  await db.delete(settings).where(eq(settings.key, key)).run().catch(() => {});
+  await db.insert(settings).values({ key, value }).run().catch(() => {});
+};
+const getSetting = async (key) => {
+  const row = await db.select().from(settings).where(eq(settings.key, key)).get().catch(() => null);
+  return row?.value || '';
+};
+const TEXT_INPUT_TOOLS = new Set(['business.documents', 'barcode.generate', 'qr.wifi_vcard', 'qr.generate', 'pdf.from_text', 'code.to_image']);
+async function openCatalogTool(chatId, userId, catalogId) {
+  const entry = CATALOG_BY_ID[catalogId];
+  if (!entry) {
+    return sendCard(chatId,
+      '<b>این ابزار رو پیدا نکردم</b> 🔍\n\nاز جستجو پیداش کن یا توی مینی‌اپ ببینش.',
+      keyboard([[miniAppButton('🧰 باز کردن مینی‌اپ')],
+        [{ text: '🔍 جستجو', callback_data: 'menu:search' },
+         { text: '🏠 منوی اصلی', callback_data: 'menu:home' }]]));
+  }
+  await rememberTool(userId, entry.botToolId || entry.id).catch(() => {});
+  const title = TOOL_TITLE[entry.botToolId] || INSTANT_BY_ID[entry.botToolId]?.title || entry.title;
+  const appRow = [miniAppButton('🧰 همین ابزار در مینی‌اپ', entry.id)];
+  const homeRow = [{ text: '🏠 منوی اصلی', callback_data: 'menu:home' }];
+  if (!entry.botToolId) {
+    const why = entry.status === 'excluded'
+      ? 'این یکی فقط توی مرورگر/مینی‌اپ اجرا می‌شه رفیق.'
+      : entry.status && entry.status.startsWith('secure')
+        ? 'این ابزار حساسه و فقط روی گوشی خودت توی مینی‌اپ اجرا می‌شه؛ چیزی به ربات نمی‌فرسته. 🛡'
+        : 'این ابزار توی مینی‌اپ روی گوشی خودت اجرا می‌شه رفیق.';
+    return sendCard(chatId, `<b>${esc(title)}</b>\n\n${why}`,
+      keyboard([appRow, homeRow]));
+  }
+  const instant = INSTANT_BY_ID[entry.botToolId];
+  if (instant) {
+    if (!instant.needsArgs) {
+      try {
+        const result = runInstant(instant.id, '', '');
+        return sendCard(chatId, `<b>${esc(instant.title)}</b>\n\n<code>${esc(result)}</code>`,
+          keyboard([appRow,
+            [{ text: '⭐ محبوب کن', callback_data: `fav:${instant.id}` }, ...homeRow]]));
+      } catch { /* fall through to prompt */ }
+    }
+    await setSetting(`await_tool:${userId}`, instant.id);
+    await sendCard(chatId,
+      `<b>${esc(instant.title)}</b>\n\n${esc(instant.usage)}\n\nهمین‌جا بنویسش، یا توی مینی‌اپ انجامش بده:`,
+      keyboard([appRow, homeRow]));
+    return send(chatId, '⌨️ منتظر ورودی‌ام؛ لغو از دکمه‌های پایین.', replyKeyboard('await'));
+  }
+  if (TEXT_INPUT_TOOLS.has(entry.botToolId)) {
+    const params = entry.botToolId === 'business.documents' ? { kind: 'invoice' }
+      : entry.botToolId === 'barcode.generate' ? { kind: 'code128' }
+      : entry.botToolId === 'qr.wifi_vcard' ? { mode: entry.id === 'vcard-qr' ? 'vcard' : 'wifi' } : {};
+    await setSetting(`await_text:${userId}`,
+      JSON.stringify({ tool: entry.botToolId, params }));
+    const prompt = entry.botToolId === 'business.documents'
+      ? 'ردیف‌ها رو این‌جوری بفرست:\n<code>فروشنده: فروشگاه من | خریدار: مشتری</code>\n<code>عنوان کالا | تعداد | قیمت تومان</code>'
+      : entry.botToolId === 'qr.wifi_vcard'
+        ? (params.mode === 'wifi' ? 'اسم شبکه و رمز رو بفرست:\n<code>اسم شبکه | رمز</code>' : 'نام و شماره رو بفرست:\n<code>نام | شماره | ایمیل</code>')
+        : 'متن رو همین‌جا بفرست رفیق.';
+    await sendCard(chatId, `<b>${esc(title)}</b>\n\n${prompt}`, keyboard([appRow, homeRow]));
+    return send(chatId, '⌨️ منتظر ورودی‌ام؛ لغو از دکمه‌های پایین.', replyKeyboard('await'));
+  }
+  if (entry.kind === 'text') {
+    await setSetting(`await_tool:${userId}`, entry.botToolId);
+    await sendCard(chatId,
+      `<b>${esc(title)}</b>\n\nمتن رو همین‌جا بفرست، یا توی مینی‌اپ انجامش بده:`,
+      keyboard([appRow, homeRow]));
+    return send(chatId, '⌨️ منتظر ورودی‌ام؛ لغو از دکمه‌های پایین.', replyKeyboard('await'));
+  }
+  await setSetting(`await_catalog:${userId}`, entry.id);
+  await sendCard(chatId,
+    `<b>${esc(title)}</b>\n\n${KIND_LABEL[entry.kind] || 'فایل'} رو بفرست رفیق؛ دکمه همین ابزار اول پنل میاد.\nاگه خواستی روی گوشی خودت انجام بشه، مینی‌اپ رو باز کن:`,
+    keyboard([appRow, homeRow]));
+  return send(chatId, '⌨️ فایل رو بفرست، یا از دکمه‌های پایین ادامه بده.', replyKeyboard('file'));
+}
+async function handleWebAppData(chatId, userId, raw) {
+  let data = null;
+  try { data = JSON.parse(String(raw || '').slice(0, 4096)); } catch { data = null; }
+  if (!data || typeof data !== 'object') {
+    return send(chatId, 'داده مینی‌اپ رو نفهمیدم رفیق؛ دوباره امتحان کن.', replyKeyboard('main'));
+  }
+  if (data.action === 'handoff_download') {
+    const entry = CATALOG_BY_ID[data.tool] || null;
+    const token = String(data.token || '');
+    let spec = null;
+    if (token) {
+      try { spec = JSON.parse(await getSetting(`handoff:${token}`) || 'null'); } catch { spec = null; }
+      if (!spec && /^\d+$/.test(token)) spec = { input: Number(token) };
+    }
+    const input = spec?.input
+      ? await db.select().from(inputs).where(eq(inputs.id, Number(spec.input))).get().catch(() => null)
+      : null;
+    if (!input || input.owner_telegram_id !== userId || !entry?.botToolId) {
+      return sendCard(chatId,
+        '<b>فایل قبلی رو پیدا نکردم</b> 📎\n\nفایل رو دوباره به ربات بفرست رفیق؛ دکمه ابزارش خودش میاد.',
+        keyboard([[miniAppButton('🧰 باز کردن مینی‌اپ', entry?.id || '')],
+          [{ text: '🏠 منوی اصلی', callback_data: 'menu:home' }]]));
+    }
+    const tools = FILE_TOOLS[input.kind] || FILE_TOOLS.file;
+    const title = TOOL_TITLE[entry.botToolId] || entry.title;
+    const panel = [[entry.botToolId, `▶️ ${title}`],
+      ...tools.filter(([id]) => id !== entry.botToolId)];
+    await sendCard(chatId,
+      `<b>${esc(input.file_name || 'فایلت')}</b> 📎\n\nادامه با همون فایل؛ ابزار انتخاب‌شده اوله:`,
+      toolKeyboard(panel, input.id));
+    return send(chatId, '⌨️ ابزار رو از بالا انتخاب کن.', replyKeyboard('file'));
+  }
+  if (typeof data.result === 'string' && data.result.trim()) {
+    const entry = CATALOG_BY_ID[data.tool] || null;
+    const title = entry ? (TOOL_TITLE[entry.botToolId] || entry.title) : 'نتیجه مینی‌اپ';
+    await send(chatId, `✅ ${title}\n\n${data.result.slice(0, 3900)}`);
+    return sendCard(chatId, 'قدم بعدی چیه رفیق؟', keyboard([
+      [miniAppButton('🧰 ادامه در مینی‌اپ', entry?.id || '')],
+      [{ text: '🧰 ابزارها', callback_data: 'menu:tools' },
+       { text: '🏠 منوی اصلی', callback_data: 'menu:home' }],
+    ]));
+  }
+  return send(chatId, 'از مینی‌اپ چیزی رسید ولی خالی بود رفیق.', replyKeyboard('main'));
+}
+
 export default async function (message) {
   if (!message?.chat || !message?.from) return;
   const chatId = message.chat.id;
@@ -36,9 +158,12 @@ export default async function (message) {
   if (!(await isMember(message.from.id))) {
     return sendJoin(chatId);
   }
+  if (message.web_app_data?.data) {
+    return handleWebAppData(chatId, message.from.id, message.web_app_data.data);
+  }
   // ضربه روی کیبورد پاسخ = دستور؛ حالت انتظار قبلی پاک می‌شود.
   if (REPLY_ACTIONS[text]) {
-    if (REPLY_ACTIONS[text] !== '/cancel') for (const prefix of ['await_tool', 'await_text', 'await_meme', 'await_pdf', 'await_search', 'await_second']) {
+    if (REPLY_ACTIONS[text] !== '/cancel') for (const prefix of ['await_tool', 'await_text', 'await_meme', 'await_pdf', 'await_search', 'await_second', 'await_catalog']) {
       await db.delete(settings).where(eq(settings.key, `${prefix}:${message.from.id}`)).run().catch(() => {});
     }
     text = REPLY_ACTIONS[text];
@@ -47,9 +172,17 @@ export default async function (message) {
   if (text && !text.startsWith('/')) {
     const toolKey = `await_tool:${message.from.id}`;
     const waitingTool = await db.select().from(settings).where(eq(settings.key, toolKey)).get().catch(() => null);
-    if (waitingTool?.value && INSTANT_BY_ID[waitingTool.value]) {
+    if (waitingTool?.value) {
       await db.delete(settings).where(eq(settings.key, toolKey)).run().catch(() => {});
-      return instantResult(chatId, INSTANT_BY_ID[waitingTool.value], '', text, message.from.id);
+      if (INSTANT_BY_ID[waitingTool.value]) {
+        return instantResult(chatId, INSTANT_BY_ID[waitingTool.value], '', text, message.from.id);
+      }
+      try {
+        await rememberTool(message.from.id, waitingTool.value).catch(() => {});
+        return send(chatId, String(runTextTool(waitingTool.value, text)).slice(0, 3900), replyKeyboard('main'));
+      } catch (err) {
+        return send(chatId, `❌ نشد رفیق.\n${err?.message || 'ورودی رو یه جور دیگه بفرست.'}`, replyKeyboard('main'));
+      }
     }
     const textKey = `await_text:${message.from.id}`;
     const waitingText = await db.select().from(settings).where(eq(settings.key, textKey)).get().catch(() => null);
@@ -335,9 +468,15 @@ export default async function (message) {
     return instantResult(chatId, tool, '', argParts.join(' '), message.from.id);
   }
   if (text.startsWith('/app')) {
-    return sendCard(chatId, '<b>مینی‌اپ انجامینو</b> 🧰\n\nهمه ابزارها اینجان؛ پردازش تا جای ممکن روی گوشی خودت انجام می‌شه و فایلت بیرون نمی‌ره.', keyboard([[miniAppButton('🧰 باز کردن مینی‌اپ')], [{ text: '🏠 منوی اصلی', callback_data: 'menu:home' }]]));
+    const arg = text.slice('/app'.length).trim().replace(/^tool_/, '');
+    const entry = CATALOG_BY_ID[arg];
+    return sendCard(chatId, '<b>مینی‌اپ انجامینو</b> 🧰\n\nهمه ابزارها اینجان؛ پردازش تا جای ممکن روی گوشی خودت انجام می‌شه و فایلت بیرون نمی‌ره.', keyboard([[miniAppButton(entry ? '🧰 همین ابزار در مینی‌اپ' : '🧰 باز کردن مینی‌اپ', entry?.id || '')], [{ text: '🏠 منوی اصلی', callback_data: 'menu:home' }]]));
   }
   if (text.startsWith('/start')) {
+    const payload = text.slice('/start'.length).trim().split(/\s+/)[0] || '';
+    if (payload.startsWith('tool_')) {
+      return openCatalogTool(chatId, message.from.id, decodeURIComponent(payload.slice(5)));
+    }
     await sendCard(chatId, WELCOME, replyKeyboard('main'));
     return sendCard(chatId, 'از کجا شروع کنیم؟', await homeKeyboard(message.from.id));
   }
@@ -403,7 +542,7 @@ export default async function (message) {
       .orderBy(desc(jobs.created_at)).limit(10).all().catch(() => []);
     const active = recent.find((r) => ['queued', 'processing', 'uploading'].includes(r.status));
     let awaiting = false;
-    for (const prefix of ['await_tool', 'await_text', 'await_meme', 'await_pdf', 'await_search', 'await_second']) {
+    for (const prefix of ['await_tool', 'await_text', 'await_meme', 'await_pdf', 'await_search', 'await_second', 'await_catalog']) {
       const key = `${prefix}:${message.from.id}`;
       const row = await db.select().from(settings).where(eq(settings.key, key)).get().catch(() => null);
       if (row) { awaiting = true; await db.delete(settings).where(eq(settings.key, key)).run().catch(() => {}); }
@@ -453,7 +592,16 @@ export default async function (message) {
         return sent;
       }
     }
-    const tools = FILE_TOOLS[detected.kind] || FILE_TOOLS.file;
+    let tools = FILE_TOOLS[detected.kind] || FILE_TOOLS.file;
+    const catalogKey = `await_catalog:${message.from.id}`;
+    const chosenId = await getSetting(catalogKey);
+    const chosen = chosenId ? CATALOG_BY_ID[chosenId] : null;
+    if (chosen?.botToolId) {
+      await db.delete(settings).where(eq(settings.key, catalogKey)).run().catch(() => {});
+      const chosenTitle = TOOL_TITLE[chosen.botToolId] || chosen.title;
+      tools = [[chosen.botToolId, `▶️ ${chosenTitle}`],
+        ...tools.filter(([id]) => id !== chosen.botToolId)];
+    }
     const size = formatSize(detected.file.file_size);
     await sendCard(
       chatId,

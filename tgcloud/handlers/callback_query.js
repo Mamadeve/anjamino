@@ -2,10 +2,11 @@ import { api, db } from 'sdk';
 import { and, desc, eq } from 'sdk/db';
 import { favorites, inputs, jobs, settings } from '../schema.js';
 import { FILE_TOOLS, runTextTool } from '../lib/tools.js';
-import { categoriesKeyboard, categoryText, esc, favoritesText, HELP, historyText, jobCard, keyboard, KIND_LABEL, PARAM_OPTIONS, paramKeyboard, replyKeyboard, send, TOOL_TITLE, toolKeyboard, TOOLS_TEXT, WELCOME } from '../lib/ui.js';
+import { categoriesKeyboard, categoryText, esc, favoritesText, HELP, historyText, jobCard, keyboard, KIND_LABEL, miniAppButton, PARAM_OPTIONS, paramKeyboard, replyKeyboard, send, TOOL_TITLE, toolKeyboard, TOOLS_TEXT, WELCOME } from '../lib/ui.js';
 import { getPref, getSetting, homeKeyboard, rememberTool, setPref, toolLabel } from '../lib/prefs.js';
 import { isMember, joinNag, resetJoinNag, sendJoin } from '../lib/membership.js';
 import { INSTANT_BY_ID, INSTANT_GROUPS, instantGroupsKeyboard, instantKeyboard, runInstant } from '../lib/instant.js';
+import { catalogIdForBotTool } from '../lib/catalog.js';
 
 const backKeyboard = () => keyboard([[{ text: '‹ بازگشت', callback_data: 'menu:home' }]]);
 
@@ -130,8 +131,10 @@ export default async function (query) {
         file: 'file', data: 'text', business: 'business', design: 'image',
         qr: 'text', barcode: 'text', code: 'text', social: 'image',
         security: 'text', gif: 'video' }[toolId.split('.')[0]] || 'file';
+      const recentCatalog = catalogIdForBotTool(toolId);
       return show(`<b>${esc(toolLabel(toolId))}</b>\n\nفایل رو بفرست رفیق، دکمه‌ش خودش میاد 🙂`,
         keyboard([
+          ...(recentCatalog ? [[miniAppButton('🧰 همین ابزار در مینی‌اپ', recentCatalog)]] : []),
           [{ text: '🧰 دسته ابزارها', callback_data: `cat:${cat}` },
            { text: '🔍 جستجو', callback_data: 'menu:search' }],
           [{ text: '🏠 منوی اصلی', callback_data: 'menu:home' }],
@@ -150,22 +153,29 @@ export default async function (query) {
     if (!tool.needsArgs) {
       await rememberTool(query.from.id, tool.id);
       try {
+        const instCatalog = catalogIdForBotTool(tool.id);
         return show(`<b>${esc(tool.title)}</b>\n\n<code>${esc(runInstant(tool.id, '', ''))}</code>`,
-          keyboard([[{ text: '⭐ محبوب کن', callback_data: `fav:${tool.id}` },
-                     { text: '🏠 منوی اصلی', callback_data: 'menu:home' }]]));
+          keyboard([
+            ...(instCatalog ? [[miniAppButton('🧰 همین ابزار در مینی‌اپ', instCatalog)]] : []),
+            [{ text: '⭐ محبوب کن', callback_data: `fav:${tool.id}` },
+             { text: '🏠 منوی اصلی', callback_data: 'menu:home' }]]));
       } catch { /* fall through to prompt */ }
     }
     await rememberTool(query.from.id, tool.id);
     const key = `await_tool:${query.from.id}`;
     await db.delete(settings).where(eq(settings.key, key)).run().catch(() => {});
     await db.insert(settings).values({ key, value: tool.id }).run().catch(() => {});
+    const promptCatalog = catalogIdForBotTool(tool.id);
     await show(`<b>${esc(tool.title)}</b>\n\n${esc(tool.usage)}\n\nهمین‌جا بنویسش:`,
-      keyboard([[{ text: '‹ دسته‌ها', callback_data: 'menu:instant' },
-                 { text: '🏠 منوی اصلی', callback_data: 'menu:home' }]]));
+      keyboard([
+        ...(promptCatalog ? [[miniAppButton('🧰 همین ابزار در مینی‌اپ', promptCatalog)]] : []),
+        [{ text: '‹ دسته‌ها', callback_data: 'menu:instant' },
+         { text: '🏠 منوی اصلی', callback_data: 'menu:home' }]]));
     return awaitBar();
   }
   if (data.startsWith('cat:')) {
     return show(categoryText(data.slice(4)), keyboard([
+      [miniAppButton('🧰 همه ابزارها در مینی‌اپ')],
       [{ text: '‹ دسته‌ها', callback_data: 'menu:tools' },
        { text: '🏠 منوی اصلی', callback_data: 'menu:home' }],
     ]));

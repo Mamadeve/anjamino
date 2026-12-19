@@ -1,4 +1,5 @@
 import { api } from 'sdk';
+import { catalogIdForBotTool } from './catalog.js';
 
 export const MINIAPP_URL = 'https://anjamino.pages.dev/';
 export const miniAppButton = (text = '🧰 مینی‌اپ', toolId = '') => ({
@@ -55,7 +56,11 @@ export function toolKeyboard(tools, inputId) {
       callback_data: `tool:${inputId}:${toolId}`,
     })));
   }
-  rows.push([miniAppButton('🧰 همه ابزارها در مینی‌اپ')]);
+  const firstCatalog = tools.map(([id]) => catalogIdForBotTool(id)).find(Boolean);
+  rows.push(firstCatalog
+    ? [miniAppButton('🧰 همین ابزار در مینی‌اپ', firstCatalog),
+       miniAppButton('🧰 همه ابزارها')]
+    : [miniAppButton('🧰 همه ابزارها در مینی‌اپ')]);
   return keyboard(rows);
 }
 
@@ -449,6 +454,8 @@ export function paramKeyboard(inputId, toolId, selectedIndex = -1) {
       callback_data: `run:${inputId}:${toolId}:${i + j}`,
     })));
   }
+  const catalogId = catalogIdForBotTool(toolId);
+  if (catalogId) rows.push([miniAppButton('🧰 همین ابزار در مینی‌اپ', catalogId)]);
   rows.push([
     { text: '⭐ محبوب کن', callback_data: `fav:${toolId}` },
     { text: '‹ بازگشت', callback_data: `back:${inputId}` },
@@ -498,6 +505,8 @@ export function doneKeyboard(job, input, output) {
       : input?.id ? `tool:${input.id}:${toolId}` : 'menu:tools',
   }));
   for (let i = 0; i < buttons.length; i += 2) rows.push(buttons.slice(i, i + 2));
+  const doneCatalog = catalogIdForBotTool(job.tool_id);
+  if (doneCatalog) rows.push([miniAppButton('🧰 ادامه در مینی‌اپ', doneCatalog)]);
   rows.push([
     { text: '⭐ محبوب کن', callback_data: `fav:${job.tool_id}` },
     { text: '🏠 منوی اصلی', callback_data: 'menu:home' },
@@ -537,6 +546,12 @@ export function searchCard(found, query = '') {
     }
   }
   lines.push('یکی رو انتخاب کن:');
+  const deepLinks = found
+    .map(([id, title]) => [catalogIdForBotTool(id), title])
+    .filter(([catalogId]) => catalogId).slice(0, 2);
+  for (const [catalogId, title] of deepLinks) {
+    rows.push([miniAppButton(`🧰 ${String(title).slice(0, 30)} در مینی‌اپ`, catalogId)]);
+  }
   rows.push([miniAppButton('🧰 جستجو در مینی‌اپ')]);
   rows.push([{ text: '🏠 منوی اصلی', callback_data: 'menu:home' }]);
   return [lines.join('\n'), keyboard(rows)];
