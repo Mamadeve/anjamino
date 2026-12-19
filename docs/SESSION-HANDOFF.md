@@ -429,3 +429,21 @@ ps aux | grep "[r]unner.py"; bash worker/ensure-worker.sh
 - Owner: v2 too artificial, wants real glass. `miniapp/glass.js`: per-size lens displacement map (neutral centre, rim bend) + SVG feDisplacementMap backdrop-filter with chromatic channel split (R/G/B scales 1.09/1.0/0.91), pointer specular. Chromium only (incl. Telegram Android WebView); Safari/other keep blur fallback. Cards capped 18 + IntersectionObserver, half-res maps, filter cache bound 48.
 - CSS: clearer fill (less milky), chromatic rim, calmer wallpaper.
 - Deploy bundle rebuilt; Cloudflare upload is parent browser step. Live visual check on phone needed — if WebView ignores url() backdrop, it silently stays blur.
+
+## Liquid Glass v4 — authentic iOS material on original UI (2026-12-19)
+- Owner: combine authentic iPhone Liquid Glass (best project) with our
+  original UI. Ported @vepando/liquid-glass-react model vanilla in
+  miniapp/glass.js: squircle bezel h(t)=(1-(1-t)^4)^1/4*thickness,
+  Snell n=1.5 ray trace (256 samples, scale=2*max), SDF normal map
+  vector -normal*magnitude, specular rim map (1.2px Gaussian edge +
+  inner line + exp glow, |normal.light|^1.6, plus-lighter), tint mask
+  25% edge -> 100% plateau, dispersion 0.07 three-pass. Blink gets
+  displacement; WebKit/Gecko frosted fallback (blur+tint+specular).
+- CSS v4: wallpaper overload removed, original Jellykit paper + faint
+  pastel wash, flush sidebar/topbar/footer layout restored, cards 20px,
+  iOS26 switch 51x31 / slider / menu / tabbar. Theme toggle, mobile
+  off-canvas, RTL switch/menu fixes preserved.
+- Tests: node physics (bezel18 max offset 7.4px scale 14.8, plateau 0),
+  node --check all JS, CSS braces balanced, HTTP 200, dist rebuilt
+  26 files 2.03MB. Cloudflare deploy = parent browser step; live phone
+  visual verdict pending.

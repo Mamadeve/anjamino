@@ -1664,3 +1664,123 @@ html[data-theme-style="liquid"]{--glass:rgba(255,255,255,.34);
 html[data-theme-style="liquid"][data-theme="dark"]{--glass:rgba(40,40,50,.36);
 --glass-2:rgba(40,40,50,.26);--glass-3:rgba(62,62,74,.52);
 --glass-chip:rgba(52,52,64,.6);--field:rgba(40,40,50,.5)}
+
+/* ============================================================
+   Liquid Glass v4 — authentic iOS 26 material on the ORIGINAL
+   Jellykit layout. glass.js ports the @vepando model: squircle
+   bezel + Snell n=1.5 displacement, specular rim map
+   (plus-lighter), tint mask (25% edge -> 100% plateau).
+   Wallpaper overload removed: original paper background with
+   only a whisper of Jellykit pastel; shell flush like the
+   original UI (sidebar/topbar/footer), glass is the material,
+   not the layout. Theme toggle + mobile fixes preserved.
+   ============================================================ */
+html[data-theme-style="liquid"]{
+--lg-blur:14px;--lg-blur-shell:18px;--lg-sat:165%;--lg-bright:1.03;
+--glass:rgba(253,252,249,.42);--glass-2:rgba(253,252,249,.3);
+--glass-3:rgba(253,252,249,.62);--glass-chip:rgba(253,252,249,.66);
+--field:rgba(255,255,255,.62);
+--lg-tint:rgba(253,252,249,.58);
+--paper:#f7f5f0}
+html[data-theme-style="liquid"][data-theme="dark"]{
+--glass:rgba(30,29,27,.42);--glass-2:rgba(30,29,27,.3);
+--glass-3:rgba(40,38,35,.62);--glass-chip:rgba(40,38,35,.7);
+--field:rgba(26,25,23,.62);
+--lg-tint:rgba(34,32,30,.58);
+--paper:#161513}
+/* original paper, faint Jellykit pastel wash only — no wallpaper */
+html[data-theme-style="liquid"]{background:var(--paper)}
+html[data-theme-style="liquid"] body{
+background:
+radial-gradient(44rem 30rem at 88% -8%,rgba(246,220,132,.34),transparent 62%),
+radial-gradient(40rem 28rem at -10% 26%,rgba(169,181,239,.3),transparent 62%),
+radial-gradient(36rem 26rem at 104% 74%,rgba(174,227,198,.3),transparent 62%),
+var(--paper);
+background-attachment:fixed;min-height:100dvh}
+html[data-theme-style="liquid"][data-theme="dark"] body{
+background:
+radial-gradient(44rem 30rem at 88% -8%,rgba(217,192,106,.14),transparent 62%),
+radial-gradient(40rem 28rem at -10% 26%,rgba(127,143,208,.16),transparent 62%),
+radial-gradient(36rem 26rem at 104% 74%,rgba(134,191,161,.13),transparent 62%),
+var(--paper);
+background-attachment:fixed}
+html[data-theme-style="liquid"] body::before{display:none}
+/* original flush shell layout (glass material, Jellykit geometry) */
+html[data-theme-style="liquid"] #sidebar{margin:0;border-radius:0;
+height:100dvh;top:0;border:0;border-inline-end:1px solid var(--glass-line)}
+html[data-theme-style="liquid"] #topbar{margin:0;border-radius:0;top:0;
+border:0;border-bottom:1px solid var(--glass-line)}
+html[data-theme-style="liquid"] #foot{margin:0;border-radius:0;
+border:0;border-top:1px solid var(--glass-line)}
+html[data-theme-style="liquid"] :is(button.card,button.catcard,button.featcard,
+.card,.catcard,.featcard,.panel,.setrow,.udrop,.drop,.locked-card,.cathero){
+border-radius:20px}
+html[data-theme-style="liquid"] .themecard{border-radius:18px}
+/* glass material layers: tint mask (::before, behind content) +
+   specular rim map (::after, plus-lighter) from glass.js */
+:where(.glass-real){position:relative}
+html[data-theme-style="liquid"] .glass-real{isolation:isolate;
+background:var(--lg-rim) border-box;border:1px solid transparent}
+html[data-theme-style="liquid"] .glass-real::before{content:"";
+position:absolute;inset:0;border-radius:inherit;z-index:-1;
+pointer-events:none;background:var(--lg-tint);
+-webkit-mask-image:var(--glass-tint-img);mask-image:var(--glass-tint-img);
+-webkit-mask-size:100% 100%;mask-size:100% 100%;
+-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat}
+html[data-theme-style="liquid"] .glass-real::after{content:"";
+position:absolute;inset:0;border-radius:inherit;z-index:3;
+pointer-events:none;opacity:.95;
+background-image:
+ radial-gradient(38% 55% at var(--mx,50%) var(--my,-12%),
+  rgba(255,255,255,.34),rgba(255,255,255,.05) 55%,transparent 75%),
+ var(--glass-spec-img);
+background-size:cover,100% 100%;background-repeat:no-repeat;
+mix-blend-mode:screen}
+@supports(mix-blend-mode:plus-lighter){
+html[data-theme-style="liquid"] .glass-real::after{mix-blend-mode:plus-lighter}}
+/* shell specular must not paint over scrollable sidebar content:
+   keep it as a fixed rim by clipping to the padding box */
+html[data-theme-style="liquid"] #sidebar.glass-real::after,
+html[data-theme-style="liquid"] #sidebar.glass-real::before{
+position:sticky;top:0;height:100dvh;margin-bottom:-100dvh}
+/* iOS 26 controls: switch 51x31 glass knob, slider, menu, tab bar */
+html[data-theme-style="liquid"] .switch{width:51px;height:31px;
+flex-basis:51px;direction:ltr}
+html[data-theme-style="liquid"] .switch i{border:0;border-radius:999px;
+background:rgba(118,118,128,.32);
+box-shadow:inset 0 1px 3px rgba(0,0,0,.2),inset 0 -1px 0 rgba(255,255,255,.4);
+-webkit-backdrop-filter:blur(8px) saturate(160%);
+backdrop-filter:blur(8px) saturate(160%)}
+html[data-theme-style="liquid"] .switch i::after{width:27px;height:27px;
+top:2px;left:2px;border:0;
+background:linear-gradient(180deg,#fff,#f2f2f7);
+box-shadow:0 3px 8px rgba(0,0,0,.24),inset 0 1px 0 #fff,
+ inset 0 -1px 0 rgba(0,0,0,.06);
+transition:transform .42s cubic-bezier(.32,.72,0,1),width .26s cubic-bezier(.32,.72,0,1)}
+html[data-theme-style="liquid"] .switch input:checked+i{background:#34c759}
+html[data-theme-style="liquid"] .switch input:checked+i::after{
+transform:translateX(20px)}
+html[data-theme-style="liquid"] .switch input:active+i::after{width:33px}
+html[data-theme-style="liquid"] .switch input:checked:active+i::after{
+transform:translateX(14px)}
+html[data-theme-style="liquid"] input[type=range]{height:5px}
+html[data-theme-style="liquid"] input[type=range]::-webkit-slider-thumb{
+width:27px;height:27px;
+box-shadow:0 3px 9px rgba(0,0,0,.22),inset 0 1px 0 #fff,
+ inset 0 -1px 0 rgba(0,0,0,.06)}
+html[data-theme-style="liquid"] :is(.tabs,.jk-seg,.tabbar,.bottom-nav){
+border-radius:999px}
+html[data-theme-style="liquid"] :is(.menu,.context-menu,.dropdown,.pal-box){
+border-radius:24px}
+/* mobile: original flush topbar/footer, drawer keeps iOS edge radius,
+   off-canvas + RTL fixes from earlier waves untouched */
+@media(max-width:860px){
+ html[data-theme-style="liquid"] body{background-attachment:scroll}
+ html[data-theme-style="liquid"] #topbar{margin:0;border-radius:0;top:0}
+ html[data-theme-style="liquid"] #foot{margin:0;border-radius:0}
+ html[data-theme-style="liquid"] :is(.card,.catcard,.featcard,.panel,
+ .setrow,.udrop,.drop,.locked-card,.cathero){border-radius:20px}
+}
+@media(prefers-reduced-motion:reduce){
+ html[data-theme-style="liquid"] .glass-real::after{background-image:var(--glass-spec-img)}
+}

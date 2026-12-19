@@ -131,3 +131,9 @@ Copy-exact wave 4 (2026-12-19): bespoke jellykit-anatomy studios for Text 61 + D
 
 ## Liquid Glass
 سبک پیش‌فرض مینی‌اپ لیکویید گلس آیفون است؛ از منوی کناری، نوار بالا یا تنظیمات می‌شود به سبک کلاسیک برگشت. انتخاب هر کاربر جدا ذخیره می‌شود.
+
+Liquid Glass v4 (2026-12-19): authentic iOS 26 material ported from the
+@vepando/liquid-glass-react physical model into vanilla `miniapp/glass.js`
+(squircle bezel, Snell n=1.5 displacement map, specular rim, tint mask,
+dispersion) on the original Jellykit layout/paper — no wallpaper overload.
+Blink gets true refraction; other engines get frosted tint+specular.
