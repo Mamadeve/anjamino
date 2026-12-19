@@ -117,6 +117,73 @@ export default async function (input) {
       progress: r.progress, error: r.error })) };
   }
 
+  if (action === 'broadcast_update') {
+    const broadcastId = String(input.broadcast_id || 'update-2026-12-19').replace(/[^a-z0-9_-]/gi, '').slice(0, 64);
+    const offset = Math.max(0, Number(input.offset) || 0);
+    const limit = Math.min(25, Math.max(1, Number(input.limit) || 20));
+    const all = await db.select().from(users).orderBy(asc(users.id)).all();
+    if (input.dry_run) return { ok: true, total: all.length, offset, limit };
+    const bannerRow = await db.select().from(settings)
+      .where(eq(settings.key, 'join_banner_file_id')).get().catch(() => null);
+    const caption = [
+      '🎉 <b>انجامینو آپدیت شد!</b>',
+      '',
+      'سلام رفیق 👋',
+      'نسخه جدید انجامینو آماده‌ست؛ تمیزتر، سریع‌تر و خوشگل‌تر از قبل ✨',
+      '',
+      '🌟 <b>چی تازه‌ست؟</b>',
+      '🧰 مینی‌اپ کامل با ۵۵۲ ابزار، بیشترشون روی خود گوشی',
+      '🔍 سرچ موبایل درست شد؛ دقیقاً مثل دسکتاپ، سازگار با گوشی',
+      '🎨 منوها و نوار بالا تمیزتر شدن، با یه کم Liquid Glass سبک',
+      '🖼 عکس پروفایل تلگرامت توی تنظیمات مینی‌اپ میاد',
+      '🐛 کلی باگ کوچیک و بزرگ هم شکار و درست شدن',
+      '',
+      '👇 برای دیدن آپدیت جدید، <b>/start</b> بزن و منوی تازه رو ببین.',
+      '',
+      'بفرست، انجامش می‌دم 🧰',
+    ].join('\n');
+    const replyMarkup = { inline_keyboard: [[
+      { text: '🚀 شروع دوباره', callback_data: 'menu:home' },
+      { text: '🧰 مینی‌اپ', web_app: { url: 'https://anjamino.pages.dev/' } },
+    ]] };
+    let sent = 0, failed = 0, skipped = 0;
+    const batch = all.slice(offset, offset + limit);
+    for (const user of batch) {
+      const marker = `broadcast:${broadcastId}:${user.telegram_id}`;
+      const already = await db.select().from(settings)
+        .where(eq(settings.key, marker)).get().catch(() => null);
+      if (already) { skipped++; continue; }
+      try {
+        const sentMsg = bannerRow?.value
+          ? await api.sendPhoto({ chat_id: user.telegram_id, photo: bannerRow.value,
+              caption, parse_mode: 'HTML', reply_markup: replyMarkup })
+          : await api.sendMessage({ chat_id: user.telegram_id, text: caption,
+              parse_mode: 'HTML', reply_markup: replyMarkup });
+        await db.insert(settings).values({ key: marker, value: JSON.stringify({
+          chat_id: user.telegram_id, message_id: sentMsg?.message_id || null, at: nowSec() }) }).run().catch(() => {});
+        sent++;
+      } catch { failed++; }
+    }
+    return { ok: true, total: all.length, offset, next_offset: offset + batch.length,
+      sent, failed, skipped, done: offset + batch.length >= all.length };
+  }
+
+  if (action === 'broadcast_status' || action === 'broadcast_delete') {
+    const broadcastId = String(input.broadcast_id || 'update-2026-12-19').replace(/[^a-z0-9_-]/gi, '').slice(0, 64);
+    const rows = await db.select().from(settings).all();
+    const marks = rows.filter((r) => r.key.startsWith(`broadcast:${broadcastId}:`));
+    let deleted = 0, deleteFailed = 0, noId = 0;
+    if (action === 'broadcast_delete') {
+      for (const row of marks) {
+        let v = null; try { v = JSON.parse(row.value); } catch {}
+        if (!v?.message_id || !v?.chat_id) { noId++; continue; }
+        try { await api.deleteMessage({ chat_id: v.chat_id, message_id: v.message_id }); deleted++; }
+        catch { deleteFailed++; }
+      }
+    }
+    return { ok: true, marked: marks.length, deleted, delete_failed: deleteFailed, no_message_id: noId };
+  }
+
   if (action === 'membership_probe') {
     const me = await api.getMe();
     const self = await api.getChatMember({ chat_id: '@mamadeve', user_id: me.id })
