@@ -302,11 +302,13 @@ async function handleCallback(query, data, { chatId, messageId, answerOnce }) {
     const input = await db.select().from(inputs)
       .where(eq(inputs.id, Number(data.slice(5)))).get().catch(() => null);
     if (!input || input.owner_telegram_id !== query.from.id) return show(WELCOME, await homeKeyboard(query.from.id));
+    const pdfCatalog = input.kind === 'pdf' ? 'pdf-studio' : '';
     const handoff = await createHandoff(query.from.id, input.id, {
       chat_id: chatId, panel_message_id: messageId,
+      ...(pdfCatalog ? { catalog: pdfCatalog } : {}),
     });
     return show(`<b>${esc(input.file_name || 'ورودی‌ت')}</b>\n${KIND_LABEL[input.kind] || 'فایل'}\n\nچیکارش کنم؟`,
-      toolKeyboard(toolsForInput(input), input.id, handoff));
+      toolKeyboard(toolsForInput(input), input.id, handoff, pdfCatalog));
   }
   if (data === 'menu:favorites') {
     const rows = await db.select().from(favorites)

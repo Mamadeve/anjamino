@@ -157,8 +157,11 @@ export async function getOwnedInput(userId, inputId) {
 // File/text panel: tool buttons for this input, Mini App buttons carry a
 // fresh 24h handoff token so the same input can continue on the phone.
 export async function sendInputPanel(chatId, userId, input, opts = {}) {
+  // PDF exception (owner): even before a tool is chosen, a PDF can
+  // continue straight into PDF Studio in the Mini App with the file.
   const catalogId = opts.catalogId
-    || (opts.preferredBotTool ? catalogIdForBotTool(opts.preferredBotTool) : '');
+    || (opts.preferredBotTool ? catalogIdForBotTool(opts.preferredBotTool) : '')
+    || (input.kind === 'pdf' ? 'pdf-studio' : '');
   const handoff = await createHandoff(userId, input.id, {
     tool: opts.preferredBotTool || null, catalog: catalogId || null,
   });
@@ -196,7 +199,7 @@ export async function sendInputPanel(chatId, userId, input, opts = {}) {
 
 export const sendContinuePanel = (chatId, userId, input, opts = {}) =>
   sendInputPanel(chatId, userId, input, {
-    heading: `<b>ادامه بدیم؟</b> 🧰\n\n${KIND_LABEL[input.kind] || 'نتیجه'} آماده‌ست؛ ابزار بعدی رو انتخاب کن${opts.catalogId || opts.preferredBotTool ? '، یا توی مینی‌اپ ادامه بده' : ''}:`,
+    heading: `<b>ادامه بدیم؟</b> 🧰\n\n${KIND_LABEL[input.kind] || 'نتیجه'} آماده‌ست؛ ابزار بعدی رو انتخاب کن${opts.catalogId || opts.preferredBotTool || input.kind === 'pdf' ? '، یا توی مینی‌اپ ادامه بده' : ''}:`,
     ...opts,
   });
 

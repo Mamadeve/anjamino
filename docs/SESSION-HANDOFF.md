@@ -539,3 +539,7 @@ ps aux | grep "[r]unner.py"; bash worker/ensure-worker.sh
 ## Continue button visibility rev44 (2026-12-19)
 - Owner rule: hide «ادامه در مینی‌اپ» until a tool is selected. File/text tool panel and back panel no longer fall back to first tool; selected-tool, param, and done panels keep the button first/full-width. Recovery/continue copy also omits Mini App continuation when no tool is selected.
 - Gateway rev44 live (expected-revision 43), migrate empty, webhook in sync pending 0. Syntax check all gateway JS passed.
+
+## PDF continue exception rev45 (2026-12-19)
+- Owner exception: PDF files show «ادامه در مینی‌اپ» before tool selection, routing to PDF Studio (`pdf-studio`) with the file handoff token; back panel same. Other kinds still hide it until a tool is selected.
+- Gateway rev45 live (expected-revision 44), migrate empty, webhook in sync pending 0. Syntax check all gateway JS passed.
