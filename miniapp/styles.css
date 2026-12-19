@@ -1305,3 +1305,53 @@ h1,h2,h3,.card strong,.card .desc,.catcard h3,.catcard p,.sb-label,
  .udrop{margin-inline:0}
  .pillrow,.chips,.fmt-chips{flex-direction:row;flex-wrap:wrap;justify-content:center}
 }
+
+/* Card radius + RTL menu motion repair (2026-12-19, phone screenshot):
+   Liquid pill-button rule (button{border-radius:999px}) also matched
+   <button class="card/catcard/themecard">, turning tool cards into
+   tall ovals. Cards get iOS 23px radius in both themes; drawer and
+   submenu motion get direction-aware origin and a non-overshooting
+   spring so Persian RTL opening slides from its own edge cleanly. */
+html[data-theme-style="liquid"] :is(button.card,button.catcard,button.featcard,
+button.themecard,.card,.catcard,.featcard,.themecard){border-radius:23px}
+html[data-theme-style="liquid"] :is(.card,.catcard):active{transform:scale(.985)}
+@keyframes menu-in{0%{opacity:0;transform:translateY(-5px) scale(.985)}
+100%{opacity:1;transform:none}}
+.sb-cat.open .sb-sub{animation:menu-in .3s cubic-bezier(.32,.72,0,1) both;
+transform-origin:top left}
+[dir=rtl] .sb-cat.open .sb-sub{transform-origin:top right}
+html[data-theme-style="liquid"] .sb-cat.open .sb-sub{
+animation:menu-in .34s cubic-bezier(.32,.72,0,1) both}
+html[data-theme-style="liquid"] details[open]{animation:menu-in .3s cubic-bezier(.32,.72,0,1) both;
+transform-origin:top left}
+[dir=rtl] html[data-theme-style="liquid"] details[open]{transform-origin:top right}
+.setrow{animation:rise-in .34s cubic-bezier(.32,.72,0,1) both}
+.setrow:nth-child(2){animation-delay:.03s}.setrow:nth-child(3){animation-delay:.06s}
+.setrow:nth-child(4){animation-delay:.09s}.setrow:nth-child(5){animation-delay:.12s}
+.setrow:nth-child(6){animation-delay:.15s}.setrow:nth-child(7){animation-delay:.18s}
+@media(max-width:860px){
+ :is(.card,.catcard,.featcard,.themecard,.panel,.setrow,.udrop,.drop,
+ .locked-card,.cathero,.guide .step){border-radius:23px}
+ .card{min-height:104px;padding:13px 14px;gap:5px}
+ .card .badge{margin-top:6px}
+ .catcard{padding:14px}
+ .themecard{border-radius:20px}
+ /* drawer: slide from inline-start edge, smooth iOS spring, no overshoot */
+ html[data-theme-style] #sidebar,
+ html[data-theme-style="liquid"] #sidebar{
+  transition:transform .42s cubic-bezier(.32,.72,0,1),visibility 0s linear .42s;
+  transform-origin:left center;will-change:transform}
+ [dir=rtl] html[data-theme-style] #sidebar,
+ [dir=rtl] html[data-theme-style="liquid"] #sidebar{transform-origin:right center}
+ html[data-theme-style] #sidebar.open,
+ html[data-theme-style="liquid"] #sidebar.open,
+ [dir=rtl] html[data-theme-style] #sidebar.open{
+  transition:transform .42s cubic-bezier(.32,.72,0,1),visibility 0s}
+ #scrim{animation:fade-in .3s cubic-bezier(.32,.72,0,1) both}
+ .burger{transition:transform .22s cubic-bezier(.32,.72,0,1)}
+ .burger:active{transform:scale(.9)}
+}
+@media(prefers-reduced-motion:reduce){
+ .sb-cat.open .sb-sub,.setrow{animation-duration:.01ms}
+ html[data-theme-style] #sidebar{transition-duration:.01ms}
+}
