@@ -462,3 +462,5 @@ ps aux | grep "[r]unner.py"; bash worker/ensure-worker.sh
 - Follow-up same day: do NOT delete Liquid Glass from project. Parked in
   parked/liquid-glass/ (glass.js + liquid-glass.css + README), not loaded,
   not in dist zip; classic UI active. Owner will integrate differently later.
+
+- Liquid Glass lite: authentic refraction only topbar/open drawer/palette/toast + CSS sheen primary/switch/slider; classic UI otherwise; parked original kept. Deploy = parent browser step.

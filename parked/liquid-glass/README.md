@@ -1,8 +1,11 @@
-# Liquid Glass — parked
+# Liquid Glass — parked original + lite integration
 
-Not loaded, not in the deploy zip. Classic Jellykit UI is active.
+Classic Jellykit UI is active. A light mix is live: `miniapp/glass.js`
+(restricted copy of this engine) applies authentic refraction only to
+floating elements (topbar, open drawer, palette, toast); primary
+buttons/switch/slider get CSS glass sheen. Cards/pages stay classic.
 
-- `glass.js` — Snell/squircle refraction engine (was miniapp/glass.js)
-- `liquid-glass.css` — liquid material styles (was appended to styles.css)
+- `glass.js` — full Snell/squircle refraction engine (original)
+- `liquid-glass.css` — full liquid material styles (not loaded)
 
-Owner plans to integrate it differently later. Do not delete.
+Do not delete; owner may integrate differently later.
