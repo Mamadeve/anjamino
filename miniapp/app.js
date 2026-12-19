@@ -204,17 +204,30 @@ function bridgeError(code, status, message) {
 function unwrapBridge(data, status) {
   if (!data || typeof data !== 'object')
     throw bridgeError('bad_response', status);
-  const code = data.code ||
+  const code = data.code || data.error_type ||
     (data.error && typeof data.error === 'object' ? data.error.code : data.error) || '';
   if (data.ok === false || (status >= 400 && code))
-    throw bridgeError(String(code || 'http_' + status), status,
+    throw bridgeError(String(code || 'http_' + status),
+      status || Number(data.error_code) || 0,
       typeof data.message === 'string' ? data.message
+        : typeof data.description === 'string' ? data.description
         : (data.error && typeof data.error.message === 'string'
           ? data.error.message : ''));
-  /* Tolerate {ok,data:{...}} and flat {...} response shapes. A string
-     `data` field is a base64 chunk, not a wrapper, so keep it as-is. */
-  if (data.data && typeof data.data === 'object')
-    return { ...data, ...data.data };
+  /* The HTTP tgcloud endpoint wraps endpoint returns Bot-API style as
+     {ok:true,result:{...}}; Serverless.call may add another result layer
+     ({result:{...},time,log}), and older shapes used {ok,data:{...}}.
+     Unwrap object wrappers recursively. A string `data` field is a
+     base64 chunk, not a wrapper, so keep it as-is. Without the result
+     unwrap, handoff_info looked empty (anjamino-file, no size) and
+     handoff_chunk had no visible data_b64, so a fresh photo was
+     misreported as expired. */
+  for (const key of ['result', 'data']) {
+    const inner = data[key];
+    if (inner && typeof inner === 'object' && !Array.isArray(inner)) {
+      const unwrapped = unwrapBridge(inner, status);
+      return { ...data, ...unwrapped, ok: unwrapped.ok ?? data.ok };
+    }
+  }
   return data;
 }
 async function bridgeViaServerless(payload) {
@@ -1958,10 +1971,12 @@ async function downloadHandoffBlob(tool, token, info, root) {
       token, tool: tool.id, tool_id: tool.id, index, offset: received,
       length: 262144, /* small chunks: HTTP bridge response stays safe */
     }, 60000);
-    const b64 = res.data_b64 || res.data || res.base64 || res.chunk || '';
-    if (!b64) break;
+    const b64 = res.data_b64 ||
+      (typeof res.data === 'string' ? res.data : '') ||
+      res.base64 || res.chunk || '';
+    if (!b64) throw bridgeError('bad_response', 0);
     const bytes = b64ToBytes(b64);
-    if (!bytes.length) break;
+    if (!bytes.length) throw bridgeError('bad_response', 0);
     parts.push(bytes);
     received += bytes.length;
     if (received > 64 * 1024 * 1024) throw bridgeError('too_large', 413);
@@ -1970,7 +1985,8 @@ async function downloadHandoffBlob(tool, token, info, root) {
       (total ? ` / ${humanSize(total)}` : ''));
     if (res.done || res.eof || (total && received >= total)) break;
   }
-  if (!received) throw bridgeError('expired', 410);
+  if (!received || (total && received < total))
+    throw bridgeError('bad_response', 0);
   const ext = String(info.name || '').split('.').pop().toLowerCase();
   const mimeByExt = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png',
     webp: 'image/webp', gif: 'image/gif', pdf: 'application/pdf',
