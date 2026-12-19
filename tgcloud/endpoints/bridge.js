@@ -1,6 +1,6 @@
 import { api, db, EndpointError, InputFile } from 'sdk';
 import { and, desc, eq, inArray, or } from 'sdk/db';
-import { favorites, inputs, jobs, settings, users } from '../schema.js';
+import { favorites, inputs, jobs, users } from '../schema.js';
 import { CATALOG_BY_ID, catalogIdForBotTool } from '../lib/catalog.js';
 import {
   createHandoff, deleteSetting, getSetting, HANDOFF_TTL_SECONDS,
@@ -9,11 +9,12 @@ import {
 import { INSTANT_BY_ID, runInstant } from '../lib/instant.js';
 import { CHANNEL_URL, isMember } from '../lib/membership.js';
 import {
-  botToolTitle, catalogTitle, getOwnedInput, isCompatible, kindFromFile,
-  openCatalogTool, sendContinuePanel, sendInputPanel, sendTextResult,
+  botToolTitle, catalogTitle, faError, getOwnedInput, isCompatible,
+  isPlaceholderResult, kindFromFile, openCatalogTool, sendContinuePanel,
+  sendInputPanel, sendTextResult,
 } from '../lib/panel.js';
 import { recentTools, rememberTool, getPref } from '../lib/prefs.js';
-import { runTextTool } from '../lib/tools.js';
+import { runTextTool, TEXT_TOOL_IDS } from '../lib/tools.js';
 import { esc, jobCard, keyboard, PARAM_OPTIONS, sendCard } from '../lib/ui.js';
 
 // Mini App <-> bot bridge. Called as Telegram.WebApp.Serverless.call(
@@ -44,7 +45,7 @@ function bytesToB64(bytes) {
 }
 function b64ToBytes(b64) {
   const clean = String(b64 || '').replace(/\s/g, '').replace(/=+$/, '');
-  if (!clean || /[^A-Za-z0-9+/]/.test(clean)) {
+  if (!clean || clean.length % 4 === 1 || /[^A-Za-z0-9+/]/.test(clean)) {
     throw new EndpointError('داده فایل خراب رسیده رفیق؛ دوباره بفرست.', { code: 'BAD_BASE64' });
   }
   const bytes = new Uint8Array((clean.length * 3) >> 2);
@@ -227,6 +228,17 @@ async function createJobCard(userId, row, botTool, params, input2 = null) {
 }
 
 export default async function (input, ctx) {
+  try {
+    return await dispatch(input, ctx);
+  } catch (err) {
+    if (err instanceof EndpointError) throw err;
+    throw new EndpointError(
+      faError(err, 'یه مشکلی پیش اومد رفیق؛ دوباره امتحان کن.'),
+      { code: 'INTERNAL' });
+  }
+}
+
+async function dispatch(input, ctx) {
   const user = ctx?.initData?.user;
   const userId = Number(user?.id);
   if (!userId || userId <= 0) fail('اول از داخل تلگرام بازش کن رفیق.', 'UNAUTHORIZED');
@@ -280,16 +292,27 @@ export default async function (input, ctx) {
     }
     let bytes;
     if (row.file_id) {
-      bytes = await api.getFileContent(row.file_id);
+      try {
+        bytes = await api.getFileContent(row.file_id);
+      } catch {
+        fail('فایل رو نتونستم از تلگرام بگیرم رفیق؛ دوباره امتحان کن.', 'FILE_FETCH_FAILED');
+      }
+      if (bytes instanceof ArrayBuffer) bytes = new Uint8Array(bytes);
+      if (!bytes || typeof bytes.length !== 'number') {
+        fail('فایل رو نتونستم از تلگرام بگیرم رفیق؛ دوباره امتحان کن.', 'FILE_FETCH_FAILED');
+      }
     } else if (row.text_value != null) {
       bytes = new TextEncoder().encode(String(row.text_value));
     } else {
       fail('این ورودی فایلی نداره رفیق.', 'NO_FILE');
     }
     if (bytes.length > MAX_BYTES) fail('این فایل بالای ۲۰ مگه و از این مسیر نمیاد رفیق.', 'TOO_BIG');
-    const offset = Math.max(0, Number(input?.offset) || 0);
-    if (offset > bytes.length) fail('ادامه فایل رو پیدا نکردم رفیق.', 'BAD_OFFSET');
-    const length = Math.min(CHUNK, Math.max(1, Number(input?.length) || CHUNK));
+    const offset = Number(input?.offset) || 0;
+    if (!Number.isInteger(offset) || offset < 0 || offset > bytes.length) {
+      fail('ادامه فایل رو پیدا نکردم رفیق.', 'BAD_OFFSET');
+    }
+    const length = Math.min(CHUNK,
+      Math.max(1, Math.floor(Number(input?.length)) || CHUNK));
     const slice = bytes.subarray(offset, Math.min(bytes.length, offset + length));
     if (offset + slice.length >= bytes.length) {
       await closeBotProgressForMiniApp(userId, spec, row).catch(() => {});
@@ -343,17 +366,15 @@ export default async function (input, ctx) {
     // Instant / pure-text tools finish here instead of queueing a worker
     // job the pack does not know; the result lands in the bot chat with a
     // continue panel, exactly like send_result.
-    const RUN_TEXT = new Set(['text.word_count', 'text.clean', 'text.dedupe_lines',
-      'text.sort_lines', 'text.extract_urls', 'text.extract_emails',
-      'text.extract_hashtags', 'text.case_snake', 'text.case_camel', 'text.slug',
-      'text.upper', 'text.lower', 'text.reverse', 'dev.json_format',
-      'dev.json_minify', 'dev.url_clean', 'dev.base64_encode',
-      'dev.base64_decode', 'dev.uuid', 'dev.password']);
-    if (INSTANT_BY_ID[botTool] || (row.text_value != null && RUN_TEXT.has(botTool))) {
+    if (INSTANT_BY_ID[botTool]
+        || (row.text_value != null && TEXT_TOOL_IDS.has(botTool))) {
       try {
         const result = INSTANT_BY_ID[botTool]
           ? runInstant(botTool, String(row.text_value || ''), String(input?.args || ''))
           : runTextTool(botTool, String(row.text_value || ''));
+        if (isPlaceholderResult(result)) {
+          fail('نتیجه‌ای ساخته نشد رفیق؛ ورودی رو بررسی کن.', 'TOOL_FAILED');
+        }
         const delivered = await sendTextResult(userId, userId, {
           title: catalogTitle(entry), text: String(result), catalogId: entry.id,
         });
@@ -364,7 +385,8 @@ export default async function (input, ctx) {
           input: publicInput(delivered.input, delivered.handoff), handoff: delivered.handoff,
         };
       } catch (err) {
-        fail(err?.message || 'نشد رفیق؛ ورودی رو بررسی کن.', 'TOOL_FAILED');
+        if (err instanceof EndpointError) throw err;
+        fail(faError(err), 'TOOL_FAILED');
       }
     }
 
@@ -486,11 +508,22 @@ export default async function (input, ctx) {
     }
     if (pos !== meta.size) fail('اندازه فایل جور درنمیاد رفیق.', 'SIZE_MISMATCH');
     const file = new InputFile(bytes, meta.name, { type: meta.mime_type });
-    const sent = await api.sendDocument({
-      chat_id: userId, document: file,
-      caption: '📎 از مینی‌اپ رسید رفیق',
-    });
+    let sent = null;
+    try {
+      sent = await api.sendDocument({
+        chat_id: userId, document: file,
+        caption: '📎 از مینی‌اپ رسید رفیق',
+      });
+    } catch {
+      fail('فایل رو نتونستم به چت بفرستم رفیق؛ دوباره امتحان کن.', 'SEND_FAILED');
+    }
+    if (sent?.result?.message_id) sent = sent.result;
     const doc = sent?.document || {};
+    if (!doc.file_id) {
+      // Storing a row without file_id would make every panel button on
+      // it dead; keep the chunks so the Mini App can retry the finish.
+      fail('فایل به چت نرسید رفیق؛ دوباره امتحان کن.', 'SEND_FAILED');
+    }
     const [row] = await db.insert(inputs).values({
       owner_telegram_id: userId, chat_id: userId,
       kind: kindFromFile(doc.file_name || meta.name, doc.mime_type || meta.mime_type),
@@ -518,6 +551,9 @@ export default async function (input, ctx) {
     let row = null;
     if (input?.token || input?.handoff) {
       row = (await requireHandoffInput(input, userId)).row;
+      if (!isCompatible(entry, row)) {
+        fail('این ورودی به این ابزار نمی‌خوره رفیق؛ ورودی درست رو به ربات بفرست.', 'INCOMPATIBLE_INPUT');
+      }
     }
     const opened = await openCatalogTool(userId, userId, entry.id, { input: row });
     return { ok: true, ...opened };
@@ -551,7 +587,9 @@ export default async function (input, ctx) {
       .orderBy(desc(inputs.id)).limit(10).all().catch(() => []);
     const latestInputs = [];
     for (const row of inputRows) {
-      latestInputs.push(publicInput(row, await createHandoff(userId, row.id)));
+      const usable = !row.file_size || Number(row.file_size) <= MAX_BYTES;
+      latestInputs.push(publicInput(row,
+        usable ? await createHandoff(userId, row.id) : ''));
     }
     const jobRows = await db.select().from(jobs)
       .where(eq(jobs.owner_telegram_id, userId))
@@ -608,7 +646,7 @@ export default async function (input, ctx) {
     }
     await db.insert(favorites).values({
       owner_telegram_id: userId, tool_id: entry.id,
-    }).run();
+    }).run().catch(() => {});
     return { ok: true, catalog_id: entry.id, favorite: true };
   }
 

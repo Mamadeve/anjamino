@@ -1,4 +1,13 @@
-// Generated bridge: Mini App catalog id -> bot tool. Regenerate from miniapp/catalog.json.
+// Bridge: Mini App catalog id -> bot tool, aligned 2026-12-19 against
+// miniapp/catalog.json + docs/COVERAGE.md (552 tools, same order/titles/
+// categoryFa/status; counts: implemented 513, mini-app 15, excluded 13,
+// secure-local-only 9, secure-local 2). Regenerate rows from catalog.json,
+// then re-apply the botToolId/inputKind fixes below: kind is the input the
+// bot engine actually takes (text tools must not claim image/data, file
+// tools must not claim text), and botToolId '' means honest Mini-App-only
+// guidance in openCatalogTool (excluded / secure / no bot engine), never a
+// dead queue job. Every row is reachable: searchCatalog() + CATALOG_CATEGORIES
+// cover all 552, and `catalog:<id>` / `recent:<id>` deeplinks open each one.
 // [catalogId, categoryFa, inputKind, botToolId|'', titleEn, status]
 export const CATALOG_TOOLS = [
   ["photo-editor", "عکس", "image", "image.transform", "Photo Editor", "mini-app"],
@@ -87,8 +96,8 @@ export const CATALOG_TOOLS = [
   ["add-text-to-image", "عکس", "image", "image.meme_caption", "Add Text to Image", "implemented"],
   ["image-to-ascii", "عکس", "image", "image.ascii", "Image to ASCII Art", "implemented"],
   ["sprite-sheet-generator", "عکس", "image", "image.sprite_sheet", "Sprite Sheet Generator", "implemented"],
-  ["placeholder-image", "عکس", "image", "image.placeholder", "Placeholder Image Generator", "implemented"],
-  ["image-to-base64", "عکس", "image", "dev.base64_encode", "Image to Base64", "implemented"],
+  ["placeholder-image", "عکس", "text", "image.placeholder", "Placeholder Image Generator", "implemented"],
+  ["image-to-base64", "عکس", "image", "", "Image to Base64", "implemented"],
   ["images-to-pdf", "PDF", "pdf", "pdf.from_images", "Images to PDF", "implemented"],
   ["pdf-editor", "PDF", "pdf", "pdf.organize", "PDF Editor", "mini-app"],
   ["pdf-studio", "PDF", "pdf", "pdf.organize", "PDF Studio", "mini-app"],
@@ -129,8 +138,8 @@ export const CATALOG_TOOLS = [
   ["pdf-fonts", "PDF", "pdf", "pdf.inspect_plus", "PDF Font Inspector", "implemented"],
   ["pdf-attachments", "PDF", "pdf", "pdf.inspect_plus", "PDF Attachment Extractor", "implemented"],
   ["pdf-color-space", "PDF", "pdf", "pdf.inspect_plus", "PDF Color Space Inspector", "implemented"],
-  ["text-to-pdf", "PDF", "pdf", "pdf.from_text", "Text to PDF", "implemented"],
-  ["markdown-to-pdf", "PDF", "pdf", "pdf.from_text", "Markdown to PDF", "implemented"],
+  ["text-to-pdf", "PDF", "text", "pdf.from_text", "Text to PDF", "implemented"],
+  ["markdown-to-pdf", "PDF", "text", "pdf.from_text", "Markdown to PDF", "implemented"],
   ["docx-to-pdf", "PDF", "office", "pdf.office_to_pdf", "Word to PDF", "implemented"],
   ["pptx-to-pdf", "PDF", "office", "pdf.office_to_pdf", "PowerPoint to PDF", "implemented"],
   ["xlsx-to-pdf", "PDF", "office", "pdf.office_to_pdf", "Excel to PDF", "implemented"],
@@ -164,7 +173,7 @@ export const CATALOG_TOOLS = [
   ["csv-sort-filter", "داده", "data", "data.transform", "Sort & Filter Data", "implemented"],
   ["csv-to-json", "داده", "data", "data.convert", "CSV to JSON", "implemented"],
   ["json-to-csv", "داده", "data", "data.convert", "JSON to CSV", "implemented"],
-  ["json-formatter", "داده", "data", "dev.json_format", "JSON Formatter", "implemented"],
+  ["json-formatter", "داده", "text", "dev.json_format", "JSON Formatter", "implemented"],
   ["json-validator", "داده", "data", "data.json_tools", "JSON Validator", "implemented"],
   ["json-viewer", "داده", "data", "data.json_tools", "JSON Viewer", "implemented"],
   ["json-schema", "داده", "data", "data.json_tools", "JSON Schema Generator", "implemented"],
@@ -174,9 +183,9 @@ export const CATALOG_TOOLS = [
   ["csv-delimiter-converter", "داده", "data", "data.transform", "CSV Delimiter Converter", "implemented"],
   ["csv-validator", "داده", "data", "data.analyze", "CSV Validator", "implemented"],
   ["csv-formatter", "داده", "data", "data.clean", "CSV Formatter", "implemented"],
-  ["statistics-calculator", "داده", "data", "calc.average", "Statistics Calculator", "implemented"],
-  ["standard-deviation", "داده", "data", "calc.average", "Standard Deviation Calculator", "implemented"],
-  ["percentile-calculator", "داده", "data", "calc.average", "Percentile Calculator", "implemented"],
+  ["statistics-calculator", "داده", "text", "calc.average", "Statistics Calculator", "implemented"],
+  ["standard-deviation", "داده", "text", "calc.average", "Standard Deviation Calculator", "implemented"],
+  ["percentile-calculator", "داده", "text", "calc.average", "Percentile Calculator", "implemented"],
   ["regex-tester", "توسعه‌دهنده", "text", "dev.regex", "Regex Tester", "implemented"],
   ["regex-library", "توسعه‌دهنده", "text", "dev.regex_library", "Regex Patterns", "implemented"],
   ["diff-checker", "توسعه‌دهنده", "text", "text.diff", "Diff Checker", "implemented"],
@@ -312,8 +321,8 @@ export const CATALOG_TOOLS = [
   ["constant-case", "متن", "text", "text.case_constant", "CONSTANT_CASE", "implemented"],
   ["dot-case", "متن", "text", "text.case_dot", "dot.case", "implemented"],
   ["path-case", "متن", "text", "text.case_path", "path/case", "implemented"],
-  ["lowercase", "متن", "text", "text.lower", "lowercase", "implemented"],
-  ["uppercase", "متن", "text", "text.upper", "UPPERCASE", "implemented"],
+  ["lowercase", "متن", "text", "text.case_lower", "lowercase", "implemented"],
+  ["uppercase", "متن", "text", "text.case_upper", "UPPERCASE", "implemented"],
   ["title-case", "متن", "text", "text.case_title", "Title Case", "implemented"],
   ["sentence-case", "متن", "text", "text.case_sentence", "Sentence case", "implemented"],
   ["sentence-counter", "متن", "text", "text.analyze", "Sentence Counter", "implemented"],
@@ -352,7 +361,7 @@ export const CATALOG_TOOLS = [
   ["css-noise-generator", "طراحی", "text", "design.noise_css", "CSS Noise Generator", "implemented"],
   ["clamp-generator", "طراحی", "text", "design.clamp", "CSS clamp() Generator", "implemented"],
   ["responsive-font-calculator", "طراحی", "text", "design.responsive_font", "Responsive Font Calculator", "implemented"],
-  ["color-blindness-simulator", "طراحی", "text", "image.color_blindness", "Color Blindness Simulator", "implemented"],
+  ["color-blindness-simulator", "طراحی", "image", "image.color_blindness", "Color Blindness Simulator", "implemented"],
   ["background-generator", "طراحی", "text", "design.background_css", "Background Generator", "implemented"],
   ["mesh-gradient-generator", "طراحی", "text", "design.gradient", "Mesh Gradient Generator", "mini-app"],
   ["pattern-generator", "طراحی", "text", "design.pattern_image", "Pattern Generator", "implemented"],
@@ -378,13 +387,13 @@ export const CATALOG_TOOLS = [
   ["aspect-ratio", "کاربردی", "text", "calc.aspect", "Aspect Ratio Calculator", "implemented"],
   ["scientific-calculator-pro", "کاربردی", "text", "calc.scientific", "Scientific Calculator Pro", "implemented"],
   ["unit-converter", "کاربردی", "text", "calc.unit_temp", "Unit Converter", "implemented"],
-  ["length-converter", "کاربردی", "text", "calc.unit_temp", "Length Converter", "implemented"],
-  ["weight-converter", "کاربردی", "text", "calc.unit_temp", "Weight Converter", "implemented"],
+  ["length-converter", "کاربردی", "text", "calc.unit_length", "Length Converter", "implemented"],
+  ["weight-converter", "کاربردی", "text", "calc.unit_weight", "Weight Converter", "implemented"],
   ["temperature-converter", "کاربردی", "text", "calc.unit_temp", "Temperature Converter", "implemented"],
-  ["speed-converter", "کاربردی", "text", "calc.unit_temp", "Speed Converter", "implemented"],
-  ["area-converter", "کاربردی", "text", "calc.unit_temp", "Area Converter", "implemented"],
-  ["volume-converter", "کاربردی", "text", "calc.unit_temp", "Volume Converter", "implemented"],
-  ["bytes-converter", "کاربردی", "text", "calc.unit_temp", "Bytes Converter", "implemented"],
+  ["speed-converter", "کاربردی", "text", "calc.unit_speed", "Speed Converter", "implemented"],
+  ["area-converter", "کاربردی", "text", "calc.unit_area", "Area Converter", "implemented"],
+  ["volume-converter", "کاربردی", "text", "calc.unit_volume", "Volume Converter", "implemented"],
+  ["bytes-converter", "کاربردی", "text", "calc.unit_bytes", "Bytes Converter", "implemented"],
   ["percentage-calculator", "کاربردی", "text", "calc.percent", "Percentage Calculator", "implemented"],
   ["percentage-change", "کاربردی", "text", "calc.percent_change", "Percentage Change", "implemented"],
   ["ratio-calculator", "کاربردی", "text", "calc.ratio", "Ratio Calculator", "implemented"],
@@ -424,7 +433,7 @@ export const CATALOG_TOOLS = [
   ["qr-generator", "کاربردی", "text", "qr.generate", "QR Code Generator", "implemented"],
   ["wifi-qr", "کاربردی", "text", "qr.wifi_vcard", "Wi-Fi QR Code", "implemented"],
   ["vcard-qr", "کاربردی", "text", "qr.wifi_vcard", "Contact QR Code (vCard)", "implemented"],
-  ["qr-scanner", "کاربردی", "text", "qr.scan", "QR Code Scanner", "implemented"],
+  ["qr-scanner", "کاربردی", "image", "qr.scan", "QR Code Scanner", "implemented"],
   ["barcode-generator", "کاربردی", "text", "barcode.generate", "Barcode Generator", "implemented"],
   ["ean-barcode", "کاربردی", "text", "barcode.generate", "EAN-13 Barcode", "implemented"],
   ["upc-barcode", "کاربردی", "text", "barcode.generate", "UPC-A Barcode", "implemented"],
@@ -488,25 +497,25 @@ export const CATALOG_TOOLS = [
   ["youtube-banner-image", "شبکه اجتماعی", "image", "social.resize", "YouTube Banner (2560×1440)", "implemented"],
   ["og-image-maker", "شبکه اجتماعی", "image", "social.resize", "Open Graph Image (1200×630)", "implemented"],
   ["profile-picture-maker", "شبکه اجتماعی", "image", "social.resize", "Profile Picture Maker", "implemented"],
-  ["social-character-counter", "شبکه اجتماعی", "image", "social.counter", "Social Character Counter", "implemented"],
-  ["caption-formatter", "شبکه اجتماعی", "image", "social.caption", "Caption Formatter", "implemented"],
-  ["line-break-formatter", "شبکه اجتماعی", "image", "social.caption", "Line Break Formatter", "implemented"],
-  ["hashtag-formatter", "شبکه اجتماعی", "image", "social.hashtags", "Hashtag Formatter", "implemented"],
-  ["thread-splitter", "شبکه اجتماعی", "image", "social.thread", "Thread Splitter", "implemented"],
+  ["social-character-counter", "شبکه اجتماعی", "text", "social.counter", "Social Character Counter", "implemented"],
+  ["caption-formatter", "شبکه اجتماعی", "text", "social.caption", "Caption Formatter", "implemented"],
+  ["line-break-formatter", "شبکه اجتماعی", "text", "social.caption", "Line Break Formatter", "implemented"],
+  ["hashtag-formatter", "شبکه اجتماعی", "text", "social.hashtags", "Hashtag Formatter", "implemented"],
+  ["thread-splitter", "شبکه اجتماعی", "text", "social.thread", "Thread Splitter", "implemented"],
   ["password-generator", "امنیت و حریم", "text", "dev.password", "Password Generator", "implemented"],
   ["passphrase-generator", "امنیت و حریم", "text", "security.passphrase", "Passphrase Generator", "implemented"],
   ["random-string", "امنیت و حریم", "text", "security.random_string", "Random String Generator", "implemented"],
   ["secret-generator", "امنیت و حریم", "text", "security.secret_guide", "Secret Key Generator", "secure-local"],
-  ["exif-viewer", "امنیت و حریم", "text", "image.inspect", "EXIF Viewer", "implemented"],
-  ["exif-remover", "امنیت و حریم", "text", "image.strip_metadata", "EXIF Remover", "implemented"],
+  ["exif-viewer", "امنیت و حریم", "image", "image.inspect", "EXIF Viewer", "implemented"],
+  ["exif-remover", "امنیت و حریم", "image", "image.strip_metadata", "EXIF Remover", "implemented"],
   ["text-redactor", "امنیت و حریم", "text", "security.redact", "Text Redactor", "implemented"],
-  ["jwt-inspect", "امنیت و حریم", "text", "dev.jwt_decode", "Token Inspector", "secure-local"],
+  ["jwt-inspect", "امنیت و حریم", "text", "", "Token Inspector", "secure-local"],
   ["random-hex", "امنیت و حریم", "text", "security.random_hex", "Random Hex Generator", "implemented"],
   ["random-base64", "امنیت و حریم", "text", "security.random_base64", "Random Base64 / Key Generator", "implemented"],
   ["pin-generator", "امنیت و حریم", "text", "security.pin", "PIN Generator", "implemented"],
-  ["file-hash", "امنیت و حریم", "text", "file.hash", "File Hash / Checksum", "implemented"],
-  ["encrypt-file", "امنیت و حریم", "text", "", "Encrypt File", "secure-local-only"],
-  ["decrypt-file", "امنیت و حریم", "text", "", "Decrypt File", "secure-local-only"],
+  ["file-hash", "امنیت و حریم", "file", "file.hash", "File Hash / Checksum", "implemented"],
+  ["encrypt-file", "امنیت و حریم", "file", "", "Encrypt File", "secure-local-only"],
+  ["decrypt-file", "امنیت و حریم", "file", "", "Decrypt File", "secure-local-only"],
   ["encrypt-text", "امنیت و حریم", "text", "", "Encrypt Text", "secure-local-only"],
   ["decrypt-text", "امنیت و حریم", "text", "", "Decrypt Text", "secure-local-only"],
   ["totp-generator", "امنیت و حریم", "text", "security.totp_guide", "2FA Code Generator (TOTP)", "secure-local-only"],
@@ -555,6 +564,238 @@ export const CATALOG_TOOLS = [
   ["video-converter", "ویدیو و صدا", "video", "video.convert", "Video Converter (WebM / MP4)", "implemented"],
 ];
 export const CATALOG_BY_ID = Object.fromEntries(CATALOG_TOOLS.map((t) => [t[0], { id: t[0], categoryFa: t[1], kind: t[2], botToolId: t[3], title: t[4], status: t[5] }]));
+
+// Reverse map botToolId -> catalog id (Mini App deeplink for a bot result).
+// Prefer the implemented catalog tool over a mini-app/secure namesake
+// (image.transform -> image-crop, not photo-editor), then the id sharing
+// most words with the bot tool, then catalog order. Deterministic.
+const STATUS_RANK = { implemented: 0, 'mini-app': 1, 'secure-local': 2, 'secure-local-only': 2, excluded: 3 };
+const wordsOf = (v) => new Set(String(v).toLowerCase().split(/[^a-z0-9]+/).filter(Boolean));
 export const BOT_TO_CATALOG = {};
-for (const t of CATALOG_TOOLS) if (t[3] && !BOT_TO_CATALOG[t[3]]) BOT_TO_CATALOG[t[3]] = t[0];
+{
+  const best = {};
+  CATALOG_TOOLS.forEach((t, i) => {
+    if (!t[3]) return;
+    const botWords = wordsOf(t[3]);
+    const overlap = [...wordsOf(t[0])].filter((w) => botWords.has(w)).length;
+    const score = [STATUS_RANK[t[5]] ?? 4, -overlap, i];
+    const cur = best[t[3]];
+    if (!cur || score[0] < cur[0] || (score[0] === cur[0]
+      && (score[1] < cur[1] || (score[1] === cur[1] && score[2] < cur[2])))) {
+      best[t[3]] = score; BOT_TO_CATALOG[t[3]] = t[0];
+    }
+  });
+}
 export const catalogIdForBotTool = (botToolId) => BOT_TO_CATALOG[botToolId] || '';
+
+// Counts derived from the rows (never hand-typed): total 552 =
+// implemented 513 + mini-app 15 + excluded 13 + secure-local-only 9
+// + secure-local 2 at alignment time; botReachable counts rows with a bot
+// engine/guide, miniAppOnly the honest-guidance rows (botToolId '').
+const countBy = (fn) => CATALOG_TOOLS.reduce((a, t) => ((a[fn(t)] = (a[fn(t)] || 0) + 1), a), {});
+export const CATALOG_COUNTS = {
+  total: CATALOG_TOOLS.length,
+  byStatus: countBy((t) => t[5]),
+  byCategoryFa: countBy((t) => t[1]),
+  byKind: countBy((t) => t[2]),
+  botReachable: CATALOG_TOOLS.filter((t) => t[3]).length,
+  miniAppOnly: CATALOG_TOOLS.filter((t) => !t[3]).length,
+  distinctBotTools: Object.keys(BOT_TO_CATALOG).length,
+};
+
+// The 12 catalog categories in catalog order, with live counts and every
+// tool id, so a category menu can reach all 552 (not just bot-tool groups).
+const CATEGORY_META = [
+  ['image', 'عکس', '📷'], ['pdf', 'PDF', '📄'], ['data', 'داده', '🧑‍💻'],
+  ['developer', 'توسعه‌دهنده', '🧑‍💻'], ['text', 'متن', '📝'],
+  ['design', 'طراحی', '🎨'], ['file', 'فایل', '📦'],
+  ['utilities', 'کاربردی', '🧰'], ['business', 'کسب‌وکار', '🧾'],
+  ['social', 'شبکه اجتماعی', '📱'], ['security', 'امنیت و حریم', '🛡'],
+  ['media', 'ویدیو و صدا', '🎬'],
+];
+export const CATALOG_CATEGORIES = CATEGORY_META.map(([id, titleFa, emoji]) => {
+  const tools = CATALOG_TOOLS.filter((t) => t[1] === titleFa);
+  return {
+    id, titleFa, emoji, label: `${emoji} ${titleFa}`,
+    count: tools.length,
+    implemented: tools.filter((t) => t[5] === 'implemented').length,
+    miniAppOnly: tools.filter((t) => !t[3]).length,
+    toolIds: tools.map((t) => t[0]),
+  };
+});
+export const catalogCategory = (idOrTitleFa) =>
+  CATALOG_CATEGORIES.find((c) => c.id === idOrTitleFa || c.titleFa === idOrTitleFa) || null;
+export const catalogToolsInCategory = (idOrTitleFa) => {
+  const cat = catalogCategory(idOrTitleFa);
+  return cat ? cat.toolIds.map((id) => CATALOG_BY_ID[id]) : [];
+};
+
+// Honest guidance for tools the bot cannot (or must not) run itself.
+// '' means the bot engine runs it; anything else is user-facing Persian
+// explaining the Mini-App-only / secure-local route. Never promise a bot
+// run for excluded, secure, or engine-less rows.
+export function catalogGuidance(entryOrId) {
+  const entry = typeof entryOrId === 'string' ? CATALOG_BY_ID[entryOrId] : entryOrId;
+  if (!entry) return 'این ابزار رو پیدا نکردم رفیق؛ از جستجو پیداش کن یا توی مینی‌اپ ببینش.';
+  const secure = entry.status.startsWith('secure');
+  if (!entry.botToolId) {
+    if (secure) return 'این ابزار حساسه و فقط روی گوشی خودت توی مینی‌اپ اجرا می‌شه؛ رمز و کلید رو به ربات نفرست. 🛡';
+    if (entry.status === 'excluded') return 'این یکی فقط توی مینی‌اپ روی گوشی خودت اجرا می‌شه رفیق؛ توی چت نمی‌شه انجامش داد.';
+    return 'این ابزار توی مینی‌اپ روی گوشی خودت اجرا می‌شه رفیق.';
+  }
+  if (secure) return 'برای این یکی فقط راهنما می‌دم رفیق؛ ساخت و نگهداریش روی دستگاه خودت انجام می‌شه، چیزی حساس به ربات نفرست. 🛡';
+  if (entry.status === 'mini-app') return 'نسخه کاملش توی مینی‌اپه؛ نزدیک‌ترین ابزار ربات رو هم جلوت می‌ذارم.';
+  return '';
+}
+
+// Persian search aliases by title/id word, so «فشرده», «تبدیل», «حذف
+// پس‌زمینه» find tools whose catalog title is English. Unmapped words stay
+// searchable in English via id/title/botToolId.
+const FA_WORD = {
+  image: 'عکس تصویر', images: 'عکس‌ها تصویر', photo: 'عکس', screenshot: 'اسکرین‌شات',
+  pdf: 'پی‌دی‌اف', text: 'متن', video: 'ویدیو فیلم', audio: 'صدا صوت', file: 'فایل',
+  converter: 'تبدیل مبدل', convert: 'تبدیل', generator: 'ساخت سازنده تولید',
+  calculator: 'ماشین‌حساب محاسبه', editor: 'ویرایشگر ویرایش', studio: 'استودیو',
+  compressor: 'فشرده‌سازی فشرده', compress: 'فشرده‌سازی فشرده', optimizer: 'بهینه‌سازی',
+  resizer: 'تغییر اندازه', resize: 'تغییر اندازه', crop: 'برش کراپ', cropper: 'برش',
+  rotate: 'چرخش', rotator: 'چرخش', flip: 'برعکس وارونه', flipper: 'برعکس',
+  remove: 'حذف پاک', remover: 'حذف پاک‌کن', extract: 'استخراج', extractor: 'استخراج',
+  merge: 'ادغام چسباندن', split: 'تقسیم جدا', splitter: 'تقسیم‌کننده',
+  batch: 'دسته‌ای گروهی', duplicate: 'تکراری', duplicates: 'تکراری‌ها',
+  metadata: 'متادیتا اطلاعات', exif: 'اگزيف متادیتا', watermark: 'واترمارک مهر',
+  background: 'پس‌زمینه', border: 'قاب حاشیه', frame: 'قاب', rounded: 'گرد',
+  circle: 'دایره‌ای دایره', palette: 'پالت رنگ', color: 'رنگ', colors: 'رنگ‌ها',
+  gradient: 'گرادیان طیف', shadow: 'سایه', pattern: 'الگو پترن', noise: 'نویز بافت',
+  blur: 'بلور تار', sharpen: 'شارپ واضح', filter: 'فیلتر', filters: 'فیلترها',
+  effect: 'افکت جلوه', effects: 'افکت‌ها جلوه', grayscale: 'سیاه‌وسفید خاکستری',
+  invert: 'نگاتیو معکوس', sketch: 'اسکچ نقاشی مدادی', pixelate: 'پیکسلی',
+  redact: 'سانسور پنهان', caption: 'کپشن زیرنویس', meme: 'میم', mockup: 'موکاپ',
+  favicon: 'فاوآیکون', icon: 'آیکون', placeholder: 'جای‌نگهدار', signature: 'امضا',
+  sign: 'امضا', pages: 'صفحه‌ها', page: 'صفحه', numbers: 'عددها شماره', number: 'عدد شماره',
+  password: 'رمز پسورد', protect: 'محافظت رمزگذاری', unlock: 'رمزگشایی باز',
+  encrypt: 'رمزگذاری', decrypt: 'رمزگشایی', secret: 'راز مخفی', key: 'کلید',
+  hash: 'هش', checker: 'بررسی‌کننده', check: 'بررسی', inspector: 'بازرس بررسی',
+  viewer: 'نمایشگر مشاهده', preview: 'پیش‌نمایش', analyzer: 'تحلیل‌گر تحلیل',
+  formatter: 'قالب‌بندی مرتب‌سازی', cleaner: 'پاک‌سازی تمیز', counter: 'شمارنده شمارش',
+  finder: 'پیدا‌کننده یابنده', maker: 'سازنده ساخت', builder: 'سازنده ساخت',
+  parser: 'تجزیه‌گر خواندن', validator: 'اعتبارسنج بررسی', encoder: 'رمزگذار کدگذار',
+  decoder: 'رمزگشا کدگشا', encode: 'کدگذاری', decode: 'کدگشایی', minifier: 'کوچک‌سازی فشرده',
+  escape: 'گریز', sort: 'مرتب‌سازی', reverse: 'برعکس معکوس', shuffle: 'قاطی تصادفی',
+  random: 'شانسی تصادفی', picker: 'انتخاب‌کننده قرعه', dice: 'تاس', coin: 'سکه شیرخط',
+  date: 'تاریخ', time: 'زمان ساعت', timer: 'تایمر زمان‌سنج', countdown: 'شمارش معکوس',
+  stopwatch: 'کرنومتر', duration: 'مدت', age: 'سن', days: 'روزها', week: 'هفته',
+  clock: 'ساعت', timezone: 'منطقه زمانی', unit: 'واحد', length: 'طول', weight: 'وزن',
+  speed: 'سرعت', area: 'مساحت', volume: 'حجم', bytes: 'بایت حجم داده',
+  temperature: 'دما', percentage: 'درصد', ratio: 'نسبت', average: 'میانگین',
+  statistics: 'آمار', loan: 'وام قسط', discount: 'تخفیف', tip: 'انعام',
+  invoice: 'فاکتور صورتحساب', receipt: 'رسید', quote: 'پیش‌فاکتور برآورد',
+  bill: 'صورتحساب قبض', expense: 'هزینه', salary: 'حقوق دستمزد', profit: 'سود',
+  margin: 'حاشیه سود', revenue: 'درآمد', commission: 'کمیسیون پورسنت',
+  social: 'شبکه اجتماعی', instagram: 'اینستاگرام', story: 'استوری', post: 'پست',
+  profile: 'پروفایل', picture: 'عکس تصویر', thumbnail: 'تامبنیل', banner: 'بنر',
+  hashtag: 'هشتگ', thread: 'رشته توییت', barcode: 'بارکد', scanner: 'اسکنر اسکن',
+  recorder: 'ضبط‌کننده ضبط', webcam: 'وبکم دوربین', screen: 'صفحه نمایش',
+  voice: 'صدا ویس', tone: 'تن صدا', tempo: 'تمپو ضرب', pitch: 'زیروبمی پیچ',
+  silence: 'سکوت', normalize: 'یکدست‌سازی نرمال', waveform: 'موج صدا ویوفورم',
+  trim: 'برش کوتاه', trimmer: 'برش', joiner: 'چسباننده ادغام', compare: 'مقایسه',
+  diff: 'تفاوت مقایسه', lines: 'خط‌ها سطرها', line: 'خط سطر', word: 'کلمه واژه',
+  words: 'کلمه‌ها', character: 'نویسه حرف', sentence: 'جمله', paragraph: 'پاراگراف بند',
+  case: 'حروف بزرگ کوچک', lowercase: 'حروف کوچک', uppercase: 'حروف بزرگ',
+  slug: 'اسلاگ نشانی', fancy: 'فانتزی تزئینی', bold: 'بولد پررنگ', italic: 'ایتالیک کج',
+  font: 'فونت قلم', spacing: 'فاصله‌گذاری', contrast: 'کنتراست تضاد',
+  radius: 'شعاع گردی', grid: 'شبکه گرید', aspect: 'نسبت ابعاد', size: 'اندازه سایز',
+  dimensions: 'ابعاد اندازه', column: 'ستون', data: 'داده', json: 'جیسون',
+  csv: 'سی‌اس‌وی داده جدولی', code: 'کد', markdown: 'مارک‌داون', link: 'لینک پیوند',
+  url: 'نشانی لینک', name: 'نام اسم', string: 'رشته متن', table: 'جدول',
+  archive: 'آرشیو فشرده', zip: 'زیپ فشرده', folder: 'پوشه', rename: 'تغییر نام',
+  create: 'ساخت ایجاد', creator: 'سازنده', detector: 'تشخیص‌دهنده', type: 'نوع',
+  add: 'افزودن اضافه', change: 'تغییر', delete: 'حذف', reorder: 'مرتب‌سازی ترتیب',
+  organizer: 'سازمان‌دهنده مرتب‌کننده', presentation: 'ارائه اسلاید',
+  header: 'سربرگ هدر', footer: 'پابرگ فوتر', flatten: 'تخت‌سازی', booklet: 'جزوه کتابچه',
+  margins: 'حاشیه‌ها', restrict: 'محدودیت محدود', permissions: 'مجوزها دسترسی',
+  attachment: 'پیوست', version: 'نسخه ورژن', structure: 'ساختار', missing: 'خالی گمشده',
+  value: 'مقدار ارزش', schema: 'اسکیما طرح', delimiter: 'جداکننده', regex: 'رگکس الگو',
+  patterns: 'الگوها', tester: 'تست‌کننده آزمایش', playground: 'محیط آزمایش بازی',
+  browser: 'مرورگر', keyboard: 'کیبورد صفحه‌کلید', info: 'اطلاعات مشخصات',
+  reference: 'مرجع راهنما', command: 'دستور فرمان', branch: 'شاخه برنچ',
+  commit: 'کامیت', mock: 'نمونه ساختگی', whitespace: 'فاصله خالی', empty: 'خالی',
+repeated: 'تکراری', phrase: 'عبارت', extra: 'اضافی', spaces: 'فاصله‌ها',
+  strip: 'حذف پاک', tags: 'تگ‌ها برچسب‌ها', quotes: 'نقل‌قول گیومه',
+  reading: 'خواندن مطالعه', find: 'پیدا جستجو', replace: 'جایگزینی عوض',
+  visualizer: 'نمایشگر بصری', sheet: 'برگه شیت', contact: 'تماس مخاطب',
+  white: 'سفید', black: 'سیاه', solid: 'یکدست توپر', green: 'سبز',
+  stitch: 'دوختن چسباندن', vertical: 'عمودی', window: 'پنجره', phone: 'گوشی موبایل',
+  laptop: 'لپ‌تاپ', letter: 'حرف نامه', emoji: 'ایموجی شکلک', app: 'اپ برنامه',
+  art: 'هنر آرت', sprite: 'اسپرایت', scientific: 'علمی', simple: 'ساده',
+  interest: 'بهره سود', compound: 'مرکب', savings: 'پس‌انداز', goal: 'هدف',
+  price: 'قیمت بها', comparison: 'مقایسه', tax: 'مالیات', weighted: 'وزنی میانگین',
+  prime: 'اول عدد اول', factorial: 'فاکتوریل', exponent: 'توان', root: 'ریشه جذر',
+  fraction: 'کسر', proportion: 'تناسب نسبت', mortgage: 'رهن مسکن وام',
+  world: 'جهانی دنیا', relative: 'نسبی', working: 'کاری', subtract: 'کم منها',
+  roman: 'رومی', numeral: 'عدد شمارش', amount: 'مبلغ مقدار', cheque: 'چک',
+  writer: 'نویسنده', fuel: 'سوخت بنزین', electricity: 'برق الکتریسیته',
+  cost: 'هزینه قیمت', running: 'دویدن دو', pace: 'سرعت دو گام', break: 'سربه‌سر',
+  even: 'زوج سربه‌سر', rate: 'نرخ میزان', conversion: 'تبدیل نرخ', hourly: 'ساعتی',
+  annual: 'سالانه', timesheet: 'تایم‌شیت ساعات کار', purchase: 'خرید', order: 'سفارش',
+  credit: 'اعتباری بستانکار', note: 'یادداشت نت', freelance: 'فریلنس آزادکار',
+  packing: 'بسته‌بندی', slip: 'برگه رسید', estimate: 'برآورد تخمین', report: 'گزارش',
+  open: 'باز', graph: 'گراف نمودار', token: 'توکن نشانه', pin: 'پین رمز کوتاه',
+  checksum: 'چک‌سام هش', pair: 'جفت زوج', frequency: 'فرکانس بسامد', sweep: 'جاروبی',
+  beats: 'ضربان بیت', metronome: 'مترونوم ضرب‌آهنگ', stereo: 'استریو', mono: 'مونو تک‌کاناله',
+  fade: 'محو فید', out: 'خروجی بیرون', keep: 'حفظ نگه', shifter: 'جابه‌جا‌کننده',
+  thumbnails: 'تامبنیل‌ها', overview: 'نمای کلی مرور', hex: 'هگز شانزده‌شانزدهی',
+  unix: 'یونیکس', timestamp: 'مهر زمانی تایم‌استمپ', golden: 'طلایی', processor: 'پردازشگر',
+  simulator: 'شبیه‌ساز', mesh: 'مش شبکه‌ای', texture: 'بافت تکسچر', viewport: 'ویوپورت نما',
+  pairing: 'جفت‌کردن ترکیب', scale: 'مقیاس اندازه', button: 'دکمه', blob: 'حباب لکه',
+  responsive: 'واکنش‌گرا ریسپانسیو', blindness: 'کوررنگی دید رنگی',
+};
+export const catalogAliases = (entry) => {
+  const fa = [...wordsOf(`${entry.id} ${entry.title}`)]
+    .map((w) => FA_WORD[w]).filter(Boolean).join(' ');
+  return `${entry.categoryFa} ${fa}`.trim();
+};
+
+const normalizeSearch = (v) => String(v || '').toLowerCase()
+  .replace(/ي/g, 'ی').replace(/ك/g, 'ک').replace(/ة/g, 'ه')
+  .replace(/[ً-ٰٟ]/g, '').replace(/‌/g, ' ')
+  .replace(/[۰-۹]/g, (d) => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d))
+  .replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d))
+  .replace(/[-_/+.]+/g, ' ').replace(/\s+/g, ' ').trim();
+
+// Search all 552 catalog tools (Persian or English). Rows match ui.js
+// searchCard's shape [id, title, aliases, group, isInstant] with id = the
+// catalog id and isInstant=false, so its `recent:<id>` button opens the
+// exact tool via openCatalogTool — including excluded/secure rows, which
+// land on honest guidance instead of vanishing from search.
+export function searchCatalog(query, limit = 12) {
+  const q = normalizeSearch(query);
+  if (!q) return [];
+  const tokens = q.split(' ');
+  const scored = [];
+  CATALOG_TOOLS.forEach((t, i) => {
+    const entry = CATALOG_BY_ID[t[0]];
+    const id = normalizeSearch(t[0]);
+    const title = normalizeSearch(t[4]);
+    const bot = normalizeSearch(t[3]);
+    const aliases = normalizeSearch(catalogAliases(entry));
+    const hay = `${id} ${title} ${bot} ${aliases}`;
+    if (!tokens.every((tok) => hay.includes(tok))) return;
+    let score = 0;
+    if (id === q || title === q) score += 100;
+    if (aliases.includes(q)) score += 12;
+    for (const tok of tokens) {
+      if (id.split(' ').includes(tok) || title.split(' ').includes(tok)) score += 10;
+      else if (id.includes(tok) || title.includes(tok)) score += 6;
+      else if (aliases.split(' ').includes(tok)) score += 8;
+      else if (aliases.includes(tok)) score += 3;
+      else if (bot.includes(tok)) score += 2;
+    }
+    if (t[5] === 'implemented') score += 1;
+    scored.push([score, i, entry, aliases]);
+  });
+  return scored.sort((a, b) => b[0] - a[0] || a[1] - b[1]).slice(0, limit)
+    .map(([, , entry, aliases]) => [
+      entry.id, `${entry.title} · ${entry.categoryFa}`, aliases,
+      catalogCategory(entry.categoryFa)?.label || `🧰 ${entry.categoryFa}`, false,
+    ]);
+}

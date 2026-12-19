@@ -1,18 +1,13 @@
 import { db } from 'sdk';
 import { desc, eq } from 'sdk/db';
-import { jobs, settings } from '../schema.js';
+import { jobs } from '../schema.js';
+import { getSetting, setSetting } from './handoff.js';
 import { mainKeyboard, TOOL_TITLE } from './ui.js';
 import { INSTANT_BY_ID } from './instant.js';
 
-export async function getSetting(key) {
-  const row = await db.select().from(settings).where(eq(settings.key, key)).get().catch(() => null);
-  return row?.value ?? null;
-}
-
-export async function setSetting(key, value) {
-  await db.delete(settings).where(eq(settings.key, key)).run().catch(() => {});
-  await db.insert(settings).values({ key, value: String(value) }).run().catch(() => {});
-}
+// One settings implementation for the whole bot (lib/handoff.js);
+// re-exported here because prefs callers already import them from prefs.
+export { getSetting, setSetting };
 
 export const toolLabel = (toolId) =>
   TOOL_TITLE[toolId] || INSTANT_BY_ID[toolId]?.title || toolId;

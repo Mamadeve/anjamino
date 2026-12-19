@@ -529,3 +529,9 @@ ps aux | grep "[r]unner.py"; bash worker/ensure-worker.sh
 - 2026-12-19 Mini App takeover closes bot window: when phone processing actually starts (Mini App `handoff_miniapp` after successful inject/download, or final `handoff_chunk` EOF as fallback for cached Mini App), bridge cancels any active bot job for that input, deletes its progress card + the panel that carried the handoff button (panel_message_id now stored on token: panel/callback/done-card), and sends exactly one notice «🧰 کارت داره توی مینی‌اپ انجام می‌شه رفیق». Idempotent per token (`miniapp_notice:<token>` marker). Cloud choice keeps bot progress. Gateway rev41; zip rebuilt, Cloudflare deploy = parent browser step; phone live test pending.
 
 - 2026-12-19 handoff notice reliability + panel: bot notice marker only done after Telegram accepts send (send-first, 3 tries, stale pending retry, Mini App awaits/retries handoff_miniapp); handoff phone button green «پردازش روی گوشی خودت انجام می‌شه»; studio loading skeleton windows removed (text only). Gateway rev42; zip rebuilt, Cloudflare deploy = parent browser step; phone live test pending.
+
+## Bot overhaul rev43 (2026-12-19)
+- Gateway rev43 live, migrate empty, webhook pending 0.
+- Menus: 12 catalog categories with counts, paginated tool buttons (12/page, recent:<id>), cleaner welcome/tools.
+- Search: searchCatalog over all 552 FA/EN aliases.
+- Catalog mappings/kinds fixed; dead text tools implemented; callback-once; handoff token hardening; Persian errors.

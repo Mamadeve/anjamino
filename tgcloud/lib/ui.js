@@ -1,5 +1,5 @@
 import { api } from 'sdk';
-import { catalogIdForBotTool } from './catalog.js';
+import { catalogIdForBotTool, CATALOG_CATEGORIES, catalogCategory, catalogToolsInCategory, CATALOG_COUNTS } from './catalog.js';
 
 export const MINIAPP_URL = 'https://anjamino.pages.dev/';
 export const miniAppButton = (text = '🧰 مینی‌اپ', toolId = '', handoff = '') => {
@@ -110,8 +110,11 @@ export function mainKeyboard(recent = []) {
 export const WELCOME = `<b>انجامینو</b> 🧰
 بفرست، انجامش می‌دم.
 
+چی رو برات انجام بدم؟
 عکس، PDF، ویدیو، صدا، فایل، لینک یا متن بفرست؛
-خودم می‌شناسمش و ابزار مناسب رو جلوت می‌ذارم.`;
+ابزار مناسب رو همین‌جا جلوت می‌ذارم.
+
+۵۵۲ ابزار هم توی مینی‌اپ روی گوشی خودت کار می‌کنن.`;
 
 export const HELP = `<b>راهنما</b>
 
@@ -136,14 +139,11 @@ export const HELP = `<b>راهنما</b>
 دکمه‌های پایین صفحه هم با وضعیتت عوض می‌شن؛ از اونجا سریع کنترل کن.
 ابزارهای اخیرت هم بالای منوی اصلی میان تا سریع پیداشون کنی.`;
 
-export const TOOLS_TEXT = `<b>ابزارها</b>
+export const TOOLS_TEXT = `<b>ابزارها</b> 🧰
 
-ابزارها بر اساس چیزی که می‌فرستی میان:
-
-📷 عکس · 📄 PDF · 🎬 ویدیو · 🎵 صدا
-📦 فایل · 📝 متن · 🔗 لینک · 🧑‍💻 داده
-
-فقط بفرستش، بقیه‌ش با من.`;
+۵۵۲ ابزار در ۱۲ دسته.
+دسته رو انتخاب کن، یا مستقیم فایل و متن رو بفرست
+تا ابزارهای مناسب خودشون بیان.`;
 
 export const TOOL_TITLE = {
   'image.compress': 'فشرده‌سازی عکس', 'image.convert': 'تبدیل عکس',
@@ -266,23 +266,48 @@ export const CATEGORIES = [
 
 export function categoriesKeyboard() {
   const rows = [];
-  for (let i = 0; i < CATEGORIES.length; i += 2) {
-    rows.push(CATEGORIES.slice(i, i + 2).map(([id, title]) => ({
-      text: title, callback_data: `cat:${id}`,
+  for (let i = 0; i < CATALOG_CATEGORIES.length; i += 2) {
+    rows.push(CATALOG_CATEGORIES.slice(i, i + 2).map((c) => ({
+      text: `${c.label} · ${faNum(c.count)}`, callback_data: `cat:${c.id}:0`,
     })));
   }
-  rows.push([{ text: '‹ بازگشت', callback_data: 'menu:home' }]);
+  rows.push([miniAppButton('🧰 همه ۵۵۲ ابزار در مینی‌اپ')]);
+  rows.push([{ text: '🔍 جستجو', callback_data: 'menu:search' },
+             { text: '🏠 منوی اصلی', callback_data: 'menu:home' }]);
   return keyboard(rows);
 }
 
-export function categoryText(id) {
-  const cat = CATEGORIES.find(([c]) => c === id);
-  if (!cat) return TOOLS_TEXT;
-  const [, title, tools] = cat;
-  return `<b>${title}</b>\n\n`
-    + tools.map((t) => `· ${esc(TOOL_TITLE[t] || t)}`).join('\n')
-    + '\n\nفایل رو بفرست، دکمه‌هاش خودشون میان.';
+export function categoryPage(id, page = 0) {
+  const cat = catalogCategory(id);
+  if (!cat) return [TOOLS_TEXT, categoriesKeyboard()];
+  const tools = catalogToolsInCategory(id);
+  const per = 12, pages = Math.max(1, Math.ceil(tools.length / per));
+  const p = Math.min(Math.max(0, page|0), pages - 1);
+  const slice = tools.slice(p * per, p * per + per);
+  const rows = [];
+  for (let i = 0; i < slice.length; i += 2) {
+    rows.push(slice.slice(i, i + 2).map((t) => ({
+      text: String(t.titleFa || t.title || t.id).slice(0, 32),
+      callback_data: `recent:${t.id}`,
+    })));
+  }
+  const nav = [];
+  if (p > 0) nav.push({ text: '‹ قبلی', callback_data: `cat:${id}:${p-1}` });
+  if (p < pages - 1) nav.push({ text: 'بعدی ›', callback_data: `cat:${id}:${p+1}` });
+  if (nav.length) rows.push(nav);
+  rows.push([miniAppButton(`🧰 ${cat.titleFa} در مینی‌اپ`)]);
+  rows.push([{ text: '‹ دسته‌ها', callback_data: 'menu:tools' },
+             { text: '🏠 منوی اصلی', callback_data: 'menu:home' }]);
+  const text = `<b>${cat.label}</b> · ${faNum(cat.count)} ابزار
+`
+    + (pages > 1 ? `صفحه ${faNum(p+1)} از ${faNum(pages)}
+` : '')
+    + `
+ابزار رو انتخاب کن، یا فایل و متن رو مستقیم بفرست.`;
+  return [text, keyboard(rows)];
 }
+
+export function categoryText(id) { return categoryPage(id, 0)[0]; }
 
 // انتخاب‌های هر ابزار: [برچسب, پارامترها]
 export const PARAM_OPTIONS = {
@@ -567,7 +592,7 @@ export function searchCard(found, query = '') {
   }
   lines.push('یکی رو انتخاب کن:');
   const deepLinks = found
-    .map(([id, title]) => [catalogIdForBotTool(id), title])
+    .map(([id, title]) => [catalogIdForBotTool(id) || id, title])
     .filter(([catalogId]) => catalogId).slice(0, 2);
   for (const [catalogId, title] of deepLinks) {
     rows.push([miniAppButton(`🧰 ${String(title).slice(0, 30)} در مینی‌اپ`, catalogId)]);

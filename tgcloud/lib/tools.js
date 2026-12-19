@@ -16,6 +16,11 @@ export function detectFile(message) {
   if (message.video) return { kind: 'video', file: message.video, name: message.video.file_name || 'video.mp4' };
   if (message.audio) return { kind: 'audio', file: message.audio, name: message.audio.file_name || 'audio.mp3' };
   if (message.voice) return { kind: 'audio', file: message.voice, name: 'voice.ogg' };
+  if (message.animation) return { kind: 'video', file: message.animation, name: message.animation.file_name || 'animation.mp4' };
+  if (message.video_note) return { kind: 'video', file: message.video_note, name: 'video-note.mp4' };
+  if (message.sticker && !message.sticker.is_animated && !message.sticker.is_video) {
+    return { kind: 'image', file: message.sticker, name: 'sticker.webp' };
+  }
   if (message.document) {
     const doc = message.document;
     const mime = doc.mime_type || '';
@@ -53,7 +58,7 @@ function b64ToBytes(b64) {
   const bytes = new Uint8Array((clean.length * 3) >> 2);
   let pos = 0, buf = 0, bits = 0;
   for (const ch of clean) {
-    if (!(ch in B64REV)) throw new Error('invalid base64');
+    if (!(ch in B64REV)) throw new Error('متن Base64 معتبر نیست رفیق.');
     buf = (buf << 6) | B64REV[ch]; bits += 6;
     if (bits >= 8) { bits -= 8; bytes[pos++] = (buf >> bits) & 0xff; }
   }
@@ -61,9 +66,63 @@ function b64ToBytes(b64) {
 }
 const words = (text) => String(text).match(/[A-Za-z0-9]+/g) || [];
 
+
+const caseWords = (value) => String(value ?? '')
+  .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+  .split(/[^A-Za-z0-9]+/).filter(Boolean);
+const capWord = (w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase();
+const CASE_TRANSFORMS = {
+  'text.case_upper': (t) => t.toUpperCase(),
+  'text.case_lower': (t) => t.toLowerCase(),
+  'text.case_title': (t) => t.toLowerCase().replace(/(^|\s)(\S)/g, (_, s, c) => s + c.toUpperCase()),
+  'text.case_sentence': (t) => t.toLowerCase().replace(/(^\s*\S|[.!؟]\s+\S)/g, (c) => c.toUpperCase()),
+  'text.case_pascal': (t) => caseWords(t).map(capWord).join(''),
+  'text.case_kebab': (t) => caseWords(t).map((w) => w.toLowerCase()).join('-'),
+  'text.case_constant': (t) => caseWords(t).map((w) => w.toUpperCase()).join('_'),
+  'text.case_dot': (t) => caseWords(t).map((w) => w.toLowerCase()).join('.'),
+  'text.case_path': (t) => caseWords(t).map((w) => w.toLowerCase()).join('/'),
+};
+function mapRange(text, upper, lower, digit) {
+  return [...text].map((c) => {
+    if (c >= 'A' && c <= 'Z' && upper) return String.fromCodePoint(upper + c.charCodeAt(0) - 65);
+    if (c >= 'a' && c <= 'z' && lower) return String.fromCodePoint(lower + c.charCodeAt(0) - 97);
+    if (c >= '0' && c <= '9' && digit) return String.fromCodePoint(digit + c.charCodeAt(0) - 48);
+    return c;
+  }).join('');
+}
+const SMALL_CAPS = { a: 'ᴀ', b: 'ʙ', c: 'ᴄ', d: 'ᴅ', e: 'ᴇ', f: 'ꜰ', g: 'ɢ', h: 'ʜ', i: 'ɪ', j: 'ᴊ', k: 'ᴋ', l: 'ʟ', m: 'ᴍ', n: 'ɴ', o: 'ᴏ', p: 'ᴘ', q: 'ǫ', r: 'ʀ', s: 'ꜱ', t: 'ᴛ', u: 'ᴜ', v: 'ᴠ', w: 'ᴡ', x: 'x', y: 'ʏ', z: 'ᴢ' };
+const UPSIDE = { a: 'ɐ', b: 'q', c: 'ɔ', d: 'p', e: 'ǝ', f: 'ɟ', g: 'ƃ', h: 'ɥ', i: 'ı', j: 'ɾ', k: 'ʞ', l: 'l', m: 'ɯ', n: 'u', o: 'o', p: 'd', q: 'b', r: 'ɹ', s: 's', t: 'ʇ', u: 'n', v: 'ʌ', w: 'ʍ', x: 'x', y: 'ʎ', z: 'z', A: '∀', B: '𐐒', C: 'Ɔ', D: 'ᗡ', E: 'Ǝ', F: 'Ⅎ', G: 'פ', H: 'H', I: 'I', J: 'ſ', K: 'ʞ', L: '˥', M: 'W', N: 'N', O: 'O', P: 'Ԁ', Q: 'Ό', R: 'ᴚ', S: 'S', T: '⊥', U: '∩', V: 'Λ', W: 'M', X: 'X', Y: '⅄', Z: 'Z', '0': '0', '1': 'Ɩ', '2': 'ᄅ', '3': 'Ɛ', '4': 'h', '5': 'ϛ', '6': '9', '7': 'L', '8': '8', '9': '6', '.': '˙', ',': "'", '?': '¿', '!': '¡' };
+const FANCY_TRANSFORMS = {
+  'text.fancy_bold': (t) => mapRange(t, 0x1D400, 0x1D41A, 0x1D7CE),
+  'text.fancy_italic': (t) => mapRange(t, 0x1D434, 0x1D44E, null),
+  'text.fancy_bubble': (t) => [...t].map((c) => {
+    if (/[A-Za-z]/.test(c)) return String.fromCodePoint(0x24B6 + c.toUpperCase().charCodeAt(0) - 65);
+    if (c >= '1' && c <= '9') return String.fromCodePoint(0x2460 + c.charCodeAt(0) - 49);
+    return c === '0' ? '⓪' : c;
+  }).join(''),
+  'text.fancy_smallcaps': (t) => [...t.toLowerCase()].map((c) => SMALL_CAPS[c] || c).join(''),
+  'text.fancy_strike': (t) => [...t].map((c) => c + '\u0336').join(''),
+  'text.fancy_upside': (t) => [...t].reverse().map((c) => UPSIDE[c] || c).join(''),
+};
+
+// Every tool runTextTool can finish in-process (instant tools delegate
+// separately). Callback/bridge use this instead of hand-kept lists that
+// drifted and sent text tools to the worker queue (or vice versa).
+export const TEXT_TOOL_IDS = new Set([
+  'text.word_count', 'text.clean', 'text.dedupe_lines', 'text.sort_lines',
+  'text.extract_urls', 'text.extract_emails', 'text.extract_hashtags',
+  'text.case_snake', 'text.case_camel', 'text.slug', 'text.upper',
+  'text.lower', 'text.reverse', 'dev.json_format', 'dev.json_minify',
+  'dev.url_clean', 'dev.base64_encode', 'dev.base64_decode', 'dev.uuid',
+  'dev.password',
+  ...Object.keys(CASE_TRANSFORMS), ...Object.keys(FANCY_TRANSFORMS),
+]);
+
 export function runTextTool(toolId, input) {
   if (INSTANT_BY_ID[toolId]) return runInstant(toolId, input, '');
   const text = String(input || '');
+  const transform = CASE_TRANSFORMS[toolId] || FANCY_TRANSFORMS[toolId];
+  if (transform) return transform(text);
   switch (toolId) {
     case 'text.word_count': {
       const count = (text.match(/\S+/g) || []).length;
@@ -91,11 +150,19 @@ export function runTextTool(toolId, input) {
       return text.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
         .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
     case 'dev.json_format':
-      return JSON.stringify(JSON.parse(text), null, 2);
-    case 'dev.json_minify':
-      return JSON.stringify(JSON.parse(text));
+    case 'dev.json_minify': {
+      let parsed;
+      try { parsed = JSON.parse(text); } catch {
+        throw new Error('JSON معتبر نیست رفیق؛ کاماها و کوتیشن‌ها رو بررسی کن.');
+      }
+      return toolId === 'dev.json_format'
+        ? JSON.stringify(parsed, null, 2) : JSON.stringify(parsed);
+    }
     case 'dev.url_clean': {
-      const url = new URL(text.trim());
+      let url;
+      try { url = new URL(text.trim()); } catch {
+        throw new Error('لینک معتبر نیست رفیق؛ با https:// شروعش کن.');
+      }
       for (const key of [...url.searchParams.keys()]) {
         if (key.toLowerCase().startsWith('utm_') || TRACKING.has(key.toLowerCase())) url.searchParams.delete(key);
       }
@@ -113,7 +180,7 @@ export function runTextTool(toolId, input) {
       return [...buf].map((n) => chars[n % chars.length]).join('');
     }
     default:
-      throw new Error(`unknown text tool: ${toolId}`);
+      throw new Error('این ابزار روی متن اجرا نمی‌شه رفیق.');
   }
 }
 

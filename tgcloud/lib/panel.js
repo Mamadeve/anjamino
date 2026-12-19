@@ -2,10 +2,10 @@ import { db } from 'sdk';
 import { desc, eq } from 'sdk/db';
 import { inputs } from '../schema.js';
 import { CATALOG_BY_ID, catalogIdForBotTool } from './catalog.js';
-import { createHandoff, setSetting, updateHandoff } from './handoff.js';
+import { createHandoff, deleteSetting, setSetting, updateHandoff } from './handoff.js';
 import { INSTANT_BY_ID, runInstant } from './instant.js';
 import { rememberTool } from './prefs.js';
-import { detectText, FILE_TOOLS, TEXT_TOOLS } from './tools.js';
+import { detectText, FILE_TOOLS, TEXT_TOOL_IDS, TEXT_TOOLS } from './tools.js';
 import {
   esc, formatSize, keyboard, KIND_LABEL, miniAppButton, replyKeyboard,
   send, sendCard, TOOL_TITLE, toolKeyboard,
@@ -32,6 +32,26 @@ export const catalogTitle = (entry) =>
 export const botToolTitle = (toolId) =>
   TOOL_TITLE[toolId] || INSTANT_BY_ID[toolId]?.title || toolId;
 
+// User-facing errors are Persian, always. Tool engines throw Persian
+// messages; anything else (platform/DB/SyntaxError English) collapses to
+// the fallback instead of leaking raw exception text into the chat or
+// the Mini App toast.
+export function faError(err, fallback = 'نشد رفیق؛ ورودی رو بررسی کن و دوباره بفرست.') {
+  const message = String(err?.message || '').trim();
+  if (message && /[\u0600-\u06FF]/.test(message)
+      && !/unknown|invalid|Cannot|undefined|is not|failed/i.test(message)) {
+    return message.slice(0, 300);
+  }
+  return fallback;
+}
+
+// Instant no-arg results that really mean "needs input" — shared by the
+// catalog opener and the callback handler so neither shows them as a
+// finished result card.
+export const isPlaceholderResult = (value) =>
+  !String(value ?? '').trim()
+  || /^(نتیجه خالیه|پیدا نشد|موردی پیدا نشد)/.test(String(value).trim());
+
 export function kindFromFile(name, mime) {
   const type = String(mime || '');
   const ext = String(name || '').split('.').pop().toLowerCase();
@@ -52,6 +72,31 @@ export function kindFromFile(name, mime) {
 const isTextInput = (input) =>
   input?.text_value != null || ['text', 'json', 'url'].includes(input?.kind);
 
+// A preferred tool only earns the first panel slot when it can actually
+// run on this input. Catalog rows occasionally carry a mismatched kind
+// (e.g. an image tool filed under text) and await_catalog can meet the
+// wrong file kind; prepending blindly created a dead first button.
+const FILE_PREFIX_KINDS = {
+  image: ['image'], pdf: ['pdf'], video: ['video'], audio: ['audio'],
+  gif: ['video', 'image'], social: ['image'],
+  file: ['file', 'archive', 'office', 'font', 'data', 'image', 'pdf', 'video', 'audio'],
+  data: ['data', 'json', 'text'],
+};
+export function preferredFits(toolId, input) {
+  if (!toolId || !input) return false;
+  if (isTextInput(input)) {
+    return !!INSTANT_BY_ID[toolId] || TEXT_TOOL_IDS.has(toolId)
+      || TEXT_INPUT_TOOLS.has(toolId) || toolId === 'data.json_tools'
+      || toolId.startsWith('data.')
+      || TEXT_TOOLS.some(([id]) => id === toolId);
+  }
+  if ((FILE_TOOLS[input.kind] || []).some(([id]) => id === toolId)) return true;
+  if (toolId === 'design.svg') return input.kind === 'svg';
+  if (toolId === 'design.font_inspect') return input.kind === 'font';
+  const kinds = FILE_PREFIX_KINDS[toolId.split('.')[0]];
+  return !!kinds && kinds.includes(input.kind) && !!input.file_id;
+}
+
 export function toolsForInput(input, preferredBotTool = '') {
   let tools;
   if (isTextInput(input)) {
@@ -64,7 +109,7 @@ export function toolsForInput(input, preferredBotTool = '') {
   } else {
     tools = FILE_TOOLS[input?.kind] || FILE_TOOLS.file;
   }
-  if (preferredBotTool) {
+  if (preferredBotTool && preferredFits(preferredBotTool, input)) {
     tools = [[preferredBotTool, `▶️ ${botToolTitle(preferredBotTool)}`],
       ...tools.filter(([id]) => id !== preferredBotTool)];
   }
@@ -78,10 +123,16 @@ export function isCompatible(entry, input) {
   if (input.file_size && Number(input.file_size) > MAX_HANDOFF_BYTES) return false;
   const botTool = entry.botToolId || '';
   if (botTool && (FILE_TOOLS[input.kind] || []).some(([id]) => id === botTool)) return true;
-  if (isTextInput(input)
-      && (entry.kind === 'text' || TEXT_INPUT_TOOLS.has(botTool)
-        || INSTANT_BY_ID[botTool] || TEXT_TOOLS.some(([id]) => id === botTool)
-        || botTool === 'data.json_tools')) return true;
+  if (isTextInput(input)) {
+    // entry.kind alone is not proof: some catalog rows file image/pdf
+    // tools under kind 'text', and those cannot run on typed text.
+    if (TEXT_INPUT_TOOLS.has(botTool) || INSTANT_BY_ID[botTool]
+        || TEXT_TOOL_IDS.has(botTool) || botTool === 'data.json_tools'
+        || botTool.startsWith('data.')
+        || TEXT_TOOLS.some(([id]) => id === botTool)) return true;
+    if (!botTool && entry.kind === 'text') return true;
+    return false;
+  }
   if (entry.kind === input.kind) return true;
   if (entry.kind === 'data' && ['data', 'json', 'text'].includes(input.kind)) return true;
   if (entry.kind === 'file' && input.file_id) return true;
@@ -116,13 +167,23 @@ export async function sendInputPanel(chatId, userId, input, opts = {}) {
   const size = formatSize(input.file_size);
   const heading = opts.heading
     || `<b>${esc(name)}</b>\n${KIND_LABEL[input.kind] || 'فایل'}${size ? ` · ${size}` : ''}\n\nچیکارش کنم؟`;
-  const sent = await sendCard(chatId, heading, toolKeyboard(tools, input.id, handoff, catalogId));
-  if (sent?.message_id) {
+  let sent = await sendCard(chatId, heading, toolKeyboard(tools, input.id, handoff, catalogId))
+    .catch(() => null);
+  if (!sent?.message_id) {
+    // Panel card failed (oversized heading, Telegram hiccup): leave a
+    // recovery card with the same handoff instead of a reply bar that
+    // points at a panel which never arrived.
+    sent = await sendCard(chatId,
+      '<b>پنل ابزار باز نشد</b> 🧰\n\nتوی مینی‌اپ ادامه بده یا از منوی اصلی شروع کن رفیق.',
+      keyboard([[miniAppButton('🧰 ادامه در مینی‌اپ', catalogId, handoff)],
+        [{ text: '🏠 منوی اصلی', callback_data: 'menu:home' }]])).catch(() => null);
+  }
+  if (sent?.message_id && handoff) {
     await updateHandoff(handoff, {
       chat_id: Number(chatId), panel_message_id: sent.message_id,
     }).catch(() => {});
   }
-  if (opts.bar !== false) {
+  if (opts.bar !== false && sent?.message_id) {
     await send(chatId, '⌨️ ابزار رو از بالا انتخاب کن، یا از دکمه‌های پایین ادامه بده.',
       replyKeyboard('file')).catch(() => {});
   }
@@ -184,6 +245,14 @@ function textInputSpec(entry) {
 // Open any catalog tool in the bot: latest compatible input gets its panel
 // (chosen tool first), otherwise a prompt with the right await state, or
 // an honest Mini-App-only card. Returns a descriptor for the bridge.
+const AWAIT_KEYS = ['await_tool', 'await_text', 'await_meme', 'await_pdf',
+  'await_search', 'await_second', 'await_catalog'];
+export async function clearAwaitStates(userId, except = '') {
+  await Promise.all(AWAIT_KEYS
+    .filter((key) => key !== except)
+    .map((key) => deleteSetting(`${key}:${userId}`).catch(() => {})));
+}
+
 export async function openCatalogTool(chatId, userId, catalogId, opts = {}) {
   const entry = CATALOG_BY_ID[catalogId];
   if (!entry) {
@@ -202,7 +271,7 @@ export async function openCatalogTool(chatId, userId, catalogId, opts = {}) {
   if (instant && !instant.needsArgs) {
     try {
       const result = runInstant(instant.id, '', '');
-      if (String(result).trim()) {
+      if (!isPlaceholderResult(result)) {
         await sendCard(chatId, `<b>${esc(instant.title)}</b>\n\n<code>${esc(String(result).slice(0, 3500))}</code>`,
           keyboard([[miniAppButton('🧰 همین ابزار در مینی‌اپ', entry.id)],
             [{ text: '⭐ محبوب کن', callback_data: `fav:${entry.id}` }, ...homeRow]]));
@@ -235,6 +304,7 @@ export async function openCatalogTool(chatId, userId, catalogId, opts = {}) {
     return { mode: 'miniapp_only', catalog_id: entry.id, bot_tool_id: null };
   }
   if (instant) {
+    await clearAwaitStates(userId, 'await_tool');
     await setSetting(`await_tool:${userId}`, instant.id);
     await sendCard(chatId,
       `<b>${esc(instant.title)}</b>\n\n${esc(instant.usage)}\n\nهمین‌جا بنویسش، یا توی مینی‌اپ انجامش بده:`,
@@ -244,6 +314,7 @@ export async function openCatalogTool(chatId, userId, catalogId, opts = {}) {
   }
   if (TEXT_INPUT_TOOLS.has(entry.botToolId)) {
     const { params, prompt } = textInputSpec(entry);
+    await clearAwaitStates(userId, 'await_text');
     await setSetting(`await_text:${userId}`,
       JSON.stringify({ tool: entry.botToolId, params }));
     await sendCard(chatId, `<b>${esc(title)}</b>\n\n${prompt}`, keyboard([appRow, homeRow]));
@@ -251,6 +322,7 @@ export async function openCatalogTool(chatId, userId, catalogId, opts = {}) {
     return { mode: 'prompt', await: 'await_text', catalog_id: entry.id, bot_tool_id: entry.botToolId };
   }
   if (entry.kind === 'text') {
+    await clearAwaitStates(userId, 'await_tool');
     await setSetting(`await_tool:${userId}`, entry.botToolId);
     await sendCard(chatId,
       `<b>${esc(title)}</b>\n\nمتن رو همین‌جا بفرست، یا توی مینی‌اپ انجامش بده:`,
@@ -258,6 +330,7 @@ export async function openCatalogTool(chatId, userId, catalogId, opts = {}) {
     await send(chatId, '⌨️ منتظر ورودی‌ام؛ لغو از دکمه‌های پایین.', replyKeyboard('await'));
     return { mode: 'prompt', await: 'await_tool', catalog_id: entry.id, bot_tool_id: entry.botToolId };
   }
+  await clearAwaitStates(userId, 'await_catalog');
   await setSetting(`await_catalog:${userId}`, entry.id);
   await sendCard(chatId,
     `<b>${esc(title)}</b>\n\n${KIND_LABEL[entry.kind] || 'فایل'} رو بفرست رفیق؛ دکمه همین ابزار اول پنل میاد.\nاگه خواستی روی گوشی خودت انجام بشه، مینی‌اپ رو باز کن:`,
