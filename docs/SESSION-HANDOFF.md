@@ -543,3 +543,8 @@ ps aux | grep "[r]unner.py"; bash worker/ensure-worker.sh
 ## PDF continue exception rev45 (2026-12-19)
 - Owner exception: PDF files show «ادامه در مینی‌اپ» before tool selection, routing to PDF Studio (`pdf-studio`) with the file handoff token; back panel same. Other kinds still hide it until a tool is selected.
 - Gateway rev45 live (expected-revision 44), migrate empty, webhook in sync pending 0. Syntax check all gateway JS passed.
+
+## Mini App-first downloads (2026-12-19)
+- Owner rule: starting in the Mini App, work finishes in the Mini App; exports use Telegram native `WebApp.downloadFile` (blob parked 1h on Mini App `/api/file` edge-cache route in `_worker.js`, unguessable token, 50MB cap), never the bot chat — including bot-handoff files. Secure-local never uploads.
+- A file/result goes to the bot ONLY on explicit send/continue-in-bot tap; then bot resumes from that stage (upload + continue panel / open_tool).
+- Zip rebuilt; Cloudflare deploy = parent browser step; phone live test pending (native download prompt).

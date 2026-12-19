@@ -338,6 +338,33 @@ function setBotProgress(root, pct, label) {
 const progressHtml = `<div class="bot-progress" hidden>
   <div class="bot-progress-bar"><i></i></div><span></span></div>`;
 
+/* Native Telegram download: park the blob on the Mini App's own
+   /api/file route (edge cache, unguessable token, 1h), then hand the
+   HTTPS URL to WebApp.downloadFile so Telegram saves it to the phone.
+   Resolves false when the API is missing or the user declines. */
+async function nativeDownload(blob, name) {
+  if (!tg || typeof tg.downloadFile !== 'function') return false;
+  const headers = {
+    'Content-Type': blob.type || 'application/octet-stream',
+    'X-File-Name': encodeURIComponent(name || 'anjamino-output'),
+  };
+  if (initDataRaw())
+    headers.Authorization =
+      'TMA ' + btoa(unescape(encodeURIComponent(initDataRaw())));
+  const res = await fetch('/api/file', { method: 'POST', headers, body: blob });
+  const data = await res.json().catch(() => null);
+  if (!res.ok || !data || !data.url) return false;
+  return new Promise((resolve) => {
+    let done = false;
+    const finish = (ok) => { if (!done) { done = true; resolve(!!ok); } };
+    try {
+      tg.downloadFile({ url: data.url, file_name: name || 'anjamino-output' },
+        finish);
+    } catch { finish(false); }
+    setTimeout(() => finish(false), 180000);
+  });
+}
+
 /* ---------- capture: selected files + download outputs ----------
    Studios produce downloads through blob: anchors and take input through
    file inputs, without telling the shell. Intercept both so "send to
@@ -392,27 +419,34 @@ document.addEventListener('click', (e) => {
   const deliver = (blob, fname) => {
     lastOutputByTool.set(currentToolId(),
       { blob, name: fname, at: Date.now() });
-    /* Telegram WebView silently ignores blob:/data: anchor downloads,
-       so every studio's Export/Save/Download looked dead inside the
-       Mini App (PDF Studio first reported). Route the output to the
-       bot chat through the bridge instead — except secure-local
-       tools, whose secret must never leave the device. */
+    /* Mini App-first: a user who started in the Mini App finishes in
+       the Mini App. Telegram WebView silently ignores blob:/data:
+       anchor downloads, so exports go through the native
+       WebApp.downloadFile API (blob parked briefly on the Mini App's
+       own /api/file route) and land on the phone — no bot chat, even
+       for a file that arrived via bot handoff. A file goes to the bot
+       only when the user explicitly taps send/continue-in-bot, and
+       then the bot resumes from that stage (continue panel).
+       Secure-local tools never upload: their secret stays on-device
+       and the plain anchor is left alone. */
     const tool = routeState && routeState.tool;
-    if (!tg || !bridgeAvailable() || !tool ||
-        tool.surface === 'secure-local') return;
+    if (!tg || !tool || tool.surface === 'secure-local') return;
     e.preventDefault();
     e.stopPropagation();
-    toast(t().sendingBot);
-    uploadBlobToBot(tool, blob, fname)
-      .then(() => { toast(t().sentBotFile); fetchBridgeState(true); })
-      .catch((err) => toast(bridgeErrText(err)));
+    toast(t().downloadingFile);
+    nativeDownload(blob, fname)
+      .then((ok) => toast(ok ? t().downloadedPhone : t().downloadFail))
+      .catch(() => toast(t().downloadFail));
   };
   if (href.startsWith('blob:')) {
     const blob = blobUrlMap.get(href);
     if (blob) deliver(blob, name || 'anjamino-output');
   } else if (href.startsWith('data:') && name &&
              href.length < 32 * 1024 * 1024) {
-    if (tg && bridgeAvailable()) { e.preventDefault(); e.stopPropagation(); }
+    const tool = routeState && routeState.tool;
+    if (tg && tool && tool.surface !== 'secure-local') {
+      e.preventDefault(); e.stopPropagation();
+    }
     fetch(href).then((r) => r.blob())
       .then((blob) => deliver(blob, name)).catch(() => {});
   }
@@ -770,7 +804,7 @@ const I18N = {
     handoffSent: 'درخواست به ربات فرستاده شد',
     handoffNoTg: 'این دکمه فقط داخل تلگرام کار می‌کنه؛ فایل رو دوباره به ربات بفرست.',
     guestBot: 'این کار فقط داخل تلگرام و از راه ربات انجام می‌شه؛ اینجا مهمانی و به چتت دسترسی ندارم.',
-    sendBotChat: 'فرستادن به چت ربات 📤', sendingBot: 'دارم می‌فرستم به ربات…',
+    sendBotChat: 'فرستادن به چت ربات 📤', sendingBot: 'دارم می‌فرستم به ربات…', downloadingFile: 'دارم دانلودش می‌کنم روی گوشی…', downloadFail: 'دانلود نشد رفیق؛ دوباره بزن.',
     sentBotFile: 'به چت ربات فرستاده شد ✓', openedBot: 'ابزار توی ربات باز شد؛ برو چت ربات 🤖',
     bridgeFail: 'ارتباط با ربات نشد رفیق؛ دوباره بزن.',
     bridgeAuth: 'تلگرام هویتت رو تأیید نکرد؛ مینی‌اپ رو از داخل ربات دوباره باز کن.',
@@ -848,7 +882,7 @@ const I18N = {
     handoffSent: 'Request sent to the bot',
     handoffNoTg: 'This button only works inside Telegram; send the file to the bot again.',
     guestBot: 'That only works inside Telegram through the bot; you are a guest here and I cannot reach your chat.',
-    sendBotChat: 'Send to bot chat 📤', sendingBot: 'Sending to the bot…',
+    sendBotChat: 'Send to bot chat 📤', sendingBot: 'Sending to the bot…', downloadingFile: 'Downloading to your phone…', downloadFail: 'Download failed; try again.',
     sentBotFile: 'Sent to the bot chat ✓', openedBot: 'Tool opened in the bot; check the bot chat 🤖',
     bridgeFail: 'Could not reach the bot; try again.',
     bridgeAuth: 'Telegram did not verify you; reopen the Mini App from inside the bot.',
