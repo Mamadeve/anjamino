@@ -513,3 +513,11 @@ ps aux | grep "[r]unner.py"; bash worker/ensure-worker.sh
   (library 1 sticker, no GIF). broadcast_update id `update-2026-12-19b`
   sent to all 8 users (sent 8, failed 0, skipped 0), sticker after banner;
   message_ids incl. sticker stored (broadcast_status marked 8, no-id 0).
+
+## Bot ↔ Mini App bridge (2026-12-19, gateway rev38)
+
+- `tgcloud/endpoints/bridge.js` + `lib/handoff.js` + `lib/panel.js`: verified initData user, @mamadeve gate, 24h user-bound handoff tokens.
+- Bot file/text/output panels carry `?tool=<id>&handoff=<token>`; Mini App can download the file in 768KB chunks (20MB cap) and inject it into the tool, run it in the bot worker, or reopen the bot panel.
+- Mini App result/file -> bot chat: `send_result` (50k chars) and chunked `upload_*` (20MB) create an input row + continue-tools panel in chat.
+- Every tool deep-links both ways (`/start tool_<id>`, `?tool=<id>`, bridge `open_tool`); favorites/recent/latest files+jobs sync via bridge `state`.
+- Cloudflare Pages `_worker.js` proxies `POST /api/bridge` to `https://app9169014267.tgcloud.ai/api/bridge` (initData Authorization forwarded, validated server-side).

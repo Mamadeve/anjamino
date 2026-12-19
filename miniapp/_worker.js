@@ -10,7 +10,14 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (url.pathname !== '/api/bridge') {
-      return env.ASSETS.fetch(request);
+      const res = await env.ASSETS.fetch(request);
+      const out = new Headers(res.headers);
+      // Advanced mode may bypass _headers; mirror its cache rules here.
+      out.set('Cache-Control', url.pathname.startsWith('/vendor/')
+        ? 'public, max-age=31536000, immutable'
+        : 'public, max-age=0, must-revalidate');
+      return new Response(res.body, { status: res.status,
+        statusText: res.statusText, headers: out });
     }
     if (request.method === 'OPTIONS') {
       return new Response(null, {

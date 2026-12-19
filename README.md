@@ -140,3 +140,11 @@ Copy-exact wave 4 (2026-12-19): bespoke jellykit-anatomy studios for Text 61 + D
 - Cloud sample fixes: image converter honest AVIF (probe, disabled label, WebP fallback, never fake .avif), dims placeholder not 0, cropper/rotator empty controls disabled + zoom label once + distinct shape names, resizer no ghost fade; PDF compress slider fill/fa labels, split/extract dropzone-first + disabled empty + no black bar, viewer disabled/ghost empty, sign/annotate/redact stage + text copy/download buttons actually unhide (wrapper bug), text-to-PDF labelled; media inspector/waveform empty disabled + correct JSON/PNG export labels, tone units LTR-isolated, metronome LTR dots/BPM; calculator LTR keypad/labels, compound/loan Persian grouped money inputs + bidi-safe outputs; pomodoro ring around time, working rail/settings/presets.
 - Studio render crashes now show a friendly fa/en message, never raw English errors; screenshot background swatches have aria-labels.
 - Zip rebuilt; Cloudflare deploy = parent browser step.
+
+## Bot ↔ Mini App bridge (2026-12-19, gateway rev38)
+
+- `tgcloud/endpoints/bridge.js` + `lib/handoff.js` + `lib/panel.js`: verified initData user, @mamadeve gate, 24h user-bound handoff tokens.
+- Bot file/text/output panels carry `?tool=<id>&handoff=<token>`; Mini App can download the file in 768KB chunks (20MB cap) and inject it into the tool, run it in the bot worker, or reopen the bot panel.
+- Mini App result/file -> bot chat: `send_result` (50k chars) and chunked `upload_*` (20MB) create an input row + continue-tools panel in chat.
+- Every tool deep-links both ways (`/start tool_<id>`, `?tool=<id>`, bridge `open_tool`); favorites/recent/latest files+jobs sync via bridge `state`.
+- Cloudflare Pages `_worker.js` proxies `POST /api/bridge` to `https://app9169014267.tgcloud.ai/api/bridge` (initData Authorization forwarded, validated server-side).
