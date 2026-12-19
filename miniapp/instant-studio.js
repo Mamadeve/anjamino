@@ -3035,7 +3035,7 @@ function isShell(tool, body, ctx, opts) {
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([result],
       { type: 'text/plain;charset=utf-8' }));
-    a.download = `${tool.id}.${ext}`; a.click();
+    a.download = `${tool.id}.${ext}`; document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   };
   const sendBtn = q('[data-send]');

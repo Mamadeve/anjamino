@@ -361,7 +361,7 @@ async function nativeDownload(blob, name) {
       tg.downloadFile({ url: data.url, file_name: name || 'anjamino-output' },
         finish);
     } catch { finish(false); }
-    setTimeout(() => finish(false), 180000);
+    setTimeout(() => finish(false), 45000);
   });
 }
 
@@ -430,7 +430,8 @@ document.addEventListener('click', (e) => {
        Secure-local tools never upload: their secret stays on-device
        and the plain anchor is left alone. */
     const tool = routeState && routeState.tool;
-    if (!tg || !tool || tool.surface === 'secure-local') return;
+    if (!inTelegram || !tg || !tool || tool.surface === 'secure-local' ||
+        (tg.isVersionAtLeast && !tg.isVersionAtLeast('8.0'))) return;
     e.preventDefault();
     e.stopPropagation();
     toast(t().downloadingFile);

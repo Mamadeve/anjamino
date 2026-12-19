@@ -13,7 +13,7 @@ const esc=s=>String(s==null?'':s).replace(/[&<>\"']/g,c=>({'&':'&amp;','<':'&lt;
 const $=(r,s)=>r.querySelector(s),$$=(r,s)=>[...r.querySelectorAll(s)];
 const onDispose=fn=>DISPOSE.push(fn);
 function every(ms,fn){const id=setInterval(fn,ms);onDispose(()=>clearInterval(id));return id;}
-function dl(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000);}
+function dl(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);}
 const dlText=(txt,name,type)=>dl(new Blob([txt],{type:type||'text/plain;charset=utf-8'}),name);
 async function copy(txt){try{await navigator.clipboard.writeText(String(txt));}catch(e){}
  if(CTX&&CTX.toast)CTX.toast(fa('کپی شد','Copied'));}

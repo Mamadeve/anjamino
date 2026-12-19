@@ -548,3 +548,5 @@ ps aux | grep "[r]unner.py"; bash worker/ensure-worker.sh
 - Owner rule: starting in the Mini App, work finishes in the Mini App; exports use Telegram native `WebApp.downloadFile` (blob parked 1h on Mini App `/api/file` edge-cache route in `_worker.js`, unguessable token, 50MB cap), never the bot chat — including bot-handoff files. Secure-local never uploads.
 - A file/result goes to the bot ONLY on explicit send/continue-in-bot tap; then bot resumes from that stage (upload + continue panel / open_tool).
 - Zip rebuilt; Cloudflare deploy = parent browser step; phone live test pending (native download prompt).
+
+- 2026-12-19 PDF audit: detached-anchor downloads fixed in all studios (Telegram export/save), Persian watermark canvas-rasterized + live preview, stamp tools pick→preview→Apply, images-to-pdf fit clip, savePdf status, organizer odd/even non-destructive, native download gated inTelegram+8.0.

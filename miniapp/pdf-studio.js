@@ -37,7 +37,7 @@ const canvasBlob=(c,type,q)=>new Promise((res,rej)=>{try{c.toBlob(b=>{
  else res(b);},type,q);}catch(e){rej(e);}});
 async function savePdf(doc,name,status,origSize){const bytes=await doc.save();
  download(new Blob([bytes],{type:'application/pdf'}),name);
- if(status)status.textContent=t().done+' · '+fmt(bytes.length)+(origSize?' · '+t().before+' '+fmt(origSize):'');}
+ if(status){const m=t().done+' · '+fmt(bytes.length)+(origSize?' · '+t().before+' '+fmt(origSize):'');if(status.set)status.set(m);else status.textContent=m;}}
 function dropzone(body,opts,onFiles){const{multiple,accept,icon,label}=opts;
  const z=el(`<div class="drop"><div class="drop-icon">${icon||'📄'}</div><p>${label||(multiple?t().multi:t().drop)}</p><button class="primary" type="button">${t().choose}</button><input type="file" accept="${accept||'application/pdf,.pdf'}" ${multiple?'multiple':''} hidden><p class="meta dz-status" hidden></p></div>`);
  body.appendChild(z);const input=z.querySelector('input'),status=z.querySelector('.dz-status');
@@ -69,7 +69,7 @@ async function stampText(doc,page,text,x,y,px,color,opacity,rotDeg){
   rotate:rotDeg?window.PDFLib.degrees(rotDeg):undefined});}
 /* ---------- Organizer: thumbnails, drag reorder, ops ---------- */
 async function organizer(body,tool){
- body.innerHTML='';const st=statusEl(body);let bytes=null,fileName='anjamino',pages=[];
+ body.innerHTML='';const st=statusEl(body);let bytes=null,fileName='anjamino',pages=[],allPages=[];
  const bar=el(`<div class="panel2">
   <div class="row wrap">
    <button class="chipbtn" data-op="reverse" disabled>${t().reverse}</button>
@@ -129,8 +129,8 @@ async function organizer(body,tool){
  bar.querySelectorAll('[data-op]').forEach(b=>b.onclick=()=>{
    const op=b.dataset.op;
    if(op==='reverse')pages.reverse();
-   if(op==='odd')pages=pages.filter(p=>p.src%2===0);
-   if(op==='even')pages=pages.filter(p=>p.src%2===1);
+   if(op==='odd')pages=allPages.filter(p=>p.src%2===0);
+   if(op==='even')pages=allPages.filter(p=>p.src%2===1);
    if(op==='rotall')pages.forEach(p=>p.rot=(p.rot+90)%360);
    draw();});
  dropzone(body,{},async files=>{try{st.set(t().working);
@@ -138,8 +138,9 @@ async function organizer(body,tool){
    const doc=await openJs(bytes);pages=[];
    for(let i=0;i<doc.numPages;i++){const c=await renderPage(doc,i,.32);
      pages.push({src:i,rot:0,sel:false,thumb:c.toDataURL('image/jpeg',.7)});}
+   allPages=pages.slice();
    if(tool.id==='pdf-reverse')pages.reverse();
-   if(tool.id==='pdf-extract-odd-even')pages=pages.filter(p=>p.src%2===0);
+   if(tool.id==='pdf-extract-odd-even')pages=allPages.filter(p=>p.src%2===0);
    draw();st.set(faN(doc.numPages)+' '+t().pages+' · '+fmt(bytes.length));
   }catch(e){st.err(e);}});
  draw();body.appendChild(bar);
@@ -245,7 +246,7 @@ function imagesToPdf(body){body.innerHTML='';const st=statusEl(body);
      const mode=ctl.querySelector('.size').value;
      const pw=mode==='a4'?595:mode==='letter'?612:c.width*.75;
      const ph=mode==='a4'?842:mode==='letter'?792:c.height*.75;
-     const s=Math.min(pw/c.width,ph/c.height)* (mode==='fit'?1.333:1);
+     const s=Math.min(pw/c.width,ph/c.height);
      const pg=out.addPage([pw,ph]);
      pg.drawImage(jpg,{x:(pw-c.width*s)/2,y:(ph-c.height*s)/2,width:c.width*s,height:c.height*s});
      URL.revokeObjectURL(img.src);}
@@ -308,8 +309,16 @@ function stampTool(body,tool){body.innerHTML='';const st=statusEl(body);
   ${isWm?`<label class="ctl"><span>${t().opacity} <b>30</b>%</span><input type="range" class="op" min="5" max="90" value="30"></label>`:''}
  </div>`);
  body.appendChild(ctl);
+ const applyWrap=el(`<button class="primary" type="button" disabled style="width:100%;padding:14px">⬇ ${t().apply} ${t().export}</button>`);
+ const prevBox=el('<div class="pv-box"></div>');body.appendChild(prevBox);body.appendChild(applyWrap);const applyBtn=applyWrap.querySelector('button');
+ let picked=null;
  const op=ctl.querySelector('.op');if(op)op.oninput=()=>op.closest('.ctl').querySelector('b').textContent=op.value;
- dropzone(body,{},async files=>{try{st.set(t().working);
+ dropzone(body,{},async files=>{picked=files[0];applyBtn.disabled=false;
+   try{const b=new Uint8Array(await picked.arrayBuffer());const js=await openJs(b);
+     const cv=await renderPage(js,0,.8);cv.style.maxWidth='100%';prevBox.innerHTML='';prevBox.appendChild(cv);
+     st.set(picked.name+' · '+js.numPages+' '+t().pages+' — '+t().apply);}catch(e){st.err(e);}});
+ applyBtn.onclick=async()=>{if(!picked){st.set(t().pick);return;}try{st.set(t().working);
+   const files=[picked];
    const bytes=new Uint8Array(await files[0].arrayBuffer());
    const{PDFDocument}=await pdfLib();const doc=await PDFDocument.load(bytes);
    const pos=ctl.querySelector('.pos').value,fs=+ctl.querySelector('.fs').value||12,
@@ -328,7 +337,7 @@ function stampTool(body,tool){body.innerHTML='';const st=statusEl(body);
        if(hdr)await stampText(doc,pg,hdr.replace('{page}',faN(i+1)),w/2,h-28,fs,col,1);
        if(ftr)await stampText(doc,pg,ftr.replace('{page}',faN(i+1)),w/2,24,fs,col,1);}}
    await savePdf(doc,'anjamino-stamped.pdf',st,bytes.length);
-  }catch(e){st.err(e);}});}
+  }catch(e){st.err(e);}};}
 /* ---------- Sign / annotate / redact / watermark-remover ---------- */
 function drawTool(body,tool){body.innerHTML='';const st=statusEl(body);
  const isSign=tool.id==='pdf-sign',isRedact=tool.id==='pdf-redact'||tool.id==='pdf-watermark-remover';

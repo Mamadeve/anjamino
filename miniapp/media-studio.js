@@ -23,7 +23,7 @@ const fmtT=s=>{s=Math.max(0,s||0);const m=Math.floor(s/60),x=s-m*60;
  return m+':'+(x<10?'0':'')+x.toFixed(1);};
 const fmtBytes=n=>n>1048576?(n/1048576).toFixed(2)+' MB':n>1024?(n/1024).toFixed(1)+' KB':n+' B';
 function dl(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);
- a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),6000);}
+ a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),6000);}
 function dlText(txt,name,type){dl(new Blob([txt],{type:type||'text/plain;charset=utf-8'}),name);}
 async function copy(txt){try{await navigator.clipboard.writeText(txt);}catch(e){}
  if(CTX&&CTX.toast)CTX.toast(t().copied);}
@@ -787,7 +787,7 @@ function videoTool(body,tool){
      <small>${fmtT(f.time)} · PNG</small></button>`).join('');
   $$(body,'[data-fr]').forEach(b=>b.onclick=()=>{
    const a=document.createElement('a');a.href=frames[+b.dataset.fr].url;
-   a.download=prefix+'-'+(+b.dataset.fr+1)+'.png';a.click();});}
+   a.download=prefix+'-'+(+b.dataset.fr+1)+'.png';document.body.appendChild(a);a.click();a.remove();});}
  async function renderVideo(v){ /* canvas captureStream + MediaRecorder */
   const vw=vid.videoWidth,vh=vid.videoHeight;
   let sx=0,sy=0,sw=vw,sh=vh,outW=vw,outH=vh,rate=1,start=0,

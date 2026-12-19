@@ -11,7 +11,7 @@ en:{local:'Local',save:'Save',export:'Export',related:'Related',ready:'Ready',ru
 const t=()=>S[L]||S.fa, fa=(a,b)=>L==='fa'?a:b;
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const $=(r,s)=>r.querySelector(s), $$=(r,s)=>[...r.querySelectorAll(s)];
-function dl(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000);}
+function dl(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);}
 function dlText(txt,name,type){dl(new Blob([txt],{type:type||'text/plain;charset=utf-8'}),name);}
 async function copy(txt){try{await navigator.clipboard.writeText(txt);}catch(e){} if(CTX&&CTX.toast)CTX.toast(t().copied);}
 function shell(body,tool,cat,tip,rail,right,center,status){
@@ -764,6 +764,10 @@ async function pdfEditor(body,tool){
     if(a.kind==='highlight'){g.fillStyle='rgba(246,220,132,.65)';g.fillRect(x-4,y-22,220,30);}
     if(a.kind==='shape'){g.strokeStyle='#d4291b';g.lineWidth=3;g.strokeRect(x,y,180,90);}
     if(a.kind==='redact'){g.fillStyle='#111';g.fillRect(x,y,220,36);}});
+  if(wm){g.save();g.translate(cv.width/2,cv.height/2);g.rotate(wmAngle*Math.PI/180);
+    g.globalAlpha=wmOpacity/100;g.fillStyle='#808080';
+    g.font='700 '+Math.round(wmSize*cv.width/595)+'px Vazirmatn,Tahoma,sans-serif';
+    g.textAlign='center';g.fillText(wm,0,0);g.restore();}
   pageEl.innerHTML='';pageEl.append(cv);
   cv.onclick=e=>{if(mode==='select'||mode==='pages'||mode==='watermark')return;
     const r=cv.getBoundingClientRect(),x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height;
@@ -777,7 +781,7 @@ async function pdfEditor(body,tool){
  $$(body,'[data-rail]').forEach(b=>b.onclick=()=>{$$(body,'[data-rail]').forEach(x=>x.classList.toggle('on',x===b));mode=b.dataset.rail;});
  bindSliders(body,(label,v)=>{if(label.includes('اندازه')||label.includes('size'))wmSize=v;
    else if(label.includes('زاویه')||label.includes('angle'))wmAngle=v;else wmOpacity=v;});
- $(body,'[data-wm]').oninput=e=>wm=e.target.value;
+ $(body,'[data-wm]').oninput=e=>{wm=e.target.value;if(bytes)render();};
  async function mutate(fn){if(!bytes){ui.status('✕ '+fa('اول PDF رو انتخاب کن','Pick a PDF first'));return;}await libs();
    const {PDFDocument,degrees,rgb,StandardFonts}=PDFLib;
    const doc=await PDFDocument.load(bytes.slice());await fn(doc,{degrees,rgb,StandardFonts});
@@ -797,17 +801,31 @@ async function pdfEditor(body,tool){
  async function exportPdf(){if(!bytes){ui.status('✕ '+fa('اول PDF رو انتخاب کن','Pick a PDF first'));return;}
   try{await loadScript('vendor/pdf-lib.min.js');}catch(e){ui.status('✕ '+fa('کتابخانه PDF لود نشد؛ دوباره بزن.','PDF library failed to load; tap again.'));return;}
   try{
-   const {PDFDocument,rgb,StandardFonts,degrees}=PDFLib;
+   const {PDFDocument,rgb,degrees}=PDFLib;
    const doc=await PDFDocument.load(bytes.slice());
-   const font=await doc.embedFont(StandardFonts.HelveticaBold);
-   doc.getPages().forEach((pg,i)=>{const{w,h}={w:pg.getWidth(),h:pg.getHeight()};
-     (annos[i]||[]).forEach(a=>{const x=a.x*w,y=h-a.y*h;
-       if(a.kind==='text'||a.kind==='sign')pg.drawText(a.text.replace(/[^\x20-\x7E]/g,'?'),{x,y,size:18,font,color:rgb(.09,.2,.23)});
+   /* Persian text cannot go through pdf-lib standard fonts (ASCII only,
+      it printed ????). Render text/watermark/sign to a canvas image and
+      embed that — same approach as pdf-studio stamps. */
+   const textPng=async(text,px,color,italic)=>{const c=document.createElement('canvas');
+     const font=(italic?'italic ':'')+'700 '+px*3+'px Vazirmatn,Tahoma,sans-serif';
+     let g=c.getContext('2d');g.font=font;
+     c.width=Math.max(2,Math.ceil(g.measureText(text).width)+12);c.height=Math.ceil(px*4.5);
+     g=c.getContext('2d');g.font=font;g.fillStyle=color;g.textBaseline='middle';
+     g.fillText(text,6,c.height/2);
+     const blob=await new Promise(r=>c.toBlob(r,'image/png'));
+     return{img:await doc.embedPng(await blob.arrayBuffer()),w:c.width/3,h:c.height/3};};
+   const wmImg=wm?await textPng(wm,wmSize,'#808080'):null;
+   for(let i=0;i<doc.getPageCount();i++){const pg=doc.getPage(i);
+     const w=pg.getWidth(),h=pg.getHeight();
+     for(const a of annos[i]||[]){const x=a.x*w,y=h-a.y*h;
+       if(a.kind==='text'||a.kind==='sign'){const t=await textPng(a.text,18,'#17323a',a.kind==='sign');
+         pg.drawImage(t.img,{x,y:y-t.h/2,width:t.w,height:t.h});}
        if(a.kind==='highlight')pg.drawRectangle({x:x-3,y:y-6,width:200,height:24,color:rgb(.96,.86,.52),opacity:.55});
        if(a.kind==='shape')pg.drawRectangle({x,y:y-80,width:170,height:80,borderColor:rgb(.83,.16,.11),borderWidth:2});
-       if(a.kind==='redact')pg.drawRectangle({x,y:y-30,width:210,height:34,color:rgb(0,0,0)});});
-     if(wm)pg.drawText(wm.replace(/[^\x20-\x7E]/g,'?'),{x:w/4,y:h/2,size:wmSize,font,
-       color:rgb(.5,.5,.5),opacity:wmOpacity/100,rotate:degrees(wmAngle)});});
+       if(a.kind==='redact')pg.drawRectangle({x,y:y-30,width:210,height:34,color:rgb(0,0,0)});}
+     if(wmImg)for(let gy=h*.15;gy<h;gy+=h*.3)for(let gx=w*.25;gx<w;gx+=w*.5)
+       pg.drawImage(wmImg.img,{x:gx-wmImg.w/2,y:gy-wmImg.h/2,width:wmImg.w,height:wmImg.h,
+         opacity:wmOpacity/100,rotate:degrees(wmAngle)});}
    dl(new Blob([await doc.save()],{type:'application/pdf'}),name.replace(/\.pdf$/i,'')+'-anjamino.pdf');
    ui.status(t().done+' ✓');}catch(e){ui.status('✕ '+fa('خروجی PDF نشد: ','PDF export failed: ')+((e&&e.message)||e));}}
  ui.onExport(exportPdf);ui.onSave(exportPdf);refreshOps();

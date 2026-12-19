@@ -16,7 +16,7 @@ const num=(v,d)=>{const n=parseFloat(latin(v));return isFinite(n)?n:(d||0);};
 const fmtN=(n,d)=>isFinite(n)?(+n).toLocaleString(L==='fa'?'fa-IR':'en-US',{maximumFractionDigits:d==null?2:d}):'—';
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 const enc=new TextEncoder(),dec=new TextDecoder();
-function dl(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000);}
+function dl(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);}
 const dlText=(txt,name,type)=>dl(new Blob([txt],{type:type||'text/plain;charset=utf-8'}),name);
 async function copy(txt){let ok=false;
 try{await navigator.clipboard.writeText(txt);ok=true;}catch(e){}
