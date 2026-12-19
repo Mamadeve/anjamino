@@ -499,3 +499,18 @@ ps aux | grep "[r]unner.py"; bash worker/ensure-worker.sh
 - One-time update broadcast reached 5 of 8 users (rev33); owner then asked to delete last 50 messages both sides in those 5 chats. New worker action `broadcast_delete_recent` (rev34): anchors on stored message ids, reaction-probes upward to real chat top (linear scan, sparse-gap safe), deletes downward, idempotent done-markers in settings (rerun skips; force only deliberate).
 - Result: 75 messages deleted total. Chat A: exact last 50 (ids 181-230, all succeeded). Other 4 chats had <50 deletable messages: attempted every id from top (28/55/69/87) down to 1; deleted 8/2/10/5, rest already-deleted gaps or user messages Bot API cannot delete (old). No new messages sent; remaining 3 users got nothing.
 - Owner then asked delete ALL messages both sides in those 5 chats. Extended `broadcast_delete_recent` with `all=true` (rev35, then rev36 anchorless-scan fix): every id from chat top down to 1 attempted, separate one-time `broadcast_delete_all:` markers, rerun skips (verified). This pass deleted 145 more (143/1/1/0/0; tops 231/232/233/69/87, lowest tried 1 in all). Cumulative with last-50 pass: 220 deleted. Remaining ids are already-deleted gaps or user messages Bot API cannot delete. No new messages sent.
+
+## Asset channel + approved update broadcast (2026-12-19)
+- Private asset channel (owner invite link in chat; bot admin): new
+  `handlers/channel_post.js` captures sticker/GIF file_ids into settings
+  (`asset_sticker_file_id`, `asset_gif_file_id`, `asset_media_library`),
+  never replies in channel. Webhook allowed_updates now includes
+  channel_post, in sync. Gateway rev37.
+- Approved update text (owner, middle tone) is in `broadcast_update`
+  caption; banner photo + buttons, then sticker (and GIF if stored) after,
+  message_ids (incl. sticker/gif) stored in broadcast markers.
+- BLOCKER: the one sticker was posted BEFORE channel_post existed, so its
+  update was dropped; asset_status has_sticker=false. Owner must repost/
+  forward that sticker in the channel once; then run broadcast_update with
+  broadcast_id `update-2026-12-19b` (8 users, dry-run verified). Do not
+  broadcast before sticker capture — owner wants sticker after the message.

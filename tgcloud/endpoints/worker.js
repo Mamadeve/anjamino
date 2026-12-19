@@ -117,6 +117,15 @@ export default async function (input) {
       progress: r.progress, error: r.error })) };
   }
 
+  if (action === 'asset_status') {
+    const rows = await db.select().from(settings).all();
+    const get = (k) => rows.find((r) => r.key === k)?.value || '';
+    let library = []; try { library = JSON.parse(get('asset_media_library') || '[]'); } catch {}
+    return { ok: true, has_sticker: !!get('asset_sticker_file_id'),
+      has_gif: !!get('asset_gif_file_id'), library_count: library.length,
+      kinds: library.map((x) => x.kind) };
+  }
+
   if (action === 'broadcast_update') {
     const broadcastId = String(input.broadcast_id || 'update-2026-12-19').replace(/[^a-z0-9_-]/gi, '').slice(0, 64);
     const offset = Math.max(0, Number(input.offset) || 0);
@@ -126,22 +135,21 @@ export default async function (input) {
     const bannerRow = await db.select().from(settings)
       .where(eq(settings.key, 'join_banner_file_id')).get().catch(() => null);
     const caption = [
-      '🎉 <b>انجامینو آپدیت شد!</b>',
+      '🧰 <b>انجامینو آپدیت شد رفیق</b>',
       '',
-      'سلام رفیق 👋',
-      'نسخه جدید انجامینو آماده‌ست؛ تمیزتر، سریع‌تر و خوشگل‌تر از قبل ✨',
+      'نسخه جدید رسید و کلی بهتر شده:',
+      '• مینی‌اپ با ۵۵۲ ابزار، مستقیم روی گوشی تو',
+      '• سرچ سریع‌تر و مرتب‌تر',
+      '• منو و تنظیمات تمیزتر',
+      '• فونت فارسی و انگلیسی زیباتر',
+      '• کلی باگ هم درست شد',
       '',
-      '🌟 <b>چی تازه‌ست؟</b>',
-      '🧰 مینی‌اپ کامل با ۵۵۲ ابزار، بیشترشون روی خود گوشی',
-      '🔍 سرچ موبایل درست شد؛ دقیقاً مثل دسکتاپ، سازگار با گوشی',
-      '🎨 منوها و نوار بالا تمیزتر شدن، با یه کم Liquid Glass سبک',
-      '🖼 عکس پروفایل تلگرامت توی تنظیمات مینی‌اپ میاد',
-      '🐛 کلی باگ کوچیک و بزرگ هم شکار و درست شدن',
-      '',
-      '👇 برای دیدن آپدیت جدید، <b>/start</b> بزن و منوی تازه رو ببین.',
-      '',
-      'بفرست، انجامش می‌دم 🧰',
+      'برای دیدنش <b>/start</b> بزن 🚀',
     ].join('\n');
+    const stickerRow = await db.select().from(settings)
+      .where(eq(settings.key, 'asset_sticker_file_id')).get().catch(() => null);
+    const gifRow = await db.select().from(settings)
+      .where(eq(settings.key, 'asset_gif_file_id')).get().catch(() => null);
     const replyMarkup = { inline_keyboard: [[
       { text: '🚀 شروع دوباره', callback_data: 'menu:home' },
       { text: '🧰 مینی‌اپ', web_app: { url: 'https://anjamino.pages.dev/' } },
@@ -159,8 +167,15 @@ export default async function (input) {
               caption, parse_mode: 'HTML', reply_markup: replyMarkup })
           : await api.sendMessage({ chat_id: user.telegram_id, text: caption,
               parse_mode: 'HTML', reply_markup: replyMarkup });
+        let stickerMsg = null, gifMsg = null;
+        if (stickerRow?.value) stickerMsg = await api.sendSticker({
+          chat_id: user.telegram_id, sticker: stickerRow.value }).catch(() => null);
+        if (gifRow?.value) gifMsg = await api.sendAnimation({
+          chat_id: user.telegram_id, animation: gifRow.value }).catch(() => null);
         await db.insert(settings).values({ key: marker, value: JSON.stringify({
-          chat_id: user.telegram_id, message_id: sentMsg?.message_id || null, at: nowSec() }) }).run().catch(() => {});
+          chat_id: user.telegram_id, message_id: sentMsg?.message_id || null,
+          sticker_message_id: stickerMsg?.message_id || null,
+          gif_message_id: gifMsg?.message_id || null, at: nowSec() }) }).run().catch(() => {});
         sent++;
       } catch { failed++; }
     }
