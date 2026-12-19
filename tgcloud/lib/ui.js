@@ -7,6 +7,22 @@ export const miniAppButton = (text = '🧰 مینی‌اپ', toolId = '') => ({
   web_app: { url: toolId ? `${MINIAPP_URL}?tool=${encodeURIComponent(toolId)}` : MINIAPP_URL },
 });
 
+/* Persistent "Open" menu button next to the message input, opening the
+   Mini App. Set per chat on /start (also configurable globally in
+   BotFather — see docs/BOTFATHER.md). Best-effort: never block /start. */
+export async function ensureMenuButton(chatId) {
+  try {
+    await api.setChatMenuButton({
+      chat_id: chatId,
+      menu_button: {
+        type: 'web_app',
+        text: '🧰 انجامینو',
+        web_app: { url: MINIAPP_URL },
+      },
+    });
+  } catch {}
+}
+
 export async function send(chatId, text, replyMarkup) {
   return api.sendMessage({
     chat_id: chatId,

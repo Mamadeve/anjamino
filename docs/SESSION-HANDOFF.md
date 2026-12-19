@@ -300,3 +300,34 @@ ps aux | grep "[r]unner.py"; bash worker/ensure-worker.sh
   (Vazirmatn-Variable v33.003 111KB fa-first stack, InterVariable +
   InterVariable-Italic v4.1 en-first stack, @font-face font-display:swap,
   system-ui fallbacks, preload normal faces, OFL texts included).
+
+## Mini App gate fix + menu button (2026-12-19, gateway rev28)
+- BUG (Mohammad screenshot): locked screen INSIDE Telegram Desktop from
+  the bot inline WebApp button. Cause: gate required non-empty
+  tg.initData + initDataUnsafe.user; some Desktop/inline launches expose
+  empty initData (and the SDK script can fail to load entirely).
+- FIX miniapp/app.js: accept ANY Telegram launch signal — user from
+  initDataUnsafe (even with empty initData), user parsed from tg.initData,
+  user parsed from tgWebAppData hash/query param, tg.platform != unknown,
+  or tgWebAppPlatform/tgWebAppData param. No user => opens under anonymous
+  namespace anjamino:tg-anon-<platform>:* ; when a real account later
+  appears on the device, anon data migrates in (missing keys only) and
+  anon keys are removed. start_param also parsed from hash initData.
+  tg.ready/expand wrapped in try/catch. index.html pre-paint mirrors the
+  anon namespace for theme/lang.
+- Still locked truly outside Telegram: SDK platform=unknown, no SDK,
+  router hash only, production ?dev=1, forged empty WebApp object.
+- Tests: 13-case VM gate suite PASS (outside x5 locked; Desktop platform-
+  only, unsafe-user, initData user, hash user, hash platform, hash data
+  no-user, query platform, localhost dev authorized with right ids);
+  node --check app.js/ui.js/message.js PASS; import audit PASS.
+- Menu button: ensureMenuButton() in tgcloud/lib/ui.js calls
+  api.setChatMenuButton({chat_id, menu_button:{type:'web_app',
+  text:'🧰 انجامینو', web_app:{url:MINIAPP_URL}}}) on every /start
+  (best-effort, never blocks). BotFather global menu button documented
+  in docs/BOTFATHER.md.
+- Gateway deployed expected-revision 27 -> revision 28 (app9169014267);
+  migrate-status db_changes []; webhook in_sync true, pending 0.
+- miniapp-dist.zip rebuilt (17 files, 1.7MB). Cloudflare Pages deploy of
+  the gate fix = parent browser step; until then production still locks
+  Desktop inline launches.

@@ -2,7 +2,7 @@ import { api, db } from 'sdk';
 import { desc, eq } from 'sdk/db';
 import { favorites, inputs, jobs, settings, users } from '../schema.js';
 import { detectFile, detectText, FILE_TOOLS, runTextTool, searchTools, TEXT_TOOLS } from '../lib/tools.js';
-import { categoriesKeyboard, esc, keyboard, miniAppButton, favoritesText, formatSize, HELP, historyText, jobCard, KIND_LABEL, REPLY_ACTIONS, replyKeyboard, searchCard, send, sendCard, TOOL_TITLE, toolKeyboard, TOOLS_TEXT, WELCOME } from '../lib/ui.js';
+import { categoriesKeyboard, ensureMenuButton, esc, keyboard, miniAppButton, favoritesText, formatSize, HELP, historyText, jobCard, KIND_LABEL, REPLY_ACTIONS, replyKeyboard, searchCard, send, sendCard, TOOL_TITLE, toolKeyboard, TOOLS_TEXT, WELCOME } from '../lib/ui.js';
 import { homeKeyboard, rememberTool, toolLabel } from '../lib/prefs.js';
 import { isMember, sendJoin } from '../lib/membership.js';
 import { INSTANT_BY_ID, INSTANT_GROUPS, instantGroupsKeyboard, instantKeyboard, runInstant } from '../lib/instant.js';
@@ -473,6 +473,7 @@ export default async function (message) {
     return sendCard(chatId, '<b>مینی‌اپ انجامینو</b> 🧰\n\nهمه ابزارها اینجان؛ پردازش تا جای ممکن روی گوشی خودت انجام می‌شه و فایلت بیرون نمی‌ره.', keyboard([[miniAppButton(entry ? '🧰 همین ابزار در مینی‌اپ' : '🧰 باز کردن مینی‌اپ', entry?.id || '')], [{ text: '🏠 منوی اصلی', callback_data: 'menu:home' }]]));
   }
   if (text.startsWith('/start')) {
+    await ensureMenuButton(chatId);
     const payload = text.slice('/start'.length).trim().split(/\s+/)[0] || '';
     if (payload.startsWith('tool_')) {
       return openCatalogTool(chatId, message.from.id, decodeURIComponent(payload.slice(5)));

@@ -5,27 +5,76 @@
    Catalog-driven from catalog.json (552 tools, shared with the bot).
    Image/PDF studios + client engines run fully on-device. */
 const tg = window.Telegram && window.Telegram.WebApp;
-if (tg) { tg.ready(); tg.expand(); }
+try { if (tg) { tg.ready(); tg.expand(); } } catch {}
 
 /* ---------- access gate + per-Telegram-account local database ----------
-   The Mini App only runs inside Telegram: initData must be present and carry
-   a user. Outside Telegram (or a forged/empty WebApp object) nothing but the
-   locked screen renders and the catalog is never fetched. ?dev=1 is honored
-   only on localhost for local testing. NOTE: this is a client-side gate, not
-   server authentication — real auth needs a backend endpoint that validates
+   The Mini App only runs inside Telegram, but clients differ in what they
+   expose: some inline-button / Telegram Desktop launches have an empty
+   tg.initData, and the SDK script itself can fail to load. So accept ANY
+   genuine Telegram launch signal, in order:
+     1. a user from tg.initDataUnsafe.user (even if initData is empty),
+     2. a user parsed out of tg.initData,
+     3. a user parsed out of the tgWebAppData launch parameter
+        (URL hash or query — present even when the SDK never loaded),
+     4. tg.platform set to anything but 'unknown'
+        (the SDK also loads in plain browsers, where platform='unknown'),
+     5. a tgWebAppPlatform / tgWebAppData launch parameter.
+   Signals 4-5 may carry no user; then the app still opens, under a
+   per-platform anonymous namespace, instead of locking a real Telegram
+   user out. Outside Telegram none of these exist, so only the locked
+   screen renders and the catalog is never fetched. ?dev=1 is honored only
+   on localhost. NOTE: this is a client-side gate, not server
+   authentication — real auth needs a backend endpoint that validates
    initData's HMAC with the bot token; no such endpoint exists yet. */
 const IS_LOCALHOST = ['localhost', '127.0.0.1', '::1'].includes(location.hostname);
 const DEV_MODE = IS_LOCALHOST &&
   new URLSearchParams(location.search).get('dev') === '1';
-const tgUser = (tg && typeof tg.initData === 'string' && tg.initData &&
-  tg.initDataUnsafe && tg.initDataUnsafe.user) || null;
+function launchParamsFrom(url) {
+  /* Telegram appends #tgWebAppData=...&tgWebAppPlatform=... to the launch
+     URL; a few clients use the query string instead. Our own router also
+     uses the hash (#/tool/...), so only read it when it carries tgWebApp*. */
+  const out = new URLSearchParams();
+  try {
+    const hash = (url.hash || '').replace(/^#/, '');
+    if (hash.includes('tgWebApp')) {
+      const q = hash.includes('?') ? hash.slice(hash.indexOf('?') + 1) : hash;
+      for (const [k, v] of new URLSearchParams(q)) out.set(k, v);
+    }
+    for (const [k, v] of new URLSearchParams(url.search || ''))
+      if (k.startsWith('tgWebApp') && !out.has(k)) out.set(k, v);
+  } catch {}
+  return out;
+}
+function userFromInitData(raw) {
+  if (!raw || typeof raw !== 'string') return null;
+  try {
+    const user = new URLSearchParams(raw).get('user');
+    const parsed = user && JSON.parse(user);
+    return parsed && typeof parsed === 'object' ? parsed : null;
+  } catch { return null; }
+}
+function validTgUser(u) {
+  return u && Number.isSafeInteger(Number(u.id)) && Number(u.id) > 0 ? u : null;
+}
+const launch = launchParamsFrom(location);
+const hashInitData = launch.get('tgWebAppData') || '';
+const tgUser = validTgUser(tg && tg.initDataUnsafe && tg.initDataUnsafe.user) ||
+  validTgUser(userFromInitData(tg && tg.initData)) ||
+  validTgUser(userFromInitData(hashInitData));
+const tgPlatform = String((tg && tg.platform) ||
+  launch.get('tgWebAppPlatform') || '').trim().toLowerCase();
+const inTelegram = Boolean(tgUser) || Boolean(hashInitData) ||
+  (tgPlatform !== '' && tgPlatform !== 'unknown');
 const ACCOUNT = DEV_MODE
   ? { id: 'dev', name: 'Local Dev', username: 'localhost', dev: true }
-  : (tgUser && Number.isSafeInteger(Number(tgUser.id)) && Number(tgUser.id) > 0
+  : (tgUser
     ? { id: String(tgUser.id),
         name: [tgUser.first_name, tgUser.last_name].filter(Boolean).join(' ') || 'Telegram',
         username: tgUser.username || '', language: tgUser.language_code || '' }
-    : null);
+    : (inTelegram
+      ? { id: 'tg-anon-' + (tgPlatform.replace(/[^a-z0-9_-]/g, '') || 'telegram'),
+          name: 'Telegram', username: '', language: '', anonymous: true }
+      : null));
 const AUTHORIZED = Boolean(ACCOUNT);
 const NS = ACCOUNT ? `anjamino:${ACCOUNT.id}:` : '';
 const nsKey = (k) => NS + k;
@@ -86,7 +135,8 @@ async function sendToChat(tool, text) {
    only, stripped from the URL; the file itself never reaches the Mini App). */
 function parseLaunchParams() {
   const q = new URLSearchParams(location.search);
-  const startParam = (tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param) || '';
+  const startParam = (tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param) ||
+    new URLSearchParams(hashInitData).get('start_param') || '';
   let toolId = q.get('tool') || '';
   const start = q.get('start') || '';
   if (!toolId && start.startsWith('tool_')) toolId = start.slice(5);
@@ -296,6 +346,24 @@ const I18N = {
    account on this device can ever inherit them. */
 if (AUTHORIZED) {
   try {
+    /* A launch that exposed no user ran under an anonymous per-platform
+       namespace; once a real account appears on this device, adopt that
+       data (missing keys only) and drop the anonymous copies. */
+    if (!ACCOUNT.anonymous && !ACCOUNT.dev &&
+        !localStorage.getItem(nsKey('migrated-anon-v1'))) {
+      const anonKeys = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k && /^anjamino:tg-anon-[^:]+:/.test(k)) anonKeys.push(k);
+      }
+      for (const k of anonKeys) {
+        const suffix = k.slice(k.indexOf(':', 'anjamino:'.length) + 1);
+        if (suffix !== 'account' && localStorage.getItem(nsKey(suffix)) === null)
+          localStorage.setItem(nsKey(suffix), localStorage.getItem(k));
+      }
+      for (const k of anonKeys) localStorage.removeItem(k);
+      localStorage.setItem(nsKey('migrated-anon-v1'), '1');
+    }
     if (!localStorage.getItem(nsKey('migrated-v1'))) {
       const legacy = [['anjamino-lang', 'lang'], ['anjamino-settings', 'settings'],
         ['anjamino-favs', 'favorites'], ['anjamino-recent', 'recent'],

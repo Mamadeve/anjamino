@@ -40,6 +40,22 @@ cancel - لغو کار در حال انجام
 help - راهنما و پشتیبانی
 ```
 
+## Menu button (Mini App)
+
+The gateway sets the per-chat menu button on every `/start`
+(`setChatMenuButton`, rev28): text `🧰 انجامینو`, Web App
+`https://anjamino.pages.dev/`. To also set it globally for new chats
+before their first `/start`, in BotFather:
+
+```text
+/mybots → @AnjaminoToolsBot → Bot Settings → Menu Button
+→ Configure menu button → URL: https://anjamino.pages.dev/
+→ Title: 🧰 انجامینو
+```
+
+Also add `app - باز کردن مینی‌اپ` to the command list above if applying
+commands manually.
+
 ## Privacy note
 
 ```text

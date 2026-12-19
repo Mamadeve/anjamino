@@ -14,9 +14,16 @@
   var local=['localhost','127.0.0.1','::1'].indexOf(location.hostname)>=0;
   if(local&&new URLSearchParams(location.search).get('dev')==='1')id='dev';
   if(!id){
-    var data=new URLSearchParams(location.hash.slice(1)).get('tgWebAppData');
+    var hp=new URLSearchParams(location.hash.slice(1));
+    var data=hp.get('tgWebAppData');
     var user=data&&new URLSearchParams(data).get('user');
     if(user){var u=JSON.parse(user);if(Number(u.id)>0)id=String(u.id);}
+    if(!id){ /* Telegram launch without a user (some Desktop/inline
+       clients): match app.js's anonymous per-platform namespace. */
+      var platform=String(hp.get('tgWebAppPlatform')||'').toLowerCase();
+      if(data||(platform&&platform!=='unknown'))
+        id='tg-anon-'+(platform.replace(/[^a-z0-9_-]/g,'')||'telegram');
+    }
   }
   var ns=id?'anjamino:'+id+':':null;
   var s=ns?JSON.parse(localStorage.getItem(ns+'settings')||'{}'):{};
