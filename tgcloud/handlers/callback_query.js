@@ -1,12 +1,16 @@
 import { api, db } from 'sdk';
 import { and, desc, eq } from 'sdk/db';
 import { favorites, inputs, jobs, settings } from '../schema.js';
-import { FILE_TOOLS, runTextTool } from '../lib/tools.js';
+import { runTextTool } from '../lib/tools.js';
 import { categoriesKeyboard, categoryText, esc, favoritesText, HELP, historyText, jobCard, keyboard, KIND_LABEL, miniAppButton, PARAM_OPTIONS, paramKeyboard, replyKeyboard, send, TOOL_TITLE, toolKeyboard, TOOLS_TEXT, WELCOME } from '../lib/ui.js';
 import { getPref, getSetting, homeKeyboard, rememberTool, setPref, toolLabel } from '../lib/prefs.js';
 import { isMember, joinNag, resetJoinNag, sendJoin } from '../lib/membership.js';
 import { INSTANT_BY_ID, INSTANT_GROUPS, instantGroupsKeyboard, instantKeyboard, runInstant } from '../lib/instant.js';
-import { catalogIdForBotTool } from '../lib/catalog.js';
+import { CATALOG_BY_ID, catalogIdForBotTool } from '../lib/catalog.js';
+import { createHandoff } from '../lib/handoff.js';
+import {
+  catalogTitle, openCatalogTool, sendTextResult, toolsForInput,
+} from '../lib/panel.js';
 
 const backKeyboard = () => keyboard([[{ text: '‹ بازگشت', callback_data: 'menu:home' }]]);
 
@@ -122,7 +126,13 @@ export default async function (query) {
       keyboard([[{ text: '‹ بازگشت', callback_data: 'menu:barcode' }]]));
     return awaitBar();
   }
+  if (data.startsWith('catalog:')) {
+    return openCatalogTool(chatId, query.from.id, data.slice(8));
+  }
   if (data.startsWith('recent:')) {
+    if (CATALOG_BY_ID[data.slice(7)]) {
+      return openCatalogTool(chatId, query.from.id, data.slice(7));
+    }
     const toolId = data.slice(7);
     if (INSTANT_BY_ID[toolId]) {
       data = `inst:${toolId}`;
@@ -191,20 +201,27 @@ export default async function (query) {
     return awaitBar();
   }
   if (data.startsWith('fav:')) {
-    const toolId = data.slice(4);
-    const existing = await db.select().from(favorites).where(and(
-      eq(favorites.owner_telegram_id, query.from.id),
-      eq(favorites.tool_id, toolId))).get().catch(() => null);
-    if (existing) {
-      await db.delete(favorites).where(eq(favorites.id, existing.id)).run().catch(() => {});
-      await api.answerCallbackQuery({ callback_query_id: query.id,
-        text: 'از محبوب‌ها برداشته شد' }).catch(() => {});
-    } else {
-      await db.insert(favorites).values({
-        owner_telegram_id: query.from.id, tool_id: toolId }).run().catch(() => {});
-      await api.answerCallbackQuery({ callback_query_id: query.id,
-        text: '⭐ به محبوب‌ها اضافه شد' }).catch(() => {});
+    const rawId = data.slice(4);
+    const entry = CATALOG_BY_ID[rawId]
+      || CATALOG_BY_ID[catalogIdForBotTool(rawId)] || null;
+    const storeId = entry?.id || rawId;
+    const ids = [...new Set([storeId, rawId, entry?.botToolId].filter(Boolean))];
+    let removed = false;
+    for (const id of ids) {
+      const existing = await db.select().from(favorites).where(and(
+        eq(favorites.owner_telegram_id, query.from.id),
+        eq(favorites.tool_id, id))).get().catch(() => null);
+      if (existing) {
+        removed = true;
+        await db.delete(favorites).where(eq(favorites.id, existing.id)).run().catch(() => {});
+      }
     }
+    if (!removed) {
+      await db.insert(favorites).values({
+        owner_telegram_id: query.from.id, tool_id: storeId }).run().catch(() => {});
+    }
+    await api.answerCallbackQuery({ callback_query_id: query.id,
+      text: removed ? 'از محبوب‌ها برداشته شد' : '⭐ به محبوب‌ها اضافه شد' }).catch(() => {});
     return;
   }
   if (data === 'awaitcancel') {
@@ -228,9 +245,9 @@ export default async function (query) {
     const input = await db.select().from(inputs)
       .where(eq(inputs.id, Number(data.slice(5)))).get().catch(() => null);
     if (!input || input.owner_telegram_id !== query.from.id) return show(WELCOME, await homeKeyboard(query.from.id));
-    const tools = FILE_TOOLS[input.kind] || FILE_TOOLS.file;
-    return show(`<b>${esc(input.file_name || 'فایل')}</b>\n${KIND_LABEL[input.kind] || 'فایل'}\n\nچیکارش کنم؟`,
-      toolKeyboard(tools, input.id));
+    const handoff = await createHandoff(query.from.id, input.id);
+    return show(`<b>${esc(input.file_name || 'ورودی‌ت')}</b>\n${KIND_LABEL[input.kind] || 'فایل'}\n\nچیکارش کنم؟`,
+      toolKeyboard(toolsForInput(input), input.id, handoff));
   }
   if (data === 'menu:favorites') {
     const rows = await db.select().from(favorites)
@@ -242,12 +259,17 @@ export default async function (query) {
         [{ text: '🏠 منوی اصلی', callback_data: 'menu:home' }],
       ]));
     }
-    const btns = rows.slice(0, 10).map((r) => ({
-      text: `⭐ ${toolLabel(r.tool_id)}`, callback_data: `recent:${r.tool_id}` }));
+    const btns = rows.slice(0, 10).map((r) => {
+      const entry = CATALOG_BY_ID[r.tool_id];
+      return {
+        text: `⭐ ${entry ? catalogTitle(entry) : toolLabel(r.tool_id)}`,
+        callback_data: entry ? `catalog:${entry.id}` : `recent:${r.tool_id}`,
+      };
+    });
     const kb = [];
     for (let k = 0; k < btns.length; k += 2) kb.push(btns.slice(k, k + 2));
     kb.push([{ text: '🏠 منوی اصلی', callback_data: 'menu:home' }]);
-    return show(favoritesText(rows.map((r) => ({ ...r, tool_id: toolLabel(r.tool_id) }))),
+    return show(favoritesText(rows.map((r) => ({ ...r, tool_id: CATALOG_BY_ID[r.tool_id] ? catalogTitle(CATALOG_BY_ID[r.tool_id]) : toolLabel(r.tool_id) }))),
       keyboard(kb));
   }
   if (data === 'menu:history') {
@@ -286,12 +308,20 @@ export default async function (query) {
       return show('<b>نشد</b>\n\nخروجی کار قبلی دیگه در دسترس نیست رفیق؛ فایل رو دوباره بفرست.',
         keyboard([[{ text: '🏠 منوی اصلی', callback_data: 'menu:home' }]]));
     }
-    const [row] = await db.insert(inputs).values({
-      owner_telegram_id: query.from.id, chat_id: chatId,
-      kind: output.kind || 'file', file_id: output.file_id,
-      file_name: output.file_name || null, file_size: output.file_size || null,
-      mime_type: output.mime_type || null,
-    }).returning().run();
+    let row = null;
+    if (output.input_id) {
+      row = await db.select().from(inputs)
+        .where(eq(inputs.id, Number(output.input_id))).get().catch(() => null);
+      if (row && row.owner_telegram_id !== query.from.id) row = null;
+    }
+    if (!row) {
+      [row] = await db.insert(inputs).values({
+        owner_telegram_id: query.from.id, chat_id: chatId,
+        kind: output.kind || 'file', file_id: output.file_id,
+        file_name: output.file_name || null, file_size: output.file_size || null,
+        mime_type: output.mime_type || null,
+      }).returning().run();
+    }
     data = `tool:${row.id}:${nextTool}`;
   }
   const match = data.match(/^(tool|run):(\d+):(.+?)(?::(\d+))?$/);
@@ -396,14 +426,21 @@ export default async function (query) {
       ? options.findIndex(([, params]) => JSON.stringify(params) === JSON.stringify(pref))
       : -1;
     const note = selected >= 0 ? '\n\n✓ انتخاب قبلیت رو یادم مونده؛ همونو بزن یا عوضش کن.' : '';
+    const handoff = await createHandoff(query.from.id, input.id, {
+      tool: toolId, catalog: catalogIdForBotTool(toolId) || null,
+    });
     return show(`<b>${esc(TOOL_TITLE[toolId] || toolId)}</b>\n\n${prompt}${note}`,
-      paramKeyboard(input.id, toolId, selected));
+      paramKeyboard(input.id, toolId, selected, handoff));
   }
 
   if (input.text_value != null && !['qr.generate', 'pdf.from_text', 'code.to_image', 'business.documents', 'data.json_tools'].includes(toolId)) {
     try {
-      const result = runTextTool(toolId, input.text_value);
-      return send(chatId, result.slice(0, 3900) || 'نتیجه خالیه.');
+      const result = String(runTextTool(toolId, input.text_value));
+      if (!result.trim()) return send(chatId, 'نتیجه خالیه.');
+      return sendTextResult(chatId, query.from.id, {
+        title: TOOL_TITLE[toolId] || INSTANT_BY_ID[toolId]?.title || 'نتیجه',
+        text: result, catalogId: catalogIdForBotTool(toolId) || '',
+      });
     } catch {
       return show('<b>نشد</b>\n\nورودی رو بررسی کن و دوباره بفرست.');
     }

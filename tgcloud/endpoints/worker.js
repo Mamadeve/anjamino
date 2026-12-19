@@ -2,6 +2,8 @@ import { api, db, EndpointError, InputFile } from 'sdk';
 import { and, asc, desc, eq, inArray, lt, or } from 'sdk/db';
 import { inputs, jobs, settings, uploadChunks, users } from '../schema.js';
 import { doneKeyboard, jobCard, replyKeyboard } from '../lib/ui.js';
+import { catalogIdForBotTool } from '../lib/catalog.js';
+import { createHandoff } from '../lib/handoff.js';
 
 const DOWNLOAD_LIMIT = 20 * 1024 * 1024;
 const UPLOAD_LIMIT = 50 * 1024 * 1024;
@@ -77,8 +79,16 @@ function outputKind(name, mime) {
 }
 async function showJob(job, stage, percent, note) {
   const input = await jobInput(job);
+  const output = stage === 'done' ? await jobOutput(job) : null;
+  // Done card's Mini App button carries a fresh handoff token for the
+  // output input row (falling back to the job input for older outputs).
+  const handoff = stage === 'done'
+    ? await createHandoff(job.owner_telegram_id, output?.input_id || input?.id, {
+        tool: job.tool_id, catalog: catalogIdForBotTool(job.tool_id) || null, job: job.id,
+      }).catch(() => '')
+    : '';
   const buttons = stage === 'done'
-    ? doneKeyboard(job, input, await jobOutput(job))
+    ? doneKeyboard(job, input, output, handoff)
     : stage === 'failed' || stage === 'cancelled'
       ? { inline_keyboard: [[
           { text: '🔍 جستجوی ابزار', callback_data: 'menu:search' },
@@ -426,15 +436,27 @@ export default async function (input) {
       caption: String(input.caption || '').slice(0, 1000) });
     const outFileId = sent?.document?.file_id;
     if (outFileId) {
+      const outName = sent.document.file_name || name;
+      const outMime = sent.document.mime_type || input.mime_type || null;
+      const outKind = outputKind(outName, outMime);
+      // The output becomes a first-class input row so continue-tools,
+      // done-card suggestions and Mini App handoff all reuse it.
+      let outInputId = null;
+      try {
+        const [outRow] = await db.insert(inputs).values({
+          owner_telegram_id: job.owner_telegram_id, chat_id: job.chat_id,
+          kind: outKind, file_id: outFileId, file_name: outName,
+          file_size: sent.document.file_size || size, mime_type: outMime,
+          source_message_id: sent?.message_id || null,
+        }).returning().run();
+        outInputId = outRow.id;
+      } catch { /* output setting below still carries the file_id */ }
       const outKey = `output:${job.id}`;
       await db.delete(settings).where(eq(settings.key, outKey)).run().catch(() => {});
       await db.insert(settings).values({ key: outKey, value: JSON.stringify({
-        file_id: outFileId,
-        file_name: sent.document.file_name || name,
-        mime_type: sent.document.mime_type || input.mime_type || null,
-        file_size: sent.document.file_size || size,
-        kind: outputKind(sent.document.file_name || name,
-          sent.document.mime_type || input.mime_type),
+        file_id: outFileId, input_id: outInputId,
+        file_name: outName, mime_type: outMime,
+        file_size: sent.document.file_size || size, kind: outKind,
       }) }).run().catch(() => {});
     }
     await db.delete(uploadChunks).where(eq(uploadChunks.job_id, job.id)).run();

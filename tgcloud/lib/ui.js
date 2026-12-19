@@ -2,10 +2,15 @@ import { api } from 'sdk';
 import { catalogIdForBotTool } from './catalog.js';
 
 export const MINIAPP_URL = 'https://anjamino.pages.dev/';
-export const miniAppButton = (text = '🧰 مینی‌اپ', toolId = '') => ({
-  text,
-  web_app: { url: toolId ? `${MINIAPP_URL}?tool=${encodeURIComponent(toolId)}` : MINIAPP_URL },
-});
+export const miniAppButton = (text = '🧰 مینی‌اپ', toolId = '', handoff = '') => {
+  const params = [];
+  if (toolId) params.push(`tool=${encodeURIComponent(toolId)}`);
+  if (handoff) params.push(`handoff=${encodeURIComponent(handoff)}`);
+  return {
+    text,
+    web_app: { url: params.length ? `${MINIAPP_URL}?${params.join('&')}` : MINIAPP_URL },
+  };
+};
 
 /* Persistent "Open" menu button next to the message input, opening the
    Mini App. Set per chat on /start (also configurable globally in
@@ -64,7 +69,7 @@ export function keyboard(rows) {
   return { inline_keyboard: rows };
 }
 
-export function toolKeyboard(tools, inputId) {
+export function toolKeyboard(tools, inputId, handoff = '') {
   const rows = [];
   for (let i = 0; i < tools.length; i += 2) {
     rows.push(tools.slice(i, i + 2).map(([toolId, title]) => ({
@@ -74,9 +79,9 @@ export function toolKeyboard(tools, inputId) {
   }
   const firstCatalog = tools.map(([id]) => catalogIdForBotTool(id)).find(Boolean);
   rows.push(firstCatalog
-    ? [miniAppButton('🧰 همین ابزار در مینی‌اپ', firstCatalog),
-       miniAppButton('🧰 همه ابزارها')]
-    : [miniAppButton('🧰 همه ابزارها در مینی‌اپ')]);
+    ? [miniAppButton('🧰 همین فایل در مینی‌اپ', firstCatalog, handoff),
+       miniAppButton('🧰 همه ابزارها', '', handoff)]
+    : [miniAppButton('🧰 همه ابزارها در مینی‌اپ', '', handoff)]);
   return keyboard(rows);
 }
 
@@ -455,7 +460,7 @@ PARAM_OPTIONS['design.pattern_image'] = ['کدوم الگو؟', [
   ['▦ شبکه‌ای', { mode: 'grid' }], ['🏁 شطرنجی', { mode: 'checker' }], ['↗️ مورب', { mode: 'diagonal' }],
 ]];
 
-export function paramKeyboard(inputId, toolId, selectedIndex = -1) {
+export function paramKeyboard(inputId, toolId, selectedIndex = -1, handoff = '') {
   const [, options] = PARAM_OPTIONS[toolId];
   const rows = [];
   if (selectedIndex >= 0 && options[selectedIndex]) {
@@ -471,7 +476,7 @@ export function paramKeyboard(inputId, toolId, selectedIndex = -1) {
     })));
   }
   const catalogId = catalogIdForBotTool(toolId);
-  if (catalogId) rows.push([miniAppButton('🧰 همین ابزار در مینی‌اپ', catalogId)]);
+  if (catalogId) rows.push([miniAppButton('🧰 همین فایل در مینی‌اپ', catalogId, handoff)]);
   rows.push([
     { text: '⭐ محبوب کن', callback_data: `fav:${toolId}` },
     { text: '‹ بازگشت', callback_data: `back:${inputId}` },
@@ -511,7 +516,7 @@ export function suggestedTools(toolId, outputKind, inputKind) {
   const list = NEXT_BY_TOOL[toolId] || NEXT_BY_KIND[outputKind] || NEXT_BY_KIND[inputKind] || [];
   return [...new Set(list)].filter((id) => id !== toolId).slice(0, 4);
 }
-export function doneKeyboard(job, input, output) {
+export function doneKeyboard(job, input, output, handoff = '') {
   const rows = [];
   const suggestions = suggestedTools(job.tool_id, output?.kind, input?.kind);
   const buttons = suggestions.map((toolId) => ({
@@ -522,7 +527,7 @@ export function doneKeyboard(job, input, output) {
   }));
   for (let i = 0; i < buttons.length; i += 2) rows.push(buttons.slice(i, i + 2));
   const doneCatalog = catalogIdForBotTool(job.tool_id);
-  if (doneCatalog) rows.push([miniAppButton('🧰 ادامه در مینی‌اپ', doneCatalog)]);
+  if (doneCatalog) rows.push([miniAppButton('🧰 ادامه در مینی‌اپ', doneCatalog, handoff)]);
   rows.push([
     { text: '⭐ محبوب کن', callback_data: `fav:${job.tool_id}` },
     { text: '🏠 منوی اصلی', callback_data: 'menu:home' },
