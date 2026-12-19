@@ -567,3 +567,17 @@ ps aux | grep "[r]unner.py"; bash worker/ensure-worker.sh
   (video.compress, large file) claimed and failed with Persian guard
   message. Secure-capture the bot token into that locked file, restart
   worker, then Mohammad resends / job requeued for live >20MB test.
+
+## MTProto live (2026-12-19 ~09:35 Tehran, gateway rev47)
+- Owner explicitly supplied the Anjamino bot token in chat for the locked
+  file (his choice, same pattern as compression bot; value never echoed/
+  logged/memory). Written to `worker/.bot-token` chmod 600, gitignored;
+  session file chmod 600.
+- PySocks was missing in worker venv (proxy env set) — installed; without
+  it MTProto connect fails ModuleNotFoundError socks.
+- MTProto login verified as @AnjaminoToolsBot. Worker restarted clean.
+- New secret-only gateway action `requeue_job` (failed -> queued only);
+  gateway rev47 live, migrate empty, webhook pending 0.
+- Job 35 (large video.compress) requeued: MTProto download OK, compressed,
+  done 100% — output delivered in bot chat. Job 36 (same retry attempt)
+  left failed to avoid duplicate output. Large-file path is LIVE.

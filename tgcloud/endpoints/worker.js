@@ -128,6 +128,14 @@ export default async function (input) {
       progress: r.progress, error: r.error })) };
   }
 
+  if (action === 'requeue_job') {
+    const job = await getJob(input.job_id);
+    if (job.status !== 'failed') return { ok: false, status: job.status };
+    await db.update(jobs).set({ status: 'queued', progress: 0, error: null,
+      updated_at: nowSec() }).where(eq(jobs.id, job.id)).run();
+    return { ok: true, job_id: job.id, status: 'queued' };
+  }
+
   if (action === 'asset_status') {
     const rows = await db.select().from(settings).all();
     const get = (k) => rows.find((r) => r.key === k)?.value || '';
