@@ -131,6 +131,6 @@ Copy-exact wave 4 (2026-12-19): bespoke jellykit-anatomy studios for Text 61 + D
 
 ## Classic UI (Liquid Glass removed, 2026-12-19)
 
-مینی‌اپ فقط UI کلاسیک Jellykit را دارد؛ Liquid Glass و سوئیچر سبک
-کاملاً حذف شدند. فقط تم روشن/تیره/سیستم قابل انتخاب است. پیش‌فرض
+مینی‌اپ فقط UI کلاسیک Jellykit را دارد؛ Liquid Glass پارک شده
+(`parked/liquid-glass/`، غیرفعال و خارج از زیپ انتشار) و سوئیچر سبک ندارد. فقط تم روشن/تیره/سیستم قابل انتخاب است. پیش‌فرض
 فارسی، منوی موبایل در فارسی از راست، اصلاح‌های موبایل و سوییچ RTL حفظ شدند.

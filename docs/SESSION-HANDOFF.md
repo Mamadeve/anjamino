@@ -459,3 +459,6 @@ ps aux | grep "[r]unner.py"; bash worker/ensure-worker.sh
   classic styles restored. No style toggle. Kept: fa default, drawer
   right in fa, mobile 360/390/430 fixes, RTL switch (direction:ltr),
   lazy studios + compact catalog. Cloudflare deploy = parent step.
+- Follow-up same day: do NOT delete Liquid Glass from project. Parked in
+  parked/liquid-glass/ (glass.js + liquid-glass.css + README), not loaded,
+  not in dist zip; classic UI active. Owner will integrate differently later.
