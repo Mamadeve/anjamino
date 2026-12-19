@@ -121,3 +121,8 @@ thirds grid, zoom bar, right panel (aspect chips, rotate/flip,
 straighten, perspective, Reset/Done) and status bar; crop/adjust/
 effects/text/shapes/pen/eraser/grid/layers/background all work on-device,
 fa RTL / en LTR.
+
+
+## Copy-exact Mini App wave (2026-12-19)
+
+`miniapp/copy-studio.js` copies jellykit.site tool UIs feature-by-feature (top bar, tip banner, tool rail, workspace, settings panel, status bar), Persian labels, Anjamino branding, on-device engines: PDF Editor/Studio, Screenshot Studio, CSV Studio, JSON Studio, Invoice Generator, QR Generator, Audio Trimmer, Markdown Editor, Regex Tester, Gradient Generator.

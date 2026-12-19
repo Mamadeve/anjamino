@@ -371,3 +371,8 @@ ps aux | grep "[r]unner.py"; bash worker/ensure-worker.sh
 
 ## Deploy confirmed (2026-12-19 ~04:17 Tehran)
 - Gate fix + menu button build AND image-editor rebuild both deployed to Cloudflare Pages production https://anjamino.pages.dev/ (browser-verified: loads, locked screen outside Telegram). Mohammad was asked to test cropper inside bot vs original; his verdict pending — do not claim parity before it.
+
+## Copy-exact wave (2026-12-19, owner: copy-paste feature by feature, all categories)
+- Fetched live jellykit.site tool pages; new `miniapp/copy-studio.js` copies tool anatomy exactly (top bar category/title/star/Related/Save/Export/Local, blue tip banner, left tool rail, center workspace, right settings panel, status bar) with fa labels + Anjamino branding.
+- Wave 1 tools with working on-device engines: pdf-editor, pdf-studio, screenshot-studio, csv-studio, json-studio, invoice-generator, qr-generator (vendored qrcode-generator), audio-trimmer, markdown-editor, regex-tester, gradient-generator. jsdom render audit 11/11 PASS.
+- Next: continue category by category until 552 covered, commit per wave.
