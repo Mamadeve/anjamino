@@ -761,7 +761,7 @@ const I18N = {
     sentTruncated: 'به چت فرستاده شد ✓ (متن خیلی بلند بود، کوتاه شد)',
     secureNoSend: 'این ابزار امنه و رازش از گوشی بیرون نمی‌ره؛ خودت کپی‌اش کن.',
     handoffLoading: 'دارم مشخصات فایل رو از ربات می‌گیرم…',
-    downloadInject: 'بیار روی گوشی و بذار توی ابزار ⬇️',
+    downloadInject: 'پردازش روی گوشی خودت انجام می‌شه 📱',
     downloadingBot: 'دارم از ربات می‌گیرم…',
     runBotWorker: 'ربات انجامش بده 🤖', openBotPanel: 'پنل ربات',
     handoffExpired: 'این فایل دیگه دست ربات نیست یا مهلتش تموم شده؛ دوباره به ربات بفرستش.',
@@ -839,7 +839,7 @@ const I18N = {
     sentTruncated: 'Sent to chat ✓ (the text was very long and got trimmed)',
     secureNoSend: 'This is a secure tool and its secret never leaves your phone; copy it yourself.',
     handoffLoading: 'Getting the file details from the bot…',
-    downloadInject: 'Bring to phone & put in tool ⬇️',
+    downloadInject: 'Processing happens on your phone 📱',
     downloadingBot: 'Fetching from the bot…',
     runBotWorker: 'Let the bot run it 🤖', openBotPanel: 'Bot panel',
     handoffExpired: 'The bot no longer has this file, or it expired; send it to the bot again.',
@@ -1108,8 +1108,6 @@ function scheduleIdlePrefetch() {
 }
 function studioSkeletonHtml(tool) {
   return `<div class="studio-loading" role="status" aria-label="${esc(t().loading)}">
-    <div class="skeleton" style="height:54px"></div>
-    <div class="grid" style="margin-top:14px">${'<div class="skeleton"></div>'.repeat(3)}</div>
     <p style="color:var(--ink-3);font-weight:650">${esc(t().loading)} ${esc(tool.title)}…</p></div>`;
 }
 
@@ -2055,6 +2053,17 @@ async function injectHandoffFile(tool, blob, name) {
    when the file is over 200 MB), cloud runs on the bot worker. */
 const PHONE_WARN_BYTES = 200 * 1024 * 1024;
 let transferShownFor = '';
+
+async function notifyBotMiniApp(tool, token) {
+  for (let i = 0; i < 3; i++) {
+    try {
+      const res = await bridge('handoff_miniapp', { token, tool: tool.id });
+      if (res && (res.notice_sent || res.notice_message_id)) return true;
+    } catch {}
+    await new Promise((r) => setTimeout(r, 1200));
+  }
+  return false;
+}
 function showTransferPopup(tool, h, info, name, banner) {
   const key = h.token + ':' + tool.id;
   if (transferShownFor === key) return;
@@ -2068,7 +2077,7 @@ function showTransferPopup(tool, h, info, name, banner) {
     <p class="handoff-meta">📎 ${bdi(name)}${info.size ? ' · ' + bdi(humanSize(info.size)) : ''}</p>
     <div class="transfer-body"><p>${t().transferAsk}</p>
       <div class="handoff-actions">
-        <button type="button" class="primary" data-tr-phone>${t().processPhone}</button>
+        <button type="button" class="primary phone-primary" data-tr-phone>${t().processPhone}</button>
         <button type="button" class="secondary" data-tr-cloud>${t().processCloud}</button>
         <button type="button" class="secondary" data-tr-close>${t().cancel}</button>
       </div></div></div>`;
@@ -2082,7 +2091,7 @@ function showTransferPopup(tool, h, info, name, banner) {
       const blob = await downloadHandoffBlob(tool, h.token, info, ov);
       const how = await injectHandoffFile(tool, blob, name);
       /* In the Mini App now: bot closes its progress window + one notice. */
-      bridge('handoff_miniapp', { token: h.token, tool: tool.id }).catch(() => {});
+      await notifyBotMiniApp(tool, h.token);
       body.innerHTML = `<p>✅ ${how === 'injected' ? t().injected : t().downloadedPhone}</p>
         <div class="handoff-actions">
           <button type="button" class="primary" data-tr-done>${t().cancel}</button>
@@ -2181,7 +2190,7 @@ function bindHandoffBanner(root, tool) {
     bodyEl.innerHTML = `
       <p class="handoff-meta">📎 ${meta.map((m) => bdi(m)).join(' · ')}</p>
       <div class="handoff-actions">
-        <button type="button" class="primary" data-handoff-download>${t().downloadInject}</button>
+        <button type="button" class="primary phone-primary" data-handoff-download>${t().downloadInject}</button>
         <button type="button" class="secondary" data-handoff-run>${t().runBotWorker}</button>
         <button type="button" class="secondary" data-handoff-panel>${t().openBotPanel}</button>
       </div>`;
@@ -2192,7 +2201,7 @@ function bindHandoffBanner(root, tool) {
       try {
         const blob = await downloadHandoffBlob(tool, h.token, info, banner);
         const how = await injectHandoffFile(tool, blob, name);
-        bridge('handoff_miniapp', { token: h.token, tool: tool.id }).catch(() => {});
+        await notifyBotMiniApp(tool, h.token);
         setBotProgress(banner, 100,
           how === 'injected' ? t().injected : t().downloadedPhone);
         toast(how === 'injected' ? t().injected : t().downloadedPhone);

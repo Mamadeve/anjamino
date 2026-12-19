@@ -136,10 +136,21 @@ const ACTIVE_JOB_STATUSES = ['queued', 'processing', 'uploading'];
 // the popup action and the final download chunk may both call this.
 async function closeBotProgressForMiniApp(userId, spec, row) {
   const markerKey = `miniapp_notice:${spec.token}`;
-  if (await getSetting(markerKey).catch(() => null)) {
-    return { already: true, closed_jobs: [], deleted_messages: 0 };
+  let marker = null;
+  try { marker = JSON.parse(await getSetting(markerKey) || 'null'); } catch {}
+  if (marker?.notice_message_id) {
+    return { already: true, notice_sent: true,
+      notice_message_id: marker.notice_message_id,
+      closed_jobs: marker.closed_jobs || [],
+      deleted_messages: marker.deleted_messages || 0 };
   }
-  // Claim first so concurrent calls cannot double-notify.
+  // A pending marker from a concurrent/final-chunk call must not swallow
+  // the notice forever: only a fresh claim (<8s) defers; stale/failed
+  // claims fall through and retry the send below.
+  if (marker?.pending && nowSec() - Number(marker.at || 0) < 8) {
+    return { already: true, notice_sent: false, pending: true,
+      closed_jobs: [], deleted_messages: 0 };
+  }
   await setSetting(markerKey, JSON.stringify({ at: nowSec(), pending: true }));
   const match = spec.job
     ? eq(jobs.id, Number(spec.job))
@@ -149,7 +160,7 @@ async function closeBotProgressForMiniApp(userId, spec, row) {
     inArray(jobs.status, ACTIVE_JOB_STATUSES), match,
   )).all().catch(() => []);
   const closedJobs = [];
-  const toDelete = new Map(); // "chat:message" -> [chat, message]
+  const toDelete = new Map();
   const queueDelete = (chatId, messageId) => {
     if (chatId && messageId) toDelete.set(`${chatId}:${messageId}`, [chatId, messageId]);
   };
@@ -161,24 +172,41 @@ async function closeBotProgressForMiniApp(userId, spec, row) {
     queueDelete(job.chat_id, job.status_message_id);
   }
   queueDelete(spec.chat_id || userId, spec.panel_message_id);
+  const entry = CATALOG_BY_ID[spec.catalog] || null;
+  const title = entry ? catalogTitle(entry)
+    : (spec.tool ? botToolTitle(spec.tool) : '');
+  // Send the notice FIRST and only mark done once Telegram accepts it;
+  // previously a failed/silent send left a done marker and no notice.
+  let sent = null;
+  for (let i = 0; i < 3 && !sent?.message_id; i++) {
+    sent = await api.sendMessage({
+      chat_id: userId,
+      text: `🧰 کارت داره توی مینی‌اپ انجام می‌شه رفیق${title ? ` (${title})` : ''}.`,
+    }).catch(() => null);
+    if (sent?.result?.message_id) sent = sent.result;
+  }
   let deleted = 0;
   for (const [chatId, messageId] of toDelete.values()) {
+    if (sent?.message_id && Number(messageId) === Number(sent.message_id)) continue;
     const ok = await api.deleteMessage({ chat_id: chatId, message_id: messageId })
       .then(() => true).catch(() => false);
     if (ok) deleted++;
   }
-  const entry = CATALOG_BY_ID[spec.catalog] || null;
-  const title = entry ? catalogTitle(entry)
-    : (spec.tool ? botToolTitle(spec.tool) : '');
-  const sent = await api.sendMessage({
-    chat_id: userId,
-    text: `🧰 کارت داره توی مینی‌اپ انجام می‌شه رفیق${title ? ` (${title})` : ''}.`,
-  }).catch(() => null);
-  await setSetting(markerKey, JSON.stringify({
-    at: nowSec(), closed_jobs: closedJobs, deleted_messages: deleted,
+  if (sent?.message_id) {
+    await setSetting(markerKey, JSON.stringify({
+      at: nowSec(), closed_jobs: closedJobs, deleted_messages: deleted,
+      notice_message_id: sent.message_id,
+    }));
+  } else {
+    // Leave a stale-able pending marker so the Mini App retry can resend.
+    await setSetting(markerKey, JSON.stringify({
+      at: nowSec() - 60, pending: true, failed: true,
+      closed_jobs: closedJobs, deleted_messages: deleted,
+    }));
+  }
+  return { already: false, notice_sent: !!sent?.message_id,
     notice_message_id: sent?.message_id || null,
-  }));
-  return { already: false, closed_jobs: closedJobs, deleted_messages: deleted };
+    closed_jobs: closedJobs, deleted_messages: deleted };
 }
 
 async function createJobCard(userId, row, botTool, params, input2 = null) {
