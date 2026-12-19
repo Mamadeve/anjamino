@@ -7,7 +7,7 @@
 ## وضعیت فعلی (تأییدشده)
 
 - ربات: `@AnjaminoToolsBot` — انجامینو، «بفرست، انجامش می‌دم.»
-- گیت‌وی Telegram Serverless: **ریویژن ۲۷** زنده (عضویت اجباری در همه مسیرها ازجمله inline؛ اتصال دوطرفه مینی‌اپ: `/start tool_<id>`، `web_app_data`، دکمه‌های `?tool=<id>` در پنل/جستجو/پارامتر/پایان کار؛ `/app [tool-id]`)، app id عمومی `app9169014267`
+- گیت‌وی Telegram Serverless: **ریویژن ۲۸** زنده (عضویت اجباری در همه مسیرها ازجمله inline؛ اتصال دوطرفه مینی‌اپ: `/start tool_<id>`، `web_app_data`، دکمه‌های `?tool=<id>` در پنل/جستجو/پارامتر/پایان کار؛ `/app [tool-id]`)، app id عمومی `app9169014267`
 - موتور ورکر: **۱۱۳** ابزار (`worker-pack1/`)، ابزار فوری گیت‌وی: **۲۲۹** (`tgcloud/lib/instant.js`)
 - پوشش کاتالوگ Jellykit ‏(۵۵۲ ابزار): **۵۱۳ پیاده‌شده**، ۱۵ مینی‌اپ (فاز ۲)،
   ۱۳ حذف‌شده با دلیل، ۱۱ محلیِ امن (فقط راهنما)، **۰ در انتظار**.
@@ -368,3 +368,6 @@ ps aux | grep "[r]unner.py"; bash worker/ensure-worker.sh
   No headless browser on VM: live visual check by Mohammad after deploy.
 - miniapp-dist.zip rebuilt (17 files, 1.7MB). Cloudflare Pages deploy =
   parent browser step.
+
+## Deploy confirmed (2026-12-19 ~04:17 Tehran)
+- Gate fix + menu button build AND image-editor rebuild both deployed to Cloudflare Pages production https://anjamino.pages.dev/ (browser-verified: loads, locked screen outside Telegram). Mohammad was asked to test cropper inside bot vs original; his verdict pending — do not claim parity before it.
