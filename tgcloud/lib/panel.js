@@ -116,7 +116,7 @@ export async function sendInputPanel(chatId, userId, input, opts = {}) {
   const size = formatSize(input.file_size);
   const heading = opts.heading
     || `<b>${esc(name)}</b>\n${KIND_LABEL[input.kind] || 'فایل'}${size ? ` · ${size}` : ''}\n\nچیکارش کنم؟`;
-  const sent = await sendCard(chatId, heading, toolKeyboard(tools, input.id, handoff));
+  const sent = await sendCard(chatId, heading, toolKeyboard(tools, input.id, handoff, catalogId));
   if (opts.bar !== false) {
     await send(chatId, '⌨️ ابزار رو از بالا انتخاب کن، یا از دکمه‌های پایین ادامه بده.',
       replyKeyboard('file')).catch(() => {});

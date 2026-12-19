@@ -521,3 +521,5 @@ ps aux | grep "[r]unner.py"; bash worker/ensure-worker.sh
 - Mini App result/file -> bot chat: `send_result` (50k chars) and chunked `upload_*` (20MB) create an input row + continue-tools panel in chat.
 - Every tool deep-links both ways (`/start tool_<id>`, `?tool=<id>`, bridge `open_tool`); favorites/recent/latest files+jobs sync via bridge `state`.
 - Cloudflare Pages `_worker.js` proxies `POST /api/bridge` to `https://app9169014267.tgcloud.ai/api/bridge` (initData Authorization forwarded, validated server-side).
+
+- 2026-12-19 handoff UX: continue-in-Mini-App forces exact selected tool route (stale hash ignored), auto transfer popup «در حال انتقال فایل» asks phone vs cloud; phone >200MB warns data usage, smaller proceeds without warning, cloud runs bot worker. Gateway rev40; zip rebuilt, Cloudflare deploy = parent browser step; phone live test pending. Note bridge/Bot API file cap remains 20MB so >200MB warning is guard logic.

@@ -421,7 +421,7 @@ async function bridgeBoot() {
   /* Handoff token without a tool (bot could not deep-link the tool):
      ask the bridge which tool the file belongs to, then go there. */
   const h = getHandoffAny();
-  if (h && !h.tool && (!location.hash || location.hash === '#/')) {
+  if (h && !h.tool) {
     try {
       const info = await bridge('handoff_info', { token: h.token });
       const toolId = (info.tool && info.tool.catalog_id) ||
@@ -753,6 +753,10 @@ const I18N = {
     handoffOwner: 'این فایل مال یه حساب دیگه‌ست؛ با همون حسابی که به ربات فرستادی بازش کن.',
     injected: 'فایل اومد توی ابزار ✓', downloadedPhone: 'فایل دانلود شد روی گوشی ✓',
     handoffRunSent: 'به ربات گفتم انجامش بده؛ نتیجه توی چت ربات میاد 🤖',
+    transferTitle: 'در حال انتقال فایل…', transferAsk: 'پردازش کجا انجام بشه؟',
+    processPhone: '📱 روی گوشی خودم', processCloud: '☁️ روی سرور ابری',
+    bigWarn: 'این فایل از ۲۰۰ مگابایت بزرگ‌تره و دانلودش روی گوشی ممکنه حجم اینترنتت رو زیاد مصرف کنه. ادامه بدم؟',
+    continueAnyway: 'آره، ادامه بده', cancel: 'بی‌خیال',
     handoffPanelSent: 'پنل ربات باز شد؛ برو چت ربات 🤖',
     recentBot: 'فایل‌ها و کارهای اخیر ربات', recentJob: 'کار ربات',
     continueHere: 'ادامه همین‌جا',
@@ -827,6 +831,10 @@ const I18N = {
     handoffOwner: 'This file belongs to a different account; open it with the account that sent it to the bot.',
     injected: 'File is in the tool ✓', downloadedPhone: 'Downloaded to your phone ✓',
     handoffRunSent: 'Told the bot to run it; the result lands in the bot chat 🤖',
+    transferTitle: 'Transferring your file…', transferAsk: 'Where should processing happen?',
+    processPhone: '📱 On my phone', processCloud: '☁️ On the cloud server',
+    bigWarn: 'This file is over 200 MB; downloading it to your phone may use a lot of mobile data. Continue?',
+    continueAnyway: 'Yes, continue', cancel: 'Cancel',
     handoffPanelSent: 'Bot panel opened; check the bot chat 🤖',
     recentBot: 'Recent bot files & jobs', recentJob: 'Bot job',
     continueHere: 'Continue here',
@@ -1998,6 +2006,62 @@ async function injectHandoffFile(tool, blob, name) {
   setTimeout(() => URL.revokeObjectURL(url), 4000);
   return 'downloaded';
 }
+
+/* Transfer popup: shown automatically when arriving from the bot with a
+   file. Asks phone vs cloud; phone downloads+injects (warning first only
+   when the file is over 200 MB), cloud runs on the bot worker. */
+const PHONE_WARN_BYTES = 200 * 1024 * 1024;
+let transferShownFor = '';
+function showTransferPopup(tool, h, info, name, banner) {
+  const key = h.token + ':' + tool.id;
+  if (transferShownFor === key) return;
+  transferShownFor = key;
+  document.querySelector('.transfer-overlay')?.remove();
+  const ov = document.createElement('div');
+  ov.className = 'transfer-overlay';
+  ov.innerHTML = `<div class="transfer-card" role="dialog" aria-modal="true">
+    <div class="transfer-spin" aria-hidden="true"></div>
+    <b>${t().transferTitle}</b>
+    <p class="handoff-meta">📎 ${bdi(name)}${info.size ? ' · ' + bdi(humanSize(info.size)) : ''}</p>
+    <div class="transfer-body"><p>${t().transferAsk}</p>
+      <div class="handoff-actions">
+        <button type="button" class="primary" data-tr-phone>${t().processPhone}</button>
+        <button type="button" class="secondary" data-tr-cloud>${t().processCloud}</button>
+        <button type="button" class="secondary" data-tr-close>${t().cancel}</button>
+      </div></div></div>`;
+  document.body.appendChild(ov);
+  const body = ov.querySelector('.transfer-body');
+  const close = () => ov.remove();
+  ov.querySelector('[data-tr-close]').onclick = close;
+  const doPhone = async () => {
+    body.innerHTML = `<p>${t().downloadingBot}</p>${progressHtml}`;
+    try {
+      const blob = await downloadHandoffBlob(tool, h.token, info, ov);
+      const how = await injectHandoffFile(tool, blob, name);
+      toast(how === 'injected' ? t().injected : t().downloadedPhone);
+      close();
+    } catch (e) { toast(bridgeErrText(e)); close(); }
+  };
+  ov.querySelector('[data-tr-phone]').onclick = () => {
+    if (Number(info.size) > PHONE_WARN_BYTES) {
+      body.innerHTML = `<p>⚠️ ${t().bigWarn}</p><div class="handoff-actions">
+        <button type="button" class="primary" data-tr-yes>${t().continueAnyway}</button>
+        <button type="button" class="secondary" data-tr-no>${t().cancel}</button></div>`;
+      body.querySelector('[data-tr-yes]').onclick = doPhone;
+      body.querySelector('[data-tr-no]').onclick = close;
+    } else doPhone();
+  };
+  ov.querySelector('[data-tr-cloud]').onclick = async () => {
+    body.innerHTML = `<p>${t().transferTitle}</p>`;
+    try {
+      const res = await bridge('handoff_run',
+        { token: h.token, tool: tool.id, tool_id: tool.id });
+      toast(t().handoffRunSent); close();
+      openTelegramUrl(res.url || res.deep_link || res.link ||
+        `https://t.me/${BOT_USERNAME}`);
+    } catch (e) { toast(bridgeErrText(e)); close(); }
+  };
+}
 function bindHandoffBanner(root, tool) {
   const banner = root.querySelector('[data-handoff-banner]');
   if (!banner) return;
@@ -2095,6 +2159,7 @@ function bindHandoffBanner(root, tool) {
       botAction('handoff_run', t().handoffRunSent);
     bodyEl.querySelector('[data-handoff-panel]').onclick =
       botAction('handoff_panel', t().handoffPanelSent);
+    showTransferPopup(tool, h, info, name, banner);
   };
   load();
 }
@@ -2453,8 +2518,7 @@ fetch('catalog.json').then((r) => r.json()).then((data) => {
   bridgeBoot();
   scheduleIdlePrefetch();
   const startTool = launchParams.toolId;
-  if (startTool && byId(startTool) &&
-      (!location.hash || location.hash === '#/'))
-    location.hash = '#/tool/' + startTool;
+  if (startTool && byId(startTool))
+    location.hash = '#/tool/' + startTool; /* exact selected tool, even if a stale hash persisted */
 }).catch(() => { $('view').innerHTML = '<p class="empty">catalog.json ?</p>'; });
 }

@@ -69,8 +69,8 @@ export function keyboard(rows) {
   return { inline_keyboard: rows };
 }
 
-export function toolKeyboard(tools, inputId, handoff = '') {
-  const firstCatalog = tools.map(([id]) => catalogIdForBotTool(id)).find(Boolean);
+export function toolKeyboard(tools, inputId, handoff = '', selectedCatalog = '') {
+  const firstCatalog = selectedCatalog || tools.map(([id]) => catalogIdForBotTool(id)).find(Boolean);
   // Continue-in-Mini-App first and full-width: buried at the bottom under
   // ~16 tool buttons it was effectively invisible (owner report).
   const rows = [[miniAppButton('🧰 ادامه در مینی‌اپ', firstCatalog || '', handoff)]];
