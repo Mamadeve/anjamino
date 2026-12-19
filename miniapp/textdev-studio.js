@@ -768,7 +768,7 @@ function counterTool(body,tool,focus){
   const order=focus.concat(Object.keys(all).filter(k=>!focus.includes(k)));
   const cardsEl=$(body,'[data-cards]');cardsEl.innerHTML=cards(order.map(k=>all[k]));
   const grid=cardsEl.querySelector('.jk-grid2');
-  if(grid){grid.style.gridTemplateColumns='repeat(2,minmax(0,1fr))';
+  if(grid){grid.style.gridTemplateColumns='repeat(auto-fit,minmax(150px,1fr))';
    grid.querySelectorAll('.jk-card').forEach(c=>{c.style.minWidth='0';c.style.width='auto';
     const lab=c.querySelector('small');if(lab)lab.style.overflowWrap='anywhere';});}
   const top=st.freq.slice(0,8);

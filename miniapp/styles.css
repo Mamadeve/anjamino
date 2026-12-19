@@ -1276,3 +1276,79 @@ input[type=range]:disabled::-moz-range-thumb{box-shadow:none}
  #foot .cols>span{grid-column:1/-1}
  #foot a{overflow:hidden;text-overflow:ellipsis}
 }
+
+/* ===== User bug wave: catcard bidi, footer, drawer bottom, palette
+   opacity, settings label, checkbox / URL / stat-card globals ===== */
+/* Category-card examples: NBSP before '·' (app.js) binds the separator
+   to the previous title; pretty wrap + roomier leading for Latin runs. */
+.catcard .most{line-height:1.75;overflow-wrap:break-word;text-wrap:pretty}
+.catcard .num{unicode-bidi:isolate}
+.catcard p{text-wrap:pretty}
+/* Footer: brand on its own row, links in even columns (was a ragged
+   flex wrap with a lone link or two stranded on the last row). */
+#foot .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));
+ gap:8px 18px;align-items:center}
+#foot .cols>span{grid-column:1/-1;flex:none;min-width:0}
+#foot a{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-block:4px}
+@media(max-width:860px){#foot .cols{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* Sidebar bottom (settings) clipped: the drawer's height:calc(100dvh -
+   20px) lost to the earlier higher-specificity `html #sidebar` 100dvh
+   rule, so margin+height pushed the bottom off-screen. Restate it at
+   matching specificity; reserve space inside .sb-bottom itself (scroll
+   container bottom padding is dropped on overflow). */
+#sidebar{overflow-y:auto}
+.sb-bottom{padding-bottom:calc(10px + env(safe-area-inset-bottom))}
+@media(max-width:860px){
+ html #sidebar{top:10px;height:calc(100dvh - 20px);
+  max-height:calc(100dvh - 20px);
+  padding-bottom:calc(16px + env(safe-area-inset-bottom))}
+}
+/* Search palette: near-opaque panel (was 55% tint + 5px frost, text
+   unreadable over the page); glass edge/refraction kept, heavier
+   frost in glass.js. */
+#palette{background:rgba(20,18,15,.55)}
+.pal-box{background:rgba(253,252,249,.94);border-color:var(--edge-strong);
+ box-shadow:0 18px 48px rgba(31,38,80,.22)}
+.pal-box.glass-real::before{background:rgba(253,252,249,.94)}
+:root[data-theme="dark"] .pal-box{background:rgba(30,29,27,.94)}
+:root[data-theme="dark"] .pal-box.glass-real::before{background:rgba(30,29,27,.94)}
+.pal-row small,.pal-foot{color:var(--ink-2)}
+.pal-row.active small{color:#5a5344}
+/* Settings: state label keeps a stable slot so the switch does not
+   jump when باز <-> جمع‌شده; account meta rows baseline-aligned. */
+.switch-state{min-width:3.6em;text-align:end}
+.account-meta>span{align-items:baseline}
+.account-meta bdi{flex:1 1 auto;min-width:0}
+/* Checkboxes/radios global: the generic label{flex-direction:column}
+   leaked into .jk-check etc., centering the box with its label
+   underneath. Any label whose direct child is a check/radio (except
+   the .switch control) is an inline row, box first, label beside it. */
+label:has(>input[type=checkbox]):not(.switch),
+label:has(>input[type=radio]),
+.jk-check,.ied-check,label.jk-card{
+ flex-direction:row;align-items:center;justify-content:flex-start;
+ gap:8px;text-align:start}
+:not(.switch)>input[type=checkbox],
+:not(.switch)>input[type=radio]{
+ flex:none;width:18px;height:18px;margin:0;vertical-align:middle;
+ accent-color:var(--accent);cursor:pointer}
+/* URL-ish inputs global: always LTR, left-aligned, even in RTL UI. */
+input[type=url],input[type=email],input[data-url],
+input[autocomplete="url"],input[name*="url" i],input[id*="url" i],
+input[class*="url" i],input[placeholder*="http" i],
+input[placeholder*="www." i],textarea[data-url]{
+ direction:ltr;text-align:left;unicode-bidi:plaintext}
+/* Stat cards global (word counter etc.): equal columns that can
+   actually shrink (minmax(0,1fr) + min-width:0), long values wrap
+   inside their card instead of widening it; stat grids stay
+   two-up on phones while field grids still stack. */
+.jk-grid2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.jk-grid2>*{min-width:0}
+.jk-card{min-width:0;overflow-wrap:anywhere}
+.jk-card small,.jk-card b{min-width:0;overflow-wrap:anywhere}
+body .dd-stats{grid-template-columns:repeat(auto-fill,minmax(min(118px,100%),1fr))}
+body .dd-stat{min-width:0;overflow-wrap:anywhere}
+@media(max-width:430px){
+ .jk-grid2{grid-template-columns:minmax(0,1fr)}
+ .jk-grid2:has(>.jk-card){grid-template-columns:repeat(2,minmax(0,1fr))}
+}

@@ -212,7 +212,8 @@ function apply(el,isCard){
   el.style.setProperty("--glass-spec-img",'url("'+g.spec+'")');
   el.style.setProperty("--glass-tint-img",'url("'+g.tint+'")');
   if(REAL&&g.id){
-    var frost=el.matches(SHELL)?"blur(5px)":"blur(1.6px)";
+    /* palette: heavier frost so text stays readable over the page */
+    var frost=el.matches(".pal-box")?"blur(14px)":el.matches(SHELL)?"blur(5px)":"blur(1.6px)";
     el.style.backdropFilter=frost+" url(#"+g.id+") saturate(140%)";
     el.style.webkitBackdropFilter="";
   }

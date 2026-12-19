@@ -70,7 +70,7 @@ async function stampText(doc,page,text,x,y,px,color,opacity,rotDeg){
 /* ---------- Organizer: thumbnails, drag reorder, ops ---------- */
 async function organizer(body,tool){
  body.innerHTML='';const st=statusEl(body);let bytes=null,fileName='anjamino',pages=[];
- const bar=el(`<div class="panel2" hidden>
+ const bar=el(`<div class="panel2" hidden style="display:none">
   <div class="row wrap">
    <button class="chipbtn" data-op="reverse">${t().reverse}</button>
    <button class="chipbtn" data-op="odd">${t().odd}</button>
@@ -84,13 +84,18 @@ async function organizer(body,tool){
  body.appendChild(bar);
  const grid=bar.querySelector('.pagegrid');
  function draw(){grid.innerHTML='';
+  const none=!pages.length;
+  bar.querySelectorAll('[data-op],.extract,.export').forEach(b=>{
+    b.disabled=none;b.style.opacity=none?'.45':'';b.style.cursor=none?'not-allowed':'';});
+  bar.querySelector('.export').textContent='⬇ '+t().export+' ('+faN(pages.length)+' '+t().pages+')';
   pages.forEach((p,i)=>{const card=el(`<div class="pagecard${p.sel?' sel':''}" draggable="true">
     <img alt=""><span class="pnum">${faN(p.src+1)}</span>
-    <div class="pbtns"><button data-a="rot" title="${t().rotate}">⟳</button>
-    <button data-a="dup" title="${t().dup}">⧉</button>
-    <button data-a="up" title="${t().up}">↑</button>
-    <button data-a="down" title="${t().down}">↓</button>
-    <button data-a="del" title="${t().del}">✕</button></div></div>`);
+    <div class="pbtns"><button data-a="rot" title="${t().rotate}" aria-label="${t().rotate}">⟳</button>
+    <button data-a="dup" title="${t().dup}" aria-label="${t().dup}">⧉</button>
+    <button data-a="up" title="${t().up}" aria-label="${t().up}" ${i===0?'disabled style="opacity:.4;cursor:not-allowed"':''}>↑</button>
+    <button data-a="down" title="${t().down}" aria-label="${t().down}" ${i===pages.length-1?'disabled style="opacity:.4;cursor:not-allowed"':''}>↓</button>
+    <button data-a="del" title="${t().del}" aria-label="${t().del}" ${pages.length<=1?'disabled style="opacity:.4;cursor:not-allowed"':''}>🗑</button></div></div>`);
+   if(p.rot)card.querySelector('.pnum').innerHTML=faN(p.src+1)+' · <bdi dir="ltr">'+p.rot+'°</bdi>';
    card.querySelector('img').src=p.thumb;
    card.querySelector('img').style.transform=`rotate(${p.rot}deg)`;
    card.onclick=e=>{if(e.target.tagName!=='BUTTON'){p.sel=!p.sel;draw();}};
@@ -133,7 +138,7 @@ async function organizer(body,tool){
      pages.push({src:i,rot:0,sel:false,thumb:c.toDataURL('image/jpeg',.7)});}
    if(tool.id==='pdf-reverse')pages.reverse();
    if(tool.id==='pdf-extract-odd-even')pages=pages.filter(p=>p.src%2===0);
-   bar.hidden=false;draw();st.set(faN(doc.numPages)+' '+t().pages+' · '+fmt(bytes.length));
+   bar.hidden=false;bar.style.display='';draw();st.set(faN(doc.numPages)+' '+t().pages+' · '+fmt(bytes.length));
   }catch(e){st.err(e);}});
 }
 /* ---------- Merge / interleave ---------- */
@@ -150,7 +155,7 @@ function mergeTool(body,interleave){body.innerHTML='';const st=statusEl(body);
   }catch(e){st.err(e);}});}
 /* ---------- Viewer / presentation / screenshot ---------- */
 function viewer(body,tool){body.innerHTML='';const st=statusEl(body);let doc=null,cur=0;
- const stage=el(`<div class="panel2" hidden><div class="stage"><canvas class="pv"></canvas></div>
+ const stage=el(`<div class="panel2" hidden style="display:none"><div class="stage"><canvas class="pv"></canvas></div>
   <div class="row wrap"><button class="chipbtn prev" type="button">‹ ${t().prev}</button>
   <span class="meta info"></span><button class="chipbtn next" type="button">${t().next} ›</button>
   <button class="secondary shot" type="button">⬇ PNG</button></div></div>`);
@@ -158,7 +163,10 @@ function viewer(body,tool){body.innerHTML='';const st=statusEl(body);let doc=nul
  async function show(){const c=await renderPage(doc,cur,tool.id==='pdf-screenshot'?2:1.4);
    const pv=stage.querySelector('.pv');pv.width=c.width;pv.height=c.height;
    pv.getContext('2d').drawImage(c,0,0);
-   stage.querySelector('.info').textContent=`${t().page} ${faN(cur+1)} / ${faN(doc.numPages)}`;}
+   stage.querySelector('.info').textContent=`${t().page} ${faN(cur+1)} / ${faN(doc.numPages)}`;
+   [['.prev',cur<=0],['.next',cur>=doc.numPages-1]].forEach(([q,off])=>{
+     const b=stage.querySelector(q);b.disabled=off;
+     b.style.opacity=off?'.45':'';b.style.cursor=off?'not-allowed':'';});}
  stage.querySelector('.prev').onclick=()=>{if(cur>0){cur--;show();}};
  stage.querySelector('.next').onclick=()=>{if(doc&&cur<doc.numPages-1){cur++;show();}};
  stage.querySelector('.shot').onclick=async()=>{try{
@@ -166,7 +174,7 @@ function viewer(body,tool){body.innerHTML='';const st=statusEl(body);let doc=nul
   }catch(e){st.err(e);}};
  dropzone(body,{},async files=>{try{st.set(t().working);
    doc=await openJs(new Uint8Array(await files[0].arrayBuffer()));cur=0;
-   stage.hidden=false;await show();st.set(faN(doc.numPages)+' '+t().pages);
+   stage.hidden=false;stage.style.display='';await show();st.set(faN(doc.numPages)+' '+t().pages);
   }catch(e){st.err(e);}});}
 /* ---------- Compress / flatten (re-render) ---------- */
 function compressTool(body,flatten){body.innerHTML='';const st=statusEl(body);
@@ -244,7 +252,7 @@ async function docText(bytes){const doc=await openJs(bytes);const pages=[];
  return pages;}
 function textTool(body,tool){body.innerHTML='';const st=statusEl(body);
  const out=el('<div class="out" hidden></div>');
- const btns=el(`<div class="row wrap" hidden><button class="secondary cp" type="button">${t().copy}</button>
+ const btns=el(`<div class="row wrap" hidden style="display:none"><button class="secondary cp" type="button">${t().copy}</button>
   <button class="secondary dl" type="button">⬇ ${t().download}</button></div>`);
  body.append(btns,out);let result='',ext='txt';
  btns.querySelector('.cp').onclick=()=>navigator.clipboard&&navigator.clipboard.writeText(result);
@@ -259,7 +267,7 @@ function textTool(body,tool){body.innerHTML='';const st=statusEl(body);
      const common=a.filter(x=>setB.has(x)).length;
      const sim=Math.round(200*common/Math.max(1,a.length+b.length));
      result=`${t().similar}: ${faN(sim)}%\n\n${t().onlyA}:\n${a.filter(x=>!setB.has(x)).slice(0,60).join('\n')}\n\n${t().onlyB}:\n${b.filter(x=>!setA.has(x)).slice(0,60).join('\n')}`;
-     out.hidden=false;out.textContent=result;btns.hidden=false;st.set(t().done);
+     out.hidden=false;out.textContent=result;btns.hidden=false;btns.style.display='';st.set(t().done);
     }catch(e){st.err(e);}});
    return;}
  dropzone(body,{},async files=>{try{st.set(t().working);
@@ -271,7 +279,7 @@ function textTool(body,tool){body.innerHTML='';const st=statusEl(body);
      const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;');
      result=`<!DOCTYPE html><html lang="${L}" dir="${L==='fa'?'rtl':'ltr'}"><head><meta charset="utf-8"><title>Anjamino</title><style>body{font-family:Tahoma,sans-serif;max-width:760px;margin:32px auto;padding:0 16px;line-height:1.9}section{border-bottom:1px solid #ddd;padding:16px 0;white-space:pre-wrap}</style></head><body>${pages.map(p=>`<section>${esc(p)}</section>`).join('')}</body></html>`;}
    else result=pages.map((p,i)=>`— ${t().page} ${faN(i+1)} —\n${p}`).join('\n\n');
-   out.hidden=false;out.textContent=result;btns.hidden=false;st.set(t().done);
+   out.hidden=false;out.textContent=result;btns.hidden=false;btns.style.display='';st.set(t().done);
   }catch(e){st.err(e);}});}
 /* ---------- Stamps: watermark / numbers / header-footer / date / bates ---------- */
 function stampTool(body,tool){body.innerHTML='';const st=statusEl(body);
@@ -321,7 +329,7 @@ function drawTool(body,tool){body.innerHTML='';const st=statusEl(body);
  const sig=el(`<div class="panel2" ${isSign?'':'hidden'}><canvas class="sigpad"></canvas>
   <div class="row wrap"><button class="chipbtn sigclear" type="button">${t().clear}</button>
   <label>${t().color}<input type="color" class="sigcol" value="#1a2a8a"></label></div></div>`);
- const stage=el(`<div class="panel2" hidden><div class="stage"><div class="canvaswrap">
+ const stage=el(`<div class="panel2" hidden style="display:none"><div class="stage"><div class="canvaswrap">
    <canvas class="pv"></canvas><canvas class="overlay"></canvas></div></div>
   <div class="row wrap"><button class="chipbtn prev" type="button">‹ ${t().prev}</button>
   <span class="meta info"></span><button class="chipbtn next" type="button">${t().next} ›</button>
@@ -345,7 +353,10 @@ function drawTool(body,tool){body.innerHTML='';const st=statusEl(body);
    pv.getContext('2d').drawImage(pageCanvas,0,0);
    ov.width=pv.width;ov.height=pv.height;ox.clearRect(0,0,ov.width,ov.height);
    boxes=[];placed=null;
-   stage.querySelector('.info').textContent=`${t().page} ${faN(cur+1)} / ${faN(docJs.numPages)}`;}
+   stage.querySelector('.info').textContent=`${t().page} ${faN(cur+1)} / ${faN(docJs.numPages)}`;
+   [['.prev',cur<=0],['.next',cur>=docJs.numPages-1]].forEach(([q,off])=>{
+     const b=stage.querySelector(q);b.disabled=off;
+     b.style.opacity=off?'.45':'';b.style.cursor=off?'not-allowed':'';});}
  stage.querySelector('.prev').onclick=()=>{if(cur>0){cur--;show();}};
  stage.querySelector('.next').onclick=()=>{if(docJs&&cur<docJs.numPages-1){cur++;show();}};
  stage.querySelector('.clr').onclick=()=>{ox.clearRect(0,0,ov.width,ov.height);boxes=[];placed=null;};
@@ -390,7 +401,7 @@ function drawTool(body,tool){body.innerHTML='';const st=statusEl(body);
   }catch(e){st.err(e);}};
  dropzone(body,{},async files=>{try{st.set(t().working);
    bytes=new Uint8Array(await files[0].arrayBuffer());
-   docJs=await openJs(bytes);cur=0;stage.hidden=false;await show();
+   docJs=await openJs(bytes);cur=0;stage.hidden=false;stage.style.display='';await show();
    st.set(faN(docJs.numPages)+' '+t().pages);
   }catch(e){st.err(e);}});}
 /* ---------- Inspect / metadata ---------- */

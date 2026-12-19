@@ -55,7 +55,7 @@ function railBtns(items,active){return items.map(([id,ico,label])=>`<button clas
 function seg(items,val,name){return `<div class="jk-seg" ${name?`data-segname="${name}"`:''}>${items.map(([v,l])=>`<button data-seg="${v}" class="${String(v)===String(val)?'on':''}">${esc(l)}</button>`).join('')}</div>`;}
 function bindSeg(root,fn,name){const scope=name?$(root,`[data-segname="${name}"]`):root;if(!scope)return;
  $$(scope,'[data-seg]').forEach(b=>b.onclick=()=>{$$(scope,'[data-seg]').forEach(x=>x.classList.toggle('on',x===b));fn(b.dataset.seg);});}
-function slider(label,min,max,val,unit,key){return `<label class="jk-field"><span>${esc(label)} <b data-val>${val}${unit||''}</b></span><input type="range" min="${min}" max="${max}" value="${val}" data-slider="${key||esc(label)}"></label>`;}
+function slider(label,min,max,val,unit,key){return `<label class="jk-field"><span>${esc(label)} <b data-val dir="ltr">${val}${unit||''}</b></span><input type="range" min="${min}" max="${max}" value="${val}" data-slider="${key||esc(label)}"><span dir="ltr" style="display:flex;justify-content:space-between;font-size:11px;opacity:.65"><span>${min}${unit||''}</span><span>${max}${unit||''}</span></span></label>`;}
 function bindSliders(root,fn){$$(root,'[data-slider]').forEach(s=>s.oninput=()=>{const b=s.closest('.jk-field').querySelector('[data-val]');if(b)b.textContent=s.value+(b.textContent.replace(/^-?[\d.]+/,''));fn(s.dataset.slider,+s.value);});}
 const check=(key,label,on)=>`<label class="jk-check"><input type="checkbox" data-check="${key}"${on?' checked':''}> ${esc(label)}</label>`;
 const field=(key,label,val,type)=>`<label class="jk-field"><span>${esc(label)}</span><input class="jk-input" data-field="${key}" type="${type||'text'}" value="${esc(val==null?'':val)}" dir="auto"></label>`;
@@ -760,7 +760,7 @@ function passwordGen(body,tool){
  const ui=genShell(body,tool,fa('رمز قوی تصادفی با برآورد آنتروپی.','Strong random passwords with an entropy estimate.'),
   `${slider(fa('طول','Length'),6,64,20,'','len')}
    ${slider(fa('تعداد','Count'),1,20,5,'','count')}
-   ${check('lower','a–z',true)}${check('upper','A–Z',true)}${check('digits','0–9',true)}
+   ${check('lower',fa('حروف کوچک','Lowercase')+' a-z',true)}${check('upper',fa('حروف بزرگ','Uppercase')+' A-Z',true)}${check('digits',fa('عددها','Digits')+' 0-9',true)}
    ${check('symbols',fa('نمادها','Symbols')+' !@#$…',true)}
    ${check('noambig',fa('حذف شبیه‌ها (l, 1, O, 0)','Exclude look-alikes (l, 1, O, 0)'),false)}
    <button class="jk-btn block primary" data-gen>🎲 ${t().again}</button>`,

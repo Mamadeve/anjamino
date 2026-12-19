@@ -79,12 +79,13 @@ function dropzone(body,multiple,onFiles,accept){
  ['dragover','dragleave','drop'].forEach(ev=>z.addEventListener(ev,e=>{e.preventDefault();e.stopPropagation();z.classList.toggle('over',ev==='dragover');if(ev==='drop')run([...e.dataTransfer.files]);}));
  return z;}
 function exportBar(body,getCanvas,name){
- const bar=el(`<div class="exportbar"><select class="fmt"><option value="image/png">PNG</option><option value="image/jpeg">JPG</option><option value="image/webp">WebP</option></select><label>${t().quality} <span class="qv">90</span>%<input type="range" class="q" min="10" max="100" value="90"></label><button class="primary dl" type="button">⬇ ${t().download}</button><span class="meta sz"></span><p class="meta pngnote" hidden>${t().pngNote}</p></div>`);
+ const bar=el(`<div class="exportbar"><select class="fmt"><option value="image/png">PNG</option><option value="image/jpeg">JPG</option><option value="image/webp">WebP</option></select><label>${t().quality} <span class="qv">90</span>%<input type="range" class="q" min="10" max="100" value="90"></label><button class="primary dl" type="button">⬇ ${t().download}</button><span class="meta sz"></span><p class="meta pngnote" hidden style="display:none;margin:0">${t().pngNote}</p></div>`);
  body.appendChild(bar);
  const q=bar.querySelector('.q'),fmtS=bar.querySelector('.fmt'),sz=bar.querySelector('.sz');
  let seq=0;
  const upd=async()=>{const mine=++seq;bar.querySelector('.qv').textContent=q.value;
-   bar.querySelector('.pngnote').hidden=fmtS.value!=='image/png';
+   const pn=bar.querySelector('.pngnote');
+   pn.hidden=fmtS.value!=='image/png';pn.style.display=pn.hidden?'none':'';
    q.disabled=fmtS.value==='image/png';
    const c=getCanvas();if(!c){sz.textContent=t().pick;return;}
    try{const b=await toBlob(c,fmtS.value,q.value/100);if(mine!==seq)return;
@@ -567,35 +568,45 @@ function screenshotStudio(body,framePreset){
 /* ---------- Compressor / converter / resizer (batch) ---------- */
 function batchTool(body,mode,fmtPreset){
  let results=[],files=[],urls=[],seq=0;
- const ctl=el(`<div class="panel2"><div class="row">
+ const auto=L==='fa'?'خودکار':'Auto';
+ const ctl=el(`<div class="panel2">
+   <!-- Related grid lives in app.js (12 cards); at 5 columns it leaves an
+        orphan row. This style is mounted only with this tool and removed
+        with it, forcing column counts that divide 12. -->
+   <style>#related .grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+   @media(max-width:900px){#related .grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+   @media(max-width:560px){#related .grid{grid-template-columns:repeat(2,minmax(0,1fr))}}</style>
+   <div class="row">
    <label>${t().format} <select class="fmt"><option value="image/jpeg">JPG</option><option value="image/png">PNG</option><option value="image/webp" ${mode==='compress'?'selected':''}>WebP</option></select></label>
-   <label>${t().width} <input type="number" class="w" value="0"></label>
-   <label>${t().height} <input type="number" class="h" value="0"></label>
+   <label>${t().width} <input type="number" class="w" min="1" inputmode="numeric" dir="ltr" placeholder="${auto}"></label>
+   <label>${t().height} <input type="number" class="h" min="1" inputmode="numeric" dir="ltr" placeholder="${auto}"></label>
    <label style="flex:0 1 auto;min-width:0;flex-direction:row;align-items:center;gap:7px;align-self:center;padding:10px 12px;border:1px solid var(--edge);border-radius:var(--r);background:var(--surface);cursor:pointer;white-space:nowrap"><input type="checkbox" class="lock" checked style="width:18px;height:18px;flex:none;margin:0;accent-color:var(--ink,#2a2723);cursor:pointer"> ${t().lock}</label>
    <label>${t().percent} <input type="number" class="pc" value="100"></label></div>
    ${slider(t().quality,5,100,mode==='compress'?72:90)}
-   <p class="meta pngnote" hidden>${t().pngNote} <button class="secondary usewebp" type="button">${t().useWebp}</button></p>
-   <p class="meta status" hidden></p>
+   <p class="meta pngnote" hidden style="display:none;margin:0">${t().pngNote} <button class="secondary usewebp" type="button">${t().useWebp}</button></p>
+   <p class="meta status" hidden style="display:none;margin:0"></p>
    <div class="compare" hidden style="display:none"><div><span class="blab" style="max-width:calc(100% - 16px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${t().before}</span><img class="bimg" alt="" style="display:block;max-width:100%;height:auto" onerror="this.style.display='none'" onload="this.style.display='block'"></div><div><span class="alab" style="max-width:calc(100% - 16px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${t().after}</span><img class="aimg" alt="" style="display:block;max-width:100%;height:auto" onerror="this.style.display='none'" onload="this.style.display='block'"></div></div>
    <div class="filelist"></div>
-   <button class="primary zipall" type="button" hidden>⬇ ${t().zipAll}</button></div>`);
+   <button class="primary zipall" type="button" hidden style="display:none">⬇ ${t().zipAll}</button></div>`);
  body.appendChild(ctl);
  if(fmtPreset)ctl.querySelector('.fmt').value=fmtPreset;
  const q=ctl.querySelector('input[type=range]'),status=ctl.querySelector('.status');
- const setStatus=m=>{status.hidden=!m;status.textContent=m||'';};
+ const setStatus=m=>{status.hidden=!m;status.style.display=m?'':'none';status.textContent=m||'';};
  const syncPng=()=>{const png=ctl.querySelector('.fmt').value==='image/png';
-   ctl.querySelector('.pngnote').hidden=!png;q.disabled=png;};
+   const note=ctl.querySelector('.pngnote');note.hidden=!png;note.style.display=png?'':'none';q.disabled=png;};
  ctl.querySelector('.usewebp').onclick=()=>{ctl.querySelector('.fmt').value='image/webp';syncPng();run();};
  async function run(){if(!files.length)return;const mine=++seq;
   urls.forEach(u=>URL.revokeObjectURL(u));urls=[];results=[];
   const list=ctl.querySelector('.filelist');list.innerHTML='';
   const cmp0=ctl.querySelector('.compare');cmp0.hidden=true;cmp0.style.display='none';
   cmp0.querySelectorAll('img').forEach(i=>i.removeAttribute('src'));
-  ctl.querySelector('.zipall').hidden=true;syncPng();setStatus(t().working);
+  const zb0=ctl.querySelector('.zipall');zb0.hidden=true;zb0.style.display='none';syncPng();setStatus(t().working);
   const fmtS=ctl.querySelector('.fmt').value;
   for(const f of files){
    try{
     const img=await loadFile(f);if(mine!==seq)return;
+    if(f===files[0]){ctl.querySelector('.w').placeholder=img.naturalWidth;
+      ctl.querySelector('.h').placeholder=img.naturalHeight;}
     let w=img.naturalWidth,h=img.naturalHeight;
     const pc=+ctl.querySelector('.pc').value||100;w*=pc/100;h*=pc/100;
     const tw=+ctl.querySelector('.w').value,th=+ctl.querySelector('.h').value;
@@ -623,7 +634,7 @@ function batchTool(body,mode,fmtPreset){
   if(mine!==seq)return;
   setStatus(results.length?t().done+' · '+results.length+' '+t().files:'⚠️ '+t().errLoad);
   const zipBtn=ctl.querySelector('.zipall');
-  zipBtn.hidden=results.length<2;
+  zipBtn.hidden=results.length<2;zipBtn.style.display=results.length<2?'none':'';
   zipBtn.textContent=`⬇ ${t().zipAll} (${results.length})`;}
  const runSoon=debounce(run,260);
  q.oninput=()=>{q.closest('.ctl').querySelector('b').textContent=q.value;runSoon();};
@@ -917,7 +928,7 @@ function gifTool(body){
  const ctl=el(`<div class="panel2"><p class="meta">${t().gif}</p>
   <div class="row"><label>${L==='fa'?'فاصله هر فریم (میلی‌ثانیه)':'Frame delay (ms)'} <input type="number" class="delay" value="500" min="50" max="5000" step="50"></label></div>
   <div class="stage"><canvas class="prev"></canvas></div>
-  <p class="meta status" hidden></p>
+  <p class="meta status" hidden style="display:none;margin:0"></p>
   <button class="primary act" type="button" hidden>⬇ GIF</button></div>`);
  body.appendChild(ctl);
  const status=ctl.querySelector('.status'),act=ctl.querySelector('.act');
@@ -931,7 +942,7 @@ function gifTool(body){
     return{width:W,height:H,data:x.getImageData(0,0,W,H).data};});
   const prev=ctl.querySelector('.prev');prev.width=W;prev.height=H;
   prev.getContext('2d').drawImage(imgCanvas(imgs[0],W,H),0,0);
-  status.hidden=false;
+  status.hidden=false;status.style.display='';
   status.textContent=frames.length+' '+t().files+' · '+W+'×'+H;
   act.hidden=false;
   act.onclick=()=>{try{

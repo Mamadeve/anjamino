@@ -43,8 +43,8 @@ function bindDrop(root,onFiles,multi){const d=$(root,'[data-drop]');if(!d)return
 function railBtns(items,active){return items.map(([id,ico,label])=>`<button class="jk-railbtn ${id===active?'on':''}" data-rail="${id}" title="${esc(label)}">${ico}<small>${esc(label)}</small></button>`).join('');}
 function seg(items,val){return `<div class="jk-seg">${items.map(([v,l])=>`<button data-seg="${v}" class="${v===val?'on':''}">${esc(l)}</button>`).join('')}</div>`;}
 function bindSeg(root,fn){$$(root,'[data-seg]').forEach(b=>b.onclick=()=>{$$(root,'[data-seg]').forEach(x=>x.classList.toggle('on',x===b));fn(b.dataset.seg);});}
-function slider(label,min,max,val,unit){return `<label class="jk-field"><span>${esc(label)} <b data-val>${val}${unit||''}</b></span><input type="range" min="${min}" max="${max}" value="${val}" data-slider="${esc(label)}"></label>`;}
-function bindSliders(root,fn){$$(root,'[data-slider]').forEach(s=>s.oninput=()=>{const b=s.closest('.jk-field').querySelector('[data-val]');if(b)b.textContent=s.value+(b.textContent.replace(/^-?[\d.]+/,''));fn(s.dataset.slider,+s.value);});}
+function slider(label,min,max,val,unit){return `<label class="jk-field"><span>${esc(label)} <b data-val><bdi dir="ltr">${val}${unit||''}</bdi></b></span><input type="range" min="${min}" max="${max}" value="${val}" data-slider="${esc(label)}"></label>`;}
+function bindSliders(root,fn){$$(root,'[data-slider]').forEach(s=>s.oninput=()=>{const b=s.closest('.jk-field').querySelector('[data-val] bdi');if(b)b.textContent=s.value+(b.textContent.replace(/^-?[\d.]+/,''));fn(s.dataset.slider,+s.value);});}
 
 /* ================= CSV Studio ================= */
 function parseCSV(text,delim){const rows=[];let row=[],cur='',q=false;
@@ -469,7 +469,18 @@ function audioTrimmer(body,tool){
 /* ================= Invoice Generator ================= */
 function invoiceGen(body,tool){
  let items=[{d:fa('خدمات طراحی','Design services'),q:1,p:5000000},{d:fa('پشتیبانی','Support'),q:2,p:750000}];
- const saved=JSON.parse(localStorage.getItem('anjamino:invoice')||'{}');
+ let saved={};try{saved=JSON.parse(localStorage.getItem('anjamino:invoice')||'{}');}catch(e){}
+ if(Array.isArray(saved.items)&&saved.items.length)items=saved.items;
+ /* Jalali today in fa (native date input would show Gregorian + empty);
+    ISO today in en. Saved date wins when present. */
+ const jalaliToday=()=>{try{const parts=new Intl.DateTimeFormat('fa-IR-u-ca-persian',
+    {year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());
+   const g=k=>(parts.find(x=>x.type===k)||{}).value||'';
+   return `${g('year')}/${g('month')}/${g('day')}`;}catch(e){return '';}};
+ const isoToday=()=>{const d=new Date(),z=n=>String(n).padStart(2,'0');
+   return `${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())}`;};
+ const dateVal=saved.date||(L==='fa'?jalaliToday():isoToday());
+ const numStyle='width:100%;min-width:0;box-sizing:border-box';
  const ui=shell(body,tool,fa('کسب‌وکار','Business'),fa('جزئیات خودت و مشتری رو بنویس، ردیف‌ها رو اضافه کن؛ مالیات و مانده زنده حساب می‌شن.','Fill in your and your client’s details, add line items; taxes and balance update as you type.'),
   railBtns([['edit','✎',fa('ویرایش','Edit')],['preview','👁',fa('پیش‌نمایش','Preview')],['saved','🗂',fa('ذخیره‌شده‌ها','Saved')]],'edit'),
   `<h3>${fa('قالب','Template')}</h3>${seg([['classic',fa('کلاسیک','Classic')],['modern',fa('مدرن','Modern')],['minimal',fa('مینیمال','Minimal')]],'classic')}
@@ -479,60 +490,109 @@ function invoiceGen(body,tool){
      <option value="EUR">EUR</option><option value="INR">INR</option></select></label>
    <label class="jk-check"><input type="checkbox" data-stamp> ${fa('مهر پرداخت‌شده','Paid stamp')}</label>
    <button class="jk-btn block" data-print>🖨 ${fa('چاپ / PDF','Print / PDF')}</button>`,
-  `<div class="jk-invoice" data-inv>
-    <div class="jk-inv-head"><div><input class="jk-input big" data-from placeholder="${fa('نام کسب‌وکار تو','Your business')}" value="${esc(saved.from||'Anjamino')}">
-     <input class="jk-input" data-from2 placeholder="${fa('نشانی و شناسه مالیاتی','Address & tax ID')}"></div>
-     <div class="jk-inv-title">${fa('فاکتور','INVOICE')}<input class="jk-input" data-num value="INV-001"></div></div>
-    <div class="jk-grid2"><label class="jk-field"><span>${fa('مشتری','Client')}</span><input class="jk-input" data-client value="${esc(saved.client||'')}"></label>
-     <label class="jk-field"><span>${fa('تاریخ','Date')}</span><input class="jk-input" data-date type="date"></label></div>
-    <table class="jk-table"><thead><tr><th>${fa('شرح','Description')}</th><th>${fa('تعداد','Qty')}</th><th>${fa('قیمت','Price')}</th><th>${fa('مبلغ','Amount')}</th><th></th></tr></thead>
-     <tbody data-items></tbody></table>
-    <button class="jk-btn ghost" data-add>+ ${fa('ردیف تازه','Add item')}</button>
-    <div class="jk-totals">
-     <label>${fa('تخفیف ٪','Discount %')} <input class="jk-input" data-disc type="number" value="0"></label>
-     <label>${fa('مالیات ٪','Tax %')} <input class="jk-input" data-tax type="number" value="10"></label>
-     <label>${fa('حمل','Shipping')} <input class="jk-input" data-ship type="number" value="0"></label>
-     <label>${fa('پرداخت‌شده','Amount paid')} <input class="jk-input" data-paid type="number" value="0"></label>
+  `<div class="jk-card" data-savedbox hidden style="display:none;flex-direction:column;align-items:stretch"></div>
+   <div class="jk-invoice" data-inv style="box-sizing:border-box;max-width:100%;overflow:hidden">
+    <div class="jk-inv-head" style="align-items:flex-start">
+     <div style="flex:1 1 220px;min-width:0"><input class="jk-input big" data-from placeholder="${fa('نام کسب‌وکار تو','Your business')}" value="${esc(saved.from||'Anjamino')}">
+     <input class="jk-input" data-from2 placeholder="${fa('نشانی و شناسه مالیاتی','Address & tax ID')}" value="${esc(saved.from2||'')}" style="margin-top:8px"></div>
+     <div class="jk-inv-title" style="flex:0 1 220px;min-width:0">${fa('فاکتور','INVOICE')}<input class="jk-input" data-num dir="ltr" value="${esc(saved.num||'INV-001')}" style="margin-top:8px;font-size:16px"></div></div>
+    <div class="jk-grid2" style="grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr))"><label class="jk-field"><span>${fa('مشتری','Client')}</span><input class="jk-input" data-client value="${esc(saved.client||'')}"></label>
+     <label class="jk-field"><span>${fa('تاریخ','Date')}</span><input class="jk-input" data-date ${L==='fa'?'type="text" inputmode="numeric"':'type="date"'} value="${esc(dateVal)}"></label></div>
+    <div style="overflow-x:auto;max-width:100%"><table class="jk-table" style="table-layout:fixed;min-width:520px">
+     <colgroup><col style="width:34%"><col style="width:13%"><col style="width:24%"><col style="width:21%"><col style="width:8%"></colgroup>
+     <thead><tr><th>${fa('شرح','Description')}</th><th>${fa('تعداد','Qty')}</th><th>${fa('قیمت','Price')}</th><th>${fa('مبلغ','Amount')}</th><th></th></tr></thead>
+     <tbody data-items></tbody></table></div>
+    <button class="jk-btn ghost" data-add style="margin-top:10px">+ ${fa('ردیف تازه','Add item')}</button>
+    <div class="jk-totals" style="width:min(360px,100%)">
+     <label data-totrow>${fa('تخفیف ٪','Discount %')} <input class="jk-input" data-disc type="number" dir="ltr" value="0" style="width:min(150px,52%);min-width:0"></label>
+     <label data-totrow>${fa('مالیات ٪','Tax %')} <input class="jk-input" data-tax type="number" dir="ltr" value="10" style="width:min(150px,52%);min-width:0"></label>
+     <label data-totrow>${fa('حمل','Shipping')} <input class="jk-input" data-ship type="number" dir="ltr" value="0" style="width:min(150px,52%);min-width:0"></label>
+     <label data-totrow>${fa('پرداخت‌شده','Amount paid')} <input class="jk-input" data-paid type="number" dir="ltr" value="0" style="width:min(150px,52%);min-width:0"></label>
      <div data-total></div></div>
-    <textarea class="jk-area" data-notes rows="2" placeholder="${fa('یادداشت و شرایط پرداخت','Notes & payment terms')}"></textarea>
+    <textarea class="jk-area" data-notes rows="2" placeholder="${fa('یادداشت و شرایط پرداخت','Notes & payment terms')}">${esc(saved.notes||'')}</textarea>
     <div class="jk-stamp" data-stampel hidden>PAID</div></div>`);
  const fmt=n=>Math.round(n).toLocaleString(L==='fa'?'fa-IR':'en-US');
- function render(){const cur=$(body,'[data-cur]').value;
-  $(body,'[data-items]').innerHTML=items.map((it,i)=>`<tr>
-   <td><input class="jk-input" data-d="${i}" value="${esc(it.d)}"></td>
-   <td><input class="jk-input num" data-q="${i}" type="number" value="${it.q}"></td>
-   <td><input class="jk-input num" data-p="${i}" type="number" value="${it.p}"></td>
-   <td>${fmt(it.q*it.p)}</td><td><button class="jk-btn ghost" data-del="${i}">✕</button></td></tr>`).join('');
+ function renderTotals(){const cur=$(body,'[data-cur]').value;
   const sub=items.reduce((a,it)=>a+it.q*it.p,0);
   const disc=sub*(+$(body,'[data-disc]').value||0)/100;
   const tax=(sub-disc)*(+$(body,'[data-tax]').value||0)/100;
   const total=sub-disc+tax+(+$(body,'[data-ship]').value||0);
   const due=total-(+$(body,'[data-paid]').value||0);
+  const row=(label,val,grand)=>`<div${grand?' class="grand"':''}><span>${label}</span><b style="white-space:nowrap"><bdi dir="ltr">${val}</bdi></b></div>`;
   $(body,'[data-total]').innerHTML=
-   `<div><span>${fa('جمع جزء','Subtotal')}</span><b>${fmt(sub)} ${cur}</b></div>
-    <div><span>${fa('تخفیف','Discount')}</span><b>−${fmt(disc)}</b></div>
-    <div><span>${fa('مالیات','Tax')}</span><b>${fmt(tax)}</b></div>
-    <div class="grand"><span>${fa('جمع کل','Total')}</span><b>${fmt(total)} ${cur}</b></div>
-    <div><span>${fa('مانده','Balance due')}</span><b>${fmt(due)} ${cur}</b></div>`;
+   row(fa('جمع جزء','Subtotal'),`${fmt(sub)} ${cur}`)+
+   row(fa('تخفیف','Discount'),`−${fmt(disc)}`)+
+   row(fa('مالیات','Tax'),fmt(tax))+
+   row(fa('جمع کل','Total'),`${fmt(total)} ${cur}`,true)+
+   row(fa('مانده','Balance due'),`${fmt(due)} ${cur}`);
   $(body,'[data-inv]').style.setProperty('--accent2',$(body,'[data-accent]').value);
   $(body,'[data-stampel]').hidden=!$(body,'[data-stamp]').checked;
-  ui.status(`${fa('جمع کل','Total')} ${fmt(total)} ${cur}`);
+  ui.status(`${fa('جمع کل','Total')} ${fmt(total)} ${cur}`);}
+ function renderItems(){
+  $(body,'[data-items]').innerHTML=items.map((it,i)=>`<tr>
+   <td style="white-space:normal"><input class="jk-input" data-d="${i}" value="${esc(it.d)}" style="${numStyle}"></td>
+   <td><input class="jk-input num" data-q="${i}" type="number" dir="ltr" value="${it.q}" style="${numStyle}"></td>
+   <td><input class="jk-input num" data-p="${i}" type="number" dir="ltr" value="${it.p}" style="${numStyle}"></td>
+   <td data-amt="${i}" style="white-space:normal;word-break:break-word;font-variant-numeric:tabular-nums"><bdi dir="ltr">${fmt(it.q*it.p)}</bdi></td>
+   <td><button class="jk-btn ghost" data-del="${i}" aria-label="${fa('حذف ردیف','Delete row')}">✕</button></td></tr>`).join('');
+  /* Typing qty/price must not re-render the row (that dropped focus and
+     clipped the price mid-edit); update amount + totals in place. */
   $$(body,'[data-d]').forEach(e=>e.oninput=()=>items[+e.dataset.d].d=e.value);
-  $$(body,'[data-q]').forEach(e=>e.oninput=()=>{items[+e.dataset.q].q=+e.value||0;render();});
-  $$(body,'[data-p]').forEach(e=>e.oninput=()=>{items[+e.dataset.p].p=+e.value||0;render();});
-  $$(body,'[data-del]').forEach(e=>e.onclick=()=>{items.splice(+e.dataset.del,1);render();});}
- $(body,'[data-add]').onclick=()=>{items.push({d:'',q:1,p:0});render();};
+  const upd=i=>{const c=$(body,`[data-amt="${i}"]`);
+    if(c)c.innerHTML=`<bdi dir="ltr">${fmt(items[i].q*items[i].p)}</bdi>`;renderTotals();};
+  $$(body,'[data-q]').forEach(e=>e.oninput=()=>{items[+e.dataset.q].q=+e.value||0;upd(+e.dataset.q);});
+  $$(body,'[data-p]').forEach(e=>e.oninput=()=>{items[+e.dataset.p].p=+e.value||0;upd(+e.dataset.p);});
+  $$(body,'[data-del]').forEach(e=>e.onclick=()=>{items.splice(+e.dataset.del,1);renderItems();renderTotals();});
+  applyTab();}
+ $(body,'[data-add]').onclick=()=>{items.push({d:'',q:1,p:0});renderItems();renderTotals();};
  ['[data-disc]','[data-tax]','[data-ship]','[data-paid]','[data-cur]','[data-accent]','[data-stamp]']
-  .forEach(s=>$(body,s).oninput=render);
+  .forEach(s=>$(body,s).oninput=renderTotals);
  bindSeg(body,v=>{$(body,'[data-inv]').dataset.tpl=v;});
- const print=()=>{const w=window.open('','_blank');
-   w.document.write(`<html dir="${L==='fa'?'rtl':'ltr'}"><head><title>Invoice</title><style>body{font-family:system-ui;padding:32px}table{width:100%;border-collapse:collapse}td,th{border-bottom:1px solid #ddd;padding:8px}input,textarea,button{border:0;font:inherit;background:none}</style></head><body>${$(body,'[data-inv]').innerHTML}<script>print()<\/script></body></html>`);
+ /* Rail tabs: edit / preview (read-only, editing affordances hidden) /
+    saved (restore point from localStorage). */
+ let tab='edit';
+ function applyTab(){const preview=tab==='preview';
+  $$(body,'[data-inv] input,[data-inv] textarea').forEach(e=>{
+    e.readOnly=preview;e.style.borderColor=preview?'transparent':'';
+    e.style.background=preview?'transparent':'';});
+  $(body,'[data-add]').style.display=preview?'none':'';
+  $$(body,'[data-del]').forEach(e=>e.style.display=preview?'none':'');
+  $$(body,'[data-totrow]').forEach(e=>e.style.display=preview?'none':'');
+  const box=$(body,'[data-savedbox]');
+  box.hidden=tab!=='saved';box.style.display=tab==='saved'?'flex':'none';
+  if(tab==='saved'){let sv=null;try{sv=JSON.parse(localStorage.getItem('anjamino:invoice')||'null');}catch(e){}
+    box.innerHTML=sv?`<b>${fa('فاکتور ذخیره‌شده','Saved invoice')}</b>
+      <span>${esc(sv.from||'')} · ${esc(sv.client||'—')} · ${esc(sv.date||'')} · ${(sv.items||[]).length} ${fa('ردیف','items')}</span>
+      <button class="jk-btn" data-restore>${fa('بازگردانی','Restore')}</button>`
+     :`<span>${fa('هنوز چیزی ذخیره نشده؛ اول «ذخیره» رو بزن.','Nothing saved yet — press Save first.')}</span>`;
+    const rb=$(box,'[data-restore]');
+    if(rb)rb.onclick=()=>{items=Array.isArray(sv.items)&&sv.items.length?sv.items:items;
+      $(body,'[data-from]').value=sv.from||'';$(body,'[data-client]').value=sv.client||'';
+      if(sv.date)$(body,'[data-date]').value=sv.date;
+      setTab('edit');renderItems();renderTotals();ui.status(t().done+' ✓');};}}
+ function setTab(v){tab=v;
+   $$(body,'[data-rail]').forEach(x=>x.classList.toggle('on',x.dataset.rail===v));
+   applyTab();}
+ $$(body,'[data-rail]').forEach(b=>b.onclick=()=>setTab(b.dataset.rail));
+ const print=()=>{const clone=$(body,'[data-inv]').cloneNode(true);
+   /* cloneNode copies attributes, not typed values: sync them, and drop
+      editing buttons, or print shows defaults/empty date. */
+   const src=$$(body,'[data-inv] input,[data-inv] textarea');
+   $$(clone,'input,textarea').forEach((e,i)=>{if(src[i]){e.setAttribute('value',src[i].value);
+       if(e.tagName==='TEXTAREA')e.textContent=src[i].value;}
+     e.removeAttribute('readonly');});
+   $$(clone,'[data-add],[data-del],[data-totrow]').forEach(e=>e.remove());
+   const w=window.open('','_blank');
+   if(!w){ui.status('✕ '+fa('پنجره چاپ باز نشد؛ پیش‌نمایش رو ببین.','Print window blocked; use Preview.'));return;}
+   w.document.write(`<html dir="${L==='fa'?'rtl':'ltr'}"><head><title>Invoice</title><style>body{font-family:system-ui;padding:32px}table{width:100%;border-collapse:collapse}td,th{border-bottom:1px solid #ddd;padding:8px}input,textarea,button{border:0;font:inherit;background:none}</style></head><body>${clone.innerHTML}<script>print()<\/script></body></html>`);
    w.document.close();};
  $(body,'[data-print]').onclick=print;ui.onExport(print);
  ui.onSave(()=>{localStorage.setItem('anjamino:invoice',JSON.stringify(
-   {from:$(body,'[data-from]').value,client:$(body,'[data-client]').value,items}));
+   {from:$(body,'[data-from]').value,from2:$(body,'[data-from2]').value,
+    num:$(body,'[data-num]').value,client:$(body,'[data-client]').value,
+    date:$(body,'[data-date]').value,notes:$(body,'[data-notes]').value,items}));
    ui.status(t().save+' ✓');});
- render();
+ renderItems();renderTotals();
 }
 
 /* ================= Screenshot Studio ================= */
@@ -604,36 +664,56 @@ function loadScript(src){return new Promise((res,rej)=>{if(document.querySelecto
  const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=rej;document.head.appendChild(s);});}
 async function pdfEditor(body,tool){
  const isStudio=tool.id==='pdf-studio';
- let bytes=null,name='document.pdf',pages=[],sel=0,annos={},mode='select',wm='';
+ let bytes=null,name='document.pdf',pages=[],sel=0,annos={},mode='select',wm='',pageCount=0;
  const ui=shell(body,tool,'PDF',isStudio
    ?fa('صفحه‌ها رو در شبکه بچین، بعد صفحه‌ای رو باز کن و متن، هایلایت، شکل، عکس یا امضا اضافه کن.','Arrange pages in the grid, then open a page to add text, highlights, shapes, an image or your signature.')
    :fa('ویرایش متن موجود جایگزینی دیداریه: کلمه‌های قدیمی پوشونده و متن تازه روش کشیده می‌شه. صفحه‌های سانسورشده تخت می‌شن.','Editing existing text is a visual replacement: old words are covered and new text drawn on top. Redacted pages are flattened.'),
-  railBtns([['select','➤',fa('انتخاب','Select')],['text','T',fa('متن','Text')],['highlight','🖍',fa('هایلایت','Highlight')],
+  railBtns([['select','➤',fa('انتخاب','Select')],['text','T',fa('متن','Text')],['highlight','🟨',fa('هایلایت','Highlight')],
    ['shape','▭',fa('شکل','Shape')],['sign','✍',fa('امضا','Sign')],['redact','⬛',fa('سانسور','Redact')],
-   ['pages','▦',fa('صفحه‌ها','Pages')],['watermark','💧',fa('واترمارک','Watermark')]],'select'),
+   ['pages','▦',fa('صفحه‌ها','Pages')],['watermark','Aa',fa('واترمارک','Watermark')]],'select'),
   `<div class="jk-grid2">
     <button class="jk-btn" data-op="rotate">⟳ ${fa('چرخش','Rotate')}</button>
     <button class="jk-btn" data-op="dup">⧉ ${fa('تکثیر','Duplicate')}</button>
     <button class="jk-btn" data-op="del">🗑 ${fa('حذف','Delete')}</button>
     <button class="jk-btn" data-op="blank">＋ ${fa('صفحه خالی','Blank page')}</button>
-    <button class="jk-btn" data-op="left">←</button><button class="jk-btn" data-op="right">→</button></div>
+    <button class="jk-btn" data-op="left" title="${fa('جابه‌جایی صفحه به قبل','Move page earlier')}"><bdi dir="ltr">←</bdi> ${fa('قبل','Earlier')}</button><button class="jk-btn" data-op="right" title="${fa('جابه‌جایی صفحه به بعد','Move page later')}">${fa('بعد','Later')} <bdi dir="ltr">→</bdi></button></div>
    <button class="jk-btn block" data-op="extract">${fa('استخراج صفحه انتخابی','Extract selected page')}</button>
    <label class="jk-field"><span>${fa('متن واترمارک','Watermark text')}</span><input class="jk-input" data-wm></label>
    ${slider(fa('اندازه واترمارک','Watermark size'),12,96,42,'')}
    ${slider(fa('زاویه واترمارک','Watermark angle'),-90,90,-30,'°')}
    ${slider(fa('شفافیت واترمارک','Watermark opacity'),5,100,25,'%')}
-   <p class="jk-hint">${fa('ابزار رو انتخاب کن و روی صفحه کلیک کن.','Pick a tool and click on the page.')}</p>`,
+   <p class="jk-hint" data-hint>${fa('اول یه PDF انتخاب کن؛ دکمه‌های صفحه بعدش فعال می‌شن.','Pick a PDF first; page actions enable after that.')}</p>`,
   `<div data-area>${dropHtml('application/pdf,.pdf',fa('PDF رو اینجا بنداز یا انتخاب کن','Drop a PDF here, or choose it'))}</div>
-   <div class="jk-pdfgrid" data-grid></div>
-   <div class="jk-pdfpage" data-page></div>`);
+   <div class="jk-pdfgrid" data-grid hidden style="display:none"></div>
+   <div class="jk-pdfpage" data-page hidden style="display:none"></div>`);
  let wmSize=42,wmAngle=-30,wmOpacity=25;
+ const dropIco=$(body,'.jk-drop-ico');if(dropIco)dropIco.textContent='📄';
+ function refreshOps(){const has=!!bytes;
+   $$(body,'[data-op]').forEach(b=>{const op=b.dataset.op;
+     b.disabled=!has||(op==='del'&&pageCount<=1)||(op==='left'&&sel<=0)
+       ||(op==='right'&&sel>=pageCount-1);
+     b.style.opacity=b.disabled?'.45':'';b.style.cursor=b.disabled?'not-allowed':'';
+     if(!has)b.title=fa('اول PDF رو انتخاب کن','Pick a PDF first');
+     else if(b.title===fa('اول PDF رو انتخاب کن','Pick a PDF first'))b.title='';});
+   $$(body,'[data-rail]').forEach(b=>{b.disabled=!has;
+     b.style.opacity=has?'':'.45';b.style.cursor=has?'':'not-allowed';});
+   ['export','save'].forEach(a=>{const b=$(body,`[data-act=${a}]`);
+     if(b){b.disabled=!has;b.style.opacity=has?'':'.45';
+       b.title=has?'':fa('اول PDF رو انتخاب کن','Pick a PDF first');}});
+   const hint=$(body,'[data-hint]');
+   if(hint)hint.textContent=has
+     ?fa('ابزار رو انتخاب کن و روی صفحه کلیک کن.','Pick a tool and click on the page.')
+     :fa('اول یه PDF انتخاب کن؛ دکمه‌های صفحه بعدش فعال می‌شن.','Pick a PDF first; page actions enable after that.');}
  async function libs(){await loadScript('vendor/pdf-lib.min.js');
    if(!window.pdfjsLib){const m=await import('./vendor/pdf.min.mjs');window.pdfjsLib=m;
      m.GlobalWorkerOptions.workerSrc='vendor/pdf.worker.min.mjs';}}
  async function render(){const grid=$(body,'[data-grid]'),pageEl=$(body,'[data-page]');
-  if(!bytes){grid.innerHTML='';pageEl.innerHTML='';return;}
+  if(!bytes){grid.innerHTML='';pageEl.innerHTML='';
+    grid.hidden=pageEl.hidden=true;grid.style.display=pageEl.style.display='none';
+    refreshOps();return;}
+  grid.hidden=pageEl.hidden=false;grid.style.display=pageEl.style.display='';
   await libs();const doc=await pdfjsLib.getDocument({data:bytes.slice()}).promise;
-  grid.innerHTML='';pages=[];
+  grid.innerHTML='';pages=[];pageCount=doc.numPages;
   for(let i=0;i<doc.numPages;i++){const pg=await doc.getPage(i+1);
     const vp=pg.getViewport({scale:.32});const cv=document.createElement('canvas');
     cv.width=vp.width;cv.height=vp.height;await pg.render({canvasContext:cv.getContext('2d'),viewport:vp}).promise;
@@ -656,6 +736,7 @@ async function pdfEditor(body,tool){
     let text='';
     if(mode==='text'||mode==='sign'){text=prompt(mode==='sign'?fa('امضا رو بنویس','Type your signature'):fa('متن','Text'));if(!text)return;}
     (annos[sel]=annos[sel]||[]).push({kind:mode,x,y,text});render();};
+  refreshOps();
   ui.status(`${name} · ${doc.numPages} ${fa('صفحه','pages')} · ${fa('صفحه','page')} ${sel+1}`);}
  bindDrop(body,async fs=>{bytes=new Uint8Array(await fs[0].arrayBuffer());name=fs[0].name;
    sel=0;annos={};$(body,'[data-area]').innerHTML='';render();},true);
@@ -663,7 +744,7 @@ async function pdfEditor(body,tool){
  bindSliders(body,(label,v)=>{if(label.includes('اندازه')||label.includes('size'))wmSize=v;
    else if(label.includes('زاویه')||label.includes('angle'))wmAngle=v;else wmOpacity=v;});
  $(body,'[data-wm]').oninput=e=>wm=e.target.value;
- async function mutate(fn){if(!bytes)return;await libs();
+ async function mutate(fn){if(!bytes){ui.status('✕ '+fa('اول PDF رو انتخاب کن','Pick a PDF first'));return;}await libs();
    const {PDFDocument,degrees,rgb,StandardFonts}=PDFLib;
    const doc=await PDFDocument.load(bytes.slice());await fn(doc,{degrees,rgb,StandardFonts});
    bytes=await doc.save();render();}
@@ -679,7 +760,7 @@ async function pdfEditor(body,tool){
      const[c]=await out.copyPages(doc,[sel]);out.addPage(c);
      dl(new Blob([await out.save()],{type:'application/pdf'}),name.replace(/\.pdf$/i,'')+'-page'+(sel+1)+'.pdf');
      throw new Error('extracted');}}).catch(e=>{if(e.message!=='extracted')ui.status('✕ '+e.message);}));
- async function exportPdf(){if(!bytes)return;await libs();
+ async function exportPdf(){if(!bytes){ui.status('✕ '+fa('اول PDF رو انتخاب کن','Pick a PDF first'));return;}await libs();
    const {PDFDocument,rgb,StandardFonts,degrees}=PDFLib;
    const doc=await PDFDocument.load(bytes.slice());
    const font=await doc.embedFont(StandardFonts.HelveticaBold);
@@ -693,7 +774,7 @@ async function pdfEditor(body,tool){
        color:rgb(.5,.5,.5),opacity:wmOpacity/100,rotate:degrees(wmAngle)});});
    dl(new Blob([await doc.save()],{type:'application/pdf'}),name.replace(/\.pdf$/i,'')+'-anjamino.pdf');
    ui.status(t().done+' ✓');}
- ui.onExport(exportPdf);ui.onSave(exportPdf);
+ ui.onExport(exportPdf);ui.onSave(exportPdf);refreshOps();
 }
 
 const RENDER={'csv-studio':csvStudio,'json-studio':jsonStudio,'markdown-editor':markdownEditor,

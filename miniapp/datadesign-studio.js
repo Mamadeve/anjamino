@@ -1524,7 +1524,7 @@ function jsonTool(body, tool, mode) {
         if (st.escapeUnicode)
           text = text.replace(/[\u0080-\uffff]/g,
             (c) => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'));
-        view.innerHTML = meta + `<pre class="dd-code" dir="ltr" style="max-height:420px">${esc(text)}</pre>`;
+        view.innerHTML = meta;
         out = { text, name: 'anjamino.json', type: 'application/json' };
         ui.status(bytes(new Blob([inp.value]).size) + ' → '
           + bytes(new Blob([text]).size));
@@ -1532,15 +1532,7 @@ function jsonTool(body, tool, mode) {
         const t = rowsFromJson(v, st.flatten);
         if (st.tab === 'tree') view.innerHTML = meta + treeHtml(v, st.search);
         else if (st.tab === 'table') view.innerHTML = tableHtml(t.head, t.rows, { index: true });
-        else if (st.tab === 'schema')
-          view.innerHTML = `<pre class="dd-code" dir="ltr" style="max-height:460px">${esc(schemaOut(v))}</pre>`;
-        else view.innerHTML = meta
-          + `<pre class="dd-code" dir="ltr" style="max-height:460px">${esc(
-            st.tab === 'yaml' ? toYaml(v) : st.tab === 'xml'
-            ? '<?xml version="1.0" encoding="UTF-8"?>\n' + toXml(v, 'root')
-            : st.tab === 'csv' ? toDelimited([t.head, ...t.rows], st.delim)
-            : st.tab === 'sql' ? toSql(t.head, t.rows, st.tableName, st.withCreate)
-            : pretty)}</pre>`;
+        else view.innerHTML = meta;
         out = st.tab === 'yaml' ? { text: toYaml(v), name: 'anjamino.yaml', type: 'text/yaml;charset=utf-8' }
           : st.tab === 'xml' ? { text: '<?xml version="1.0" encoding="UTF-8"?>\n' + toXml(v, 'root'),
               name: 'anjamino.xml', type: 'application/xml' }
@@ -1556,14 +1548,12 @@ function jsonTool(body, tool, mode) {
       setCode(body, out.text.length > 6000 ? out.text.slice(0, 6000) + '\n…' : out.text);
     } catch (e) {
       const infoErr = jsonErrorInfo(inp.value, e);
+      if (info) info.textContent = '';
       view.innerHTML = `<div class="jk-card"><span class="dd-bad">✕</span>
-        <span>${esc(infoErr.message)}</span></div>`
-        + statCards([[fmt(infoErr.line, 0), fa('خط', 'line')],
-            [fmt(infoErr.col, 0), fa('ستون', 'column')]])
+        <span>${esc(infoErr.message)} (${fa('خط', 'line')} ${fmt(infoErr.line, 0)}، ${fa('ستون', 'column')} ${fmt(infoErr.col, 0)})</span></div>`
         + `<pre class="dd-code" dir="ltr">${esc(infoErr.context)}</pre>`;
-      out = { text: infoErr.message + '\nline ' + infoErr.line + ', column ' + infoErr.col,
-        name: 'anjamino-error.txt' };
-      setCode(body, out.text);
+      out = { text: '', name: 'anjamino-error.txt' };
+      setCode(body, '');
       ui.status('✕ ' + fa('خطا در خط', 'Error at line') + ' ' + fmt(infoErr.line, 0)
         + ' · ' + fa('ستون', 'column') + ' ' + fmt(infoErr.col, 0));
     }
@@ -1700,7 +1690,7 @@ function bindCopyChips(root) {
 const swatchHtml = (hex, label) =>
   `<button class="dd-swatch" data-copy="${hex}" title="${fa('کپی', 'Copy')} ${hex}">
     <i style="background:${hex}"></i><b dir="ltr">${hex}</b>
-    ${label ? `<span>${esc(label)}</span>` : ''}</button>`;
+    ${label ? `<span dir="auto"><bdi>${esc(label)}</bdi></span>` : ''}</button>`;
 /* Generic generator page: controls (right) -> live preview (center) -> code. */
 function genTool(body, tool, opts) {
   const ui = shell(body, tool, fa('طراحی', 'Design'), opts.tip, opts.rail || '',

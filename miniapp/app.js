@@ -301,7 +301,7 @@ const I18N = {
     setTitle: 'تنظیمات', setSub: 'همه‌چیز فقط توی همین مرورگر ذخیره می‌شه؛ چیزی همگام یا ارسال نمی‌شه.',
     theme: 'تم', themeD: 'ظاهر انجامینو رو انتخاب کن.', light: 'روشن', dark: 'تیره', system: 'سیستم',
     recentFiles: 'فایل‌های اخیر', recentFilesD: 'نام و اندازه فایل‌های اخیر رو نگه دار.',
-    sidebar: 'نوار کناری', sidebarD: 'باز یا جمع‌شده به شکل آیکون.', expanded: 'باز',
+    sidebar: 'نوار کناری', sidebarD: 'باز یا جمع‌شده به شکل آیکون.', expanded: 'باز', collapsed: 'جمع‌شده', on: 'روشن', off: 'خاموش',
     clearHistory: 'پاک‌کردن تاریخچه ابزارها', localData: 'داده محلی',
     stored: (s) => `${s} توی این مرورگر ذخیره شده.`, erase: 'پاک‌کردن همه داده محلی',
     support: 'حمایت از انجامینو', coffee: '☕ کانال انجامینو',
@@ -354,7 +354,7 @@ const I18N = {
     setTitle: 'Settings', setSub: 'Everything here is stored in this browser only. Nothing is synced or sent anywhere.',
     theme: 'Theme', themeD: 'Choose how Anjamino looks.', light: 'Light', dark: 'Dark', system: 'System',
     recentFiles: 'Recent files', recentFilesD: 'Keep names and sizes of recent files.',
-    sidebar: 'Sidebar', sidebarD: 'Expanded or collapsed to icons.', expanded: 'Expanded',
+    sidebar: 'Sidebar', sidebarD: 'Expanded or collapsed to icons.', expanded: 'Expanded', collapsed: 'Collapsed', on: 'On', off: 'Off',
     clearHistory: 'Clear tool history', localData: 'Local data',
     stored: (s) => `${s} stored by this app in this browser.`, erase: 'Erase all local data',
     support: 'Support Anjamino', coffee: '☕ Anjamino channel',
@@ -709,7 +709,7 @@ const TB_ICON = {
   menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
   moon: '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>',
-  gear: '<circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1"/>',
+  gear: '<path d="M10.3 4.1a1.7 1.7 0 0 1 3.4 0l.3 1.7 1.6-.7a1.7 1.7 0 0 1 2.4 2.4l-.7 1.6 1.7.3a1.7 1.7 0 0 1 0 3.4l-1.7.3.7 1.6a1.7 1.7 0 0 1-2.4 2.4l-1.6-.7-.3 1.7a1.7 1.7 0 0 1-3.4 0l-.3-1.7-1.6.7a1.7 1.7 0 0 1-2.4-2.4l.7-1.6-1.7-.3a1.7 1.7 0 0 1 0-3.4l1.7-.3-.7-1.6a1.7 1.7 0 0 1 2.4-2.4l1.6.7z"/><circle cx="12" cy="12" r="3"/>',
 };
 const tbIcon = (n) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
   stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${TB_ICON[n]}</svg>`;
@@ -741,7 +741,7 @@ function renderTopbar() {
 }
 function renderFooter() {
   $('foot').innerHTML = `<div class="cols">
-    <span>🧰 <b>${t().brand}</b> · ${t().tag}</span>
+    <span>🧰 <b>${t().brand}</b>\u00A0· ${t().tag}</span>
     <a href="#/tools">${t().allTools}</a><a href="#/about">${t().about}</a>
     <a href="#/settings">${t().settings}</a>
     ${CATS.map((c) => `<a href="#/cat/${c.slug}">${esc(catLabel(c))}</a>`).join('')}
@@ -986,10 +986,10 @@ function viewHome() {
     ${section(t().cats, `<div class="catcards">${CATS.map((cat, i) => {
       const tools = catTools(cat);
       const most = (cat.featured || []).map(byId).filter(Boolean)
-        .map((x) => bdi(x.title)).join(' · ');
+        .map((x) => bdi(x.title)).join('\u00A0· '); /* NBSP: separator never leads a wrapped line */
       return `<button class="catcard" data-catlink="${cat.slug}" style="--cat:${cat.color};
         animation-delay:${Math.min(88, i * 8)}ms">
-        <span class="num">${faNum(String(i + 1).padStart(2, '0'))} / ${faNum(12)} · ${faNum(tools.length)} ${t().tools}</span>
+        <span class="num">${faNum(String(i + 1).padStart(2, '0'))} / ${faNum(12)}\u00A0· ${faNum(tools.length)} ${t().tools}</span>
         <h3>${cat.icon} ${esc(catLabel(cat))}</h3>
         <p>${lang === 'fa' ? cat.descFa : cat.descEn}</p>
         <div class="most">${most}</div></button>`;
@@ -1004,7 +1004,7 @@ function viewTools() {
   const glance = CATS.map((cat) => {
     const tools = catTools(cat);
     const most = (cat.featured || []).map(byId).filter(Boolean)
-      .map((x) => `<a href="#/tool/${x.id}">${bdi(x.title)}</a>`).join(' · ');
+      .map((x) => `<a href="#/tool/${x.id}">${bdi(x.title)}</a>`).join('\u00A0· ');
     return `<tr><td><a href="#/cat/${cat.slug}">${cat.icon} ${esc(catLabel(cat))}</a></td>
       <td>${faNum(tools.length)}</td><td>${lang === 'fa' ? cat.descFa : cat.descEn}</td>
       <td>${most}</td></tr>`;
@@ -1449,7 +1449,8 @@ function localBytes() {
     if (!k || !k.startsWith(NS)) continue;
     n += (k.length + (localStorage.getItem(k) || '').length) * 2;
   }
-  return n < 1024 ? `${faNum(n)} B` : `${faNum((n / 1024).toFixed(1))} KB`;
+  const size = n < 1024 ? `${faNum(n)} B` : `${faNum((n / 1024).toFixed(1))} KB`;
+  return `<bdi dir="ltr">${size}</bdi>`; /* unit stays after the number in RTL */
 }
 function viewSettings() {
   const themeCard = (key, label, bg) =>
@@ -1459,7 +1460,7 @@ function viewSettings() {
     <h1 style="font-size:32px;font-weight:800;letter-spacing:-.03em;margin:6px 0 4px">${t().setTitle}</h1>
     <p style="color:var(--ink-3);font-weight:650;margin:0 0 22px">${t().setSub}</p>
     <div class="setrow account-card"><div class="avatar" aria-hidden="true">${esc((ACCOUNT.name || '🧰').trim().charAt(0) || '🧰')}</div>
-      <div class="grow"><h3>${bdi(ACCOUNT.name)}</h3><p>${ACCOUNT.guest ? t().guestAccount : t().account} · ${t().accountDb}</p>
+      <div class="grow"><h3>${bdi(ACCOUNT.name)}</h3><p>${ACCOUNT.guest ? t().guestAccount : t().account}\u00A0· ${t().accountDb}</p>
       <p class="account-meta"><span>${t().username}: <bdi dir="ltr">${ACCOUNT.username ? '@' + esc(ACCOUNT.username) : t().noUsername}</bdi></span>
       <span>${t().userId}: <bdi dir="ltr">${esc(ACCOUNT.id)}</bdi></span></p></div></div>
     <div class="setrow"><div class="grow"><h3>${t().theme}</h3><p>${t().themeD}</p></div>
@@ -1469,9 +1470,10 @@ function viewSettings() {
         ${themeCard('system', t().system, 'linear-gradient(90deg,#fdfcf9 50%,#1e1d1b 50%)')}
       </div></div>
     <div class="setrow"><div class="grow"><h3>${t().recentFiles}</h3><p>${t().recentFilesD}</p></div>
-      <span class="switch-ctl"><label class="switch"><input type="checkbox" id="setRecent" aria-label="${t().recentFiles}" ${settings.recentFiles ? 'checked' : ''}><i></i></label></span></div>
+      <span class="switch-ctl"><span class="switch-state" id="setRecentState">${settings.recentFiles ? t().on : t().off}</span>
+      <label class="switch"><input type="checkbox" id="setRecent" aria-label="${t().recentFiles}" ${settings.recentFiles ? 'checked' : ''}><i></i></label></span></div>
     <div class="setrow"><div class="grow"><h3>${t().sidebar}</h3><p>${t().sidebarD}</p></div>
-      <span class="switch-ctl"><span class="switch-state" id="setSidebarState">${t().expanded}</span>
+      <span class="switch-ctl"><span class="switch-state" id="setSidebarState">${settings.sidebar ? t().expanded : t().collapsed}</span>
       <label class="switch"><input type="checkbox" id="setSidebar" aria-label="${t().sidebar}" ${settings.sidebar ? 'checked' : ''}><i></i></label></span></div>
     <div class="setrow"><div class="grow"><h3>${t().recent}</h3><p>${faNum(recents.length)} ${t().tools}</p></div>
       <button class="secondary" id="clearHistory">${t().clearHistory}</button></div>
@@ -1482,10 +1484,17 @@ function viewSettings() {
   $('view').querySelectorAll('[data-theme]').forEach((b) => {
     b.onclick = () => { settings.theme = b.dataset.theme; saveSettings(); renderAll(); };
   });
-  $('setRecent').onchange = (e) => { settings.recentFiles = e.target.checked; saveSettings(); };
+  const syncRecentState = () => { const el = $('setRecentState');
+    if (el) { el.textContent = settings.recentFiles ? t().on : t().off;
+      el.classList.toggle('off', !settings.recentFiles); } };
+  syncRecentState();
+  $('setRecent').onchange = (e) => { settings.recentFiles = e.target.checked; saveSettings(); syncRecentState(); };
   const syncSidebarState = () => {
     const el = $('setSidebarState');
-    if (el) el.classList.toggle('off', !settings.sidebar);
+    if (el) {
+      el.textContent = settings.sidebar ? t().expanded : t().collapsed;
+      el.classList.toggle('off', !settings.sidebar);
+    }
   };
   syncSidebarState();
   $('setSidebar').onchange = (e) => {
