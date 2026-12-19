@@ -422,14 +422,13 @@ border-radius:var(--r-lg);padding:16px;margin-bottom:12px;box-shadow:var(--sh-sm
 text-align:center;font-weight:900;font-size:12px;color:var(--ink);transition:all var(--dur-fast) var(--ease)}
 .themecard .sw{width:74px;height:48px;border-radius:var(--r-sm);border:1.5px solid var(--edge-strong);margin-bottom:7px}
 .themecard.on{border-color:var(--accent);box-shadow:3px 3px 0 var(--accent)}
-.switch{position:relative;width:50px;height:28px;flex:0 0 50px}
+.switch{position:relative;width:50px;height:28px;flex:0 0 50px;direction:ltr}
 .switch input{opacity:0;width:100%;height:100%;position:absolute;margin:0;cursor:pointer;z-index:2}
 .switch i{position:absolute;inset:0;background:var(--surface-2);border:2px solid var(--edge-strong);border-radius:999px;transition:background var(--dur-fast) var(--ease)}
-.switch i::after{content:"";position:absolute;top:2px;inset-inline-start:2px;width:20px;height:20px;border-radius:50%;
+.switch i::after{content:"";position:absolute;top:2px;left:2px;width:20px;height:20px;border-radius:50%;
 background:var(--surface);border:2px solid var(--edge-strong);transition:transform var(--dur) var(--ease)}
 .switch input:checked+i{background:var(--mint)}
 .switch input:checked+i::after{transform:translateX(22px)}
-[dir=rtl] .switch input:checked+i::after{transform:translateX(-22px)}
 .dangerbtn{background:var(--danger-soft);color:var(--danger);border:2px solid var(--danger);border-radius:var(--r);
 padding:10px 16px;font-weight:900;cursor:pointer}
 #foot{border-top:1px solid var(--edge);padding:26px 18px;color:var(--ink-3);font-weight:650}
@@ -925,7 +924,6 @@ box-shadow:0 3px 9px rgba(0,0,0,.26),inset 0 1px 0 #fff;
 transition:transform .38s var(--lg-spring)}
 html[data-theme-style="liquid"] .switch input:checked+i{background:#34c759}
 html[data-theme-style="liquid"] .switch input:checked+i::after{transform:translateX(22px)}
-[dir=rtl] html[data-theme-style="liquid"] .switch input:checked+i::after{transform:translateX(-22px)}
 /* tabs: iOS segmented control */
 html[data-theme-style="liquid"] .tabs{background:rgba(118,118,128,.18);
 border:1px solid var(--glass-edge);border-radius:999px;padding:4px;
