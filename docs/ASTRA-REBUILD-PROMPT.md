@@ -129,19 +129,46 @@ Membership gate before everything; menus edit in place; job card = Persian
 title + progress bar + small italic «کار N» (Persian digits, no weird codes);
 errors one Persian sentence + next step; callback answered exactly once.
 
-## 5. Known bugs to fix in rebuild (Gemini audit, 2026-12-19)
+## 5. Known bugs to fix in rebuild (Gemini audits, 2026-12-19)
 
-Critical: Persian tofu in monospace (JSON/CSV); language switch wipes CSV input.
-High: direct `#/tools` load permission error; "544 on phone" vs "everything
-local" claim drift; Password Generator BiDi (`9-0`, `bits 129` reversed).
-Medium: media category title garbled; favorites/recent counters not live;
-`#/tools` lacks in-page filter/search/sort; QR version value missing; invoice
-digit/unit inconsistency + horizontal scroll; RTL sliders render LTR.
-Low: squished icons/yellow edge; empty Settings column (JSON Minifier);
-untranslated tool names/tip bars; guest name stays Persian in EN.
-Unverified (must design tests for): real upload/export per studio, native
-Telegram download, >200 MB warning, handoff both ways, 390px viewport,
-console errors, identity of the 8 non-phone tools.
+Side-by-side live test (same inputs, desktop 1280×937, 12 Anjamino tools /
+7 Jellykit tools; 540 Anjamino + 545 Jellykit tools untested — never claim
+full coverage): 6 live-confirmed bugs, all MUST be fixed and regression-tested:
+- **P0 Language switch wipes user data**: toggling fa/en remounts tool to
+  defaults (CSV Studio, JSON Studio, Word Counter, Regex Tester, Password
+  Generator). Fix: tool draft state lives in store keyed by tool id, language
+  is a pure view layer; switching NEVER resets input/result/settings.
+- **P0 Persian tofu `□□□` in monospace**: JSON Studio (both sites) and
+  Anjamino CSV summary. Fix: mono stack includes Vazirmatn fallback; test
+  Persian string in every code/JSON/CSV surface.
+- **P1 Persian search returns 0**: searching «تبدیل» finds nothing (English
+  index; "convert" works). Fix: index fa titles + fa synonyms + Arabic ي/ك
+  normalization; «تبدیل» must return converter tools.
+- **P1 BiDi inversion in numbers/units**: e.g. "B 48", Password Generator
+  `9-0` / `bits 129` reversed. Fix: `dir=ltr` + `unicode-bidi:isolate` on
+  every range/unit/hex/number-unit pair; visual test in fa RTL.
+- **P1 Claim contradiction 544 vs 552**: "everything on phone" vs "544 on
+  phone now" (8-tool gap). Fix: one honest per-tool surface label; global
+  copy states exact counts, names the 8 non-phone tools and their route.
+- **P2 Missing in-page directory filter + clipping**: neither site filters
+  inside `#/tools`; Anjamino last chip clips at 1280px. Fix: in-page
+  filter/search/sort in directory + hubs; chips wrap, no clipping 360–1280px.
+Also from first audit: direct `#/tools` load permission error; media category
+title garbled; favorites/recent counters not live; QR version value missing;
+invoice digit/unit inconsistency + horizontal scroll; RTL sliders render LTR;
+squished icons/yellow edge; empty Settings column (JSON Minifier);
+untranslated tool names/tip bars; guest name stays Persian in EN; English-only
+tool descriptions; "8 categories" claim vs 12 actual; self-linking iLovePDF
+reference; "PDF Studio" label leak in fa UI; empty-state copy.
+Verified equal: Hash Generator SHA-256 identical for "anjamino"; Color Picker
+#3554f5 values match (Anjamino adds Luminance). Known differences to close:
+Regex Tester default replacement, Unit Converter precision, JSON depth,
+Invoice currencies (159+logo/QR vs 5 incl. تومان/ریال + paid stamp — keep
+Persian strengths, add logo/QR/currencies).
+Unverified (must design tests for): mobile ~390px layout/RTL sliders,
+console/network errors, Telegram-native download/handoff/membership,
+real binary upload/export per studio, >200 MB warning, identity of the
+8 non-phone tools, remaining 540 tools.
 
 ## 6. Waves
 
