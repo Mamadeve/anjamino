@@ -388,9 +388,11 @@ if (AUTHORIZED) {
     }));
   } catch {}
 }
+/* Default language is Persian on first load, regardless of the Telegram
+   client's language_code; only an explicit saved choice overrides it. */
 let lang = AUTHORIZED && ['fa', 'en'].includes(localStorage.getItem(nsKey('lang')))
   ? localStorage.getItem(nsKey('lang'))
-  : (ACCOUNT && ACCOUNT.language && !ACCOUNT.language.startsWith('fa') ? 'en' : 'fa');
+  : 'fa';
 const t = () => I18N[lang];
 const faNum = (n) => lang === 'fa'
   ? String(n).replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[d]) : String(n);

@@ -1784,3 +1784,26 @@ border-radius:24px}
 @media(prefers-reduced-motion:reduce){
  html[data-theme-style="liquid"] .glass-real::after{background-image:var(--glass-spec-img)}
 }
+
+/* Default fa + drawer edge (2026-12-19): in Persian the menu drawer is
+   anchored to the physical right edge and slides in from the right;
+   in English it mirrors to the left. Explicit physical anchoring so
+   no earlier logical-property rule can flip it. */
+@media(max-width:860px){
+ [dir=rtl] html[data-theme-style] #sidebar,
+ [dir=rtl] html[data-theme-style="liquid"] #sidebar{
+  left:auto;right:0;inset-inline-start:auto;inset-inline-end:auto;
+  transform:translateX(110%);transform-origin:right center;
+  border-radius:28px 0 0 28px}
+ [dir=rtl] html[data-theme-style] #sidebar.open,
+ [dir=rtl] html[data-theme-style="liquid"] #sidebar.open{
+  transform:none}
+ [dir=ltr] html[data-theme-style] #sidebar,
+ [dir=ltr] html[data-theme-style="liquid"] #sidebar{
+  right:auto;left:0;inset-inline-start:auto;inset-inline-end:auto;
+  transform:translateX(-110%);transform-origin:left center;
+  border-radius:0 28px 28px 0}
+ [dir=ltr] html[data-theme-style] #sidebar.open,
+ [dir=ltr] html[data-theme-style="liquid"] #sidebar.open{
+  transform:none}
+}
