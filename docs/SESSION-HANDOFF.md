@@ -494,3 +494,7 @@ ps aux | grep "[r]unner.py"; bash worker/ensure-worker.sh
 - Fixed cloud samples: AVIF honesty, editor empty/zoom/shapes, resizer ghost, PDF compress/split/viewer + wrapper-unhide bugs (draw stage, text copy/download), media empty/tone/metronome, calculator RTL, compound/loan fa money, pomodoro ring/settings, friendly studio crash messages, screenshot swatch labels.
 - NOT committed here: tgcloud/endpoints/worker.js broadcast work by sibling agent — keep separate.
 - Next: deploy zip, cloud retest sampled tools + phone visual, then continue category sampling.
+
+## Broadcast cleanup (2026-12-19, owner request)
+- One-time update broadcast reached 5 of 8 users (rev33); owner then asked to delete last 50 messages both sides in those 5 chats. New worker action `broadcast_delete_recent` (rev34): anchors on stored message ids, reaction-probes upward to real chat top (linear scan, sparse-gap safe), deletes downward, idempotent done-markers in settings (rerun skips; force only deliberate).
+- Result: 75 messages deleted total. Chat A: exact last 50 (ids 181-230, all succeeded). Other 4 chats had <50 deletable messages: attempted every id from top (28/55/69/87) down to 1; deleted 8/2/10/5, rest already-deleted gaps or user messages Bot API cannot delete (old). No new messages sent; remaining 3 users got nothing.

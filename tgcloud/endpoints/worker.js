@@ -184,6 +184,102 @@ export default async function (input) {
     return { ok: true, marked: marks.length, deleted, delete_failed: deleteFailed, no_message_id: noId };
   }
 
+  if (action === 'broadcast_delete_recent') {
+    // Owner-requested one-time cleanup: delete the last N messages (both
+    // sides) in each broadcast recipient chat. The broadcast message_id was
+    // not stored, so anchor on the newest message ids we do have per chat
+    // (inputs.source_message_id / jobs.status_message_id / marker), probe
+    // upward for the real top of the chat, then delete downward.
+    const broadcastId = String(input.broadcast_id || 'update-2026-12-19').replace(/[^a-z0-9_-]/gi, '').slice(0, 64);
+    const count = Math.min(50, Math.max(1, Number(input.count) || 50));
+    const rows = await db.select().from(settings).all();
+    const marks = rows.filter((r) => r.key.startsWith(`broadcast:${broadcastId}:`));
+    const allInputs = await db.select().from(inputs).all().catch(() => []);
+    const allJobs = await db.select().from(jobs).all().catch(() => []);
+    const chats = marks.map((row, idx) => {
+      let v = null; try { v = JSON.parse(row.value); } catch {}
+      const chatId = Number(v?.chat_id || row.key.split(':').pop());
+      let anchor = Number(v?.message_id) || 0, anchorAt = 0;
+      for (const r of allInputs) {
+        if (Number(r.chat_id) === chatId && Number(r.source_message_id) > anchor) {
+          anchor = Number(r.source_message_id); anchorAt = Number(r.created_at) || 0;
+        }
+      }
+      for (const r of allJobs) {
+        if (Number(r.chat_id) === chatId && Number(r.status_message_id) > anchor) {
+          anchor = Number(r.status_message_id); anchorAt = Number(r.created_at) || 0;
+        }
+      }
+      return { idx, chatId, anchor, anchorAt, markerAt: Number(v?.at) || 0,
+        hasMarkerId: !!v?.message_id };
+    }).filter((c) => c.chatId);
+    if (input.dry_run) {
+      return { ok: true, recipients: chats.length, count,
+        chats: chats.map(({ idx, anchor, anchorAt, markerAt, hasMarkerId }) =>
+          ({ idx, anchor, anchorAt, markerAt, hasMarkerId })) };
+    }
+    // Existence probe without sending anything: set a reaction, then clear
+    // it. Only used on ids at/above the anchor; messages in the deletion
+    // window are deleted right after anyway.
+    const exists = async (chatId, messageId) => {
+      try {
+        await api.setMessageReaction({ chat_id: chatId, message_id: messageId,
+          reaction: [{ type: 'emoji', emoji: '👀' }] });
+        await api.setMessageReaction({ chat_id: chatId, message_id: messageId,
+          reaction: [] }).catch(() => {});
+        return true;
+      } catch { return false; }
+    };
+    if (input.probe_only) {
+      const out = [];
+      for (const chat of chats) {
+        out.push({ idx: chat.idx, anchor: chat.anchor,
+          anchor_exists: chat.anchor ? await exists(chat.chatId, chat.anchor) : null,
+          far_exists: await exists(chat.chatId, Math.max(1, chat.anchor) + 100000) });
+      }
+      return { ok: true, probe: out };
+    }
+    const results = [];
+    const todo = input.only_idx === undefined ? chats
+      : chats.filter((c) => c.idx === Number(input.only_idx));
+    for (const chat of todo) {
+      const doneKey = `broadcast_delete_recent:${broadcastId}:${chat.chatId}`;
+      const doneRow = await db.select().from(settings)
+        .where(eq(settings.key, doneKey)).get().catch(() => null);
+      if (doneRow && !input.force) {
+        let prev = null; try { prev = JSON.parse(doneRow.value); } catch {}
+        results.push({ idx: chat.idx, skipped_already_done: true, prev });
+        continue;
+      }
+      // Find the top: linear probe upward from the anchor. Sparse chats
+      // (only a menu + the broadcast left, big deleted-id gaps) break
+      // exponential probing, so scan until 150 consecutive missing ids.
+      let top = Math.max(1, chat.anchor), probes = 0, misses = 0;
+      for (let id = top + 1; misses < 150 && id < top + 5000; id++) {
+        probes++;
+        if (await exists(chat.chatId, id)) { top = id; misses = 0; }
+        else misses++;
+      }
+      // Delete downward from the top until `count` messages are gone.
+      // Stop at id 1 or after 120 consecutive failures (old/deleted ids).
+      let deleted = 0, failed = 0, consecutiveFail = 0, lowestTried = top;
+      for (let id = top; id >= 1 && deleted < count && consecutiveFail < 120; id--) {
+        lowestTried = id;
+        try {
+          await api.deleteMessage({ chat_id: chat.chatId, message_id: id });
+          deleted++; consecutiveFail = 0;
+        } catch { failed++; consecutiveFail++; }
+      }
+      const result = { idx: chat.idx, anchor: chat.anchor, top, probes,
+        deleted, failed, lowest_tried: lowestTried };
+      await db.insert(settings).values({ key: doneKey,
+        value: JSON.stringify({ ...result, at: nowSec() }) }).run().catch(() => {});
+      results.push(result);
+    }
+    return { ok: true, recipients: chats.length, count,
+      total_deleted: results.reduce((s, r) => s + (r.deleted || 0), 0), results };
+  }
+
   if (action === 'membership_probe') {
     const me = await api.getMe();
     const self = await api.getChatMember({ chat_id: '@mamadeve', user_id: me.id })
