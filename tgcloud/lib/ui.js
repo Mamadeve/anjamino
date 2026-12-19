@@ -16,7 +16,7 @@ export async function ensureMenuButton(chatId) {
       chat_id: chatId,
       menu_button: {
         type: 'web_app',
-        text: '🧰 انجامینو',
+        text: 'Open',
         web_app: { url: MINIAPP_URL },
       },
     });

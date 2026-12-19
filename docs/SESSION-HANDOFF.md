@@ -403,3 +403,6 @@ ps aux | grep "[r]unner.py"; bash worker/ensure-worker.sh
   275 ids render (152+58+65), interaction passes; HTTP 200 assets.
   miniapp-dist.zip rebuilt 25 files. Cloudflare deploy = parent browser
   step; Mohammad live visual verdict pending — do not claim parity yet.
+
+## Menu button text fix (2026-12-19, gateway rev30)
+- Phone screenshot: menu button text '🧰 انجامینو' overlapped input placeholder. Changed setChatMenuButton text to short 'Open' in tgcloud/lib/ui.js ensureMenuButton; deployed rev29->30, migrate empty, webhook in sync. Applies on next /start per chat; BotFather title also 'Open' in docs.
