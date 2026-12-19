@@ -48,6 +48,12 @@ test, and deploy each wave; you never claim something works that you cannot run.
 - Copy-exact tool anatomy from jellykit.site: top bar (category/title/star/
   Related/Save/Export/Local pill), blue tip banner, left tool rail, center
   workspace, right settings panel, status bar. Persian labels, Anjamino brand.
+- **Dynamic API / engine layer (the giant deploy)**: the site is designed so
+  an API can be plugged in at any time and the app dynamically prioritizes,
+  per tool and per job, between the **model skill** (remote AI/API engine)
+  and its own **local skill** (on-device engine, then bot worker). No tool
+  hard-codes where it runs; every tool declares capabilities and the router
+  decides. Adding a provider later must be config, not a rewrite.
 
 ## 2. Arena delivery protocol (because Arena truncates)
 
@@ -76,6 +82,9 @@ qrcode) lazy-loaded per studio. Hash routing: `#/`, `#/tools`, `#/cat/<slug>`,
 `#/tool/<id>`, `#/favorites`, `#/recent`, `#/settings`.
 Initial JS budget: shell + studio-map only; studios lazy-load on tool open
 with a text-only loading state (no skeleton windows under panels).
+Engine layer is plain modules too: `miniapp/engine-router.js`,
+`miniapp/providers.js` (registry + adapters), `miniapp/api-client.js`
+(transport only). No provider SDK, no CDN, no key in client code.
 
 ## 4. Integration contract with the LIVE system (must not break)
 
@@ -170,11 +179,97 @@ console/network errors, Telegram-native download/handoff/membership,
 real binary upload/export per studio, >200 MB warning, identity of the
 8 non-phone tools, remaining 540 tools.
 
-## 6. Waves
+## 6. Dynamic API layer + engine router (model skill vs local skill)
+
+Design goal, owner-specified: «سایت رو یه جور طراحی کن که بشه بهش api داد و
+به صورت داینامیک خودش اولویت‌بندی کنه با اسکیل مدل بره جلو یا با اسکیل
+لوکال خودش» — plug an API in, and the app itself dynamically prioritizes
+whether a job runs on the model skill or on its own local skill. This is a
+first-class layer, not an afterthought, and the final deploy is one giant
+complete release («یه غول دیپلوی کنیم») with all features in this prompt.
+
+### Provider abstraction
+- `providers.js`: registry of providers, each declared by config only:
+  `{ id, kind: 'model'|'local'|'worker', label_fa, label_en, endpoint,
+  auth: 'bridge'|'none', capabilities: [toolIds or capability tags],
+  limits: { maxInputBytes, maxOutputBytes, timeoutMs, concurrency },
+  cost: { perCall, perMB, currency }, privacy: 'on-device'|'bot'|'third-party',
+  enabled, priority }`. Ship with three built-ins: `local` (on-device
+  engines), `worker` (bot worker via existing bridge, MTProto to 2 GB),
+  and `model` (remote AI/API, disabled until an API is configured).
+- Adapter interface, identical for every provider:
+  `canRun(tool, input) -> {ok, reason?}`, `estimate(tool, input) ->
+  {cost, latencyMs, quality} | null` (honest: null when unknown, never
+  invented numbers), `run(tool, input, params, {signal, onProgress}) ->
+  result`, `health() -> {ok, latencyMs}`. Local and worker adapters wrap
+  the existing engines/bridge; a model adapter is added by config +
+  one adapter file, zero changes to tool UI code.
+- Secrets: API keys NEVER in client code, catalog, or localStorage. Model
+  calls go through the existing server bridge (`POST /api/bridge`, initData
+  verified, @mamadeve gate) with a new action family `model_run` /
+  `model_status`; the key lives server-side only. If no API is configured,
+  the model provider reports `enabled:false` and the router silently uses
+  local/worker — the app is fully functional with no API at all.
+
+### Engine router (dynamic prioritization)
+- `engine-router.js`: `route(tool, input, params, prefs)` returns an ordered
+  plan `[{provider, reason_fa, reason_en, estimate}]`, then executes with
+  fallback. Scoring per candidate, all factors explicit and inspectable:
+  1. **Hard gates first** (never scored, always enforced): secure-local
+     tools → local only, never uploaded, no exceptions; privacy pref
+     «فقط روی گوشی» → local only; input over provider limit → excluded;
+     offline → local only; provider disabled/unhealthy → excluded;
+     user explicitly chose phone/cloud in handoff popup → honored.
+  2. **Capability/quality**: tool declares `engines: { local: 'full'|'partial'|'none', model: ..., worker: ... }`
+     in catalog; a partial local engine loses to a full model engine only
+     when quality pref allows sending data out.
+  3. **Cost**: estimated money/token cost; free local beats paid model on
+     ties; per-user daily budget cap in settings, router stops choosing
+     paid routes past the cap and says so in Persian.
+  4. **Latency**: measured rolling p50 per provider+tool (stored per
+     account), not guesses; cold start uses declared defaults labeled
+     as estimates in UI.
+  5. **Size/data**: large input on metered connection penalizes upload
+     routes; >200 MB warning rule from handoff still applies.
+- Deterministic tie-break: local > worker > model (privacy + cost default).
+  Every routing decision is explainable: tool status bar shows where it ran
+  («روی گوشی انجام شد» / «با مدل انجام شد» / «روی سرور ابری انجام شد»)
+  and a «چرا؟» line with the top reason. No silent third-party upload, ever:
+  first model-route run per tool asks once, remembers per account.
+- **Fallback chain**: plan is ordered; on provider error/timeout/rate-limit
+  the router tries the next candidate automatically, preserving input and
+  params, showing «این مسیر نشد، با مسیر بعدی انجامش می‌دم…». Partial
+  results never delivered as success. Cancellation (`AbortSignal`) stops
+  the whole chain. Idempotency key per job so a retried model call is not
+  double-charged where the provider supports it.
+- **Settings UI**: «موتور انجام کار» section — mode: خودکار (پیشنهادی) /
+  فقط روی گوشی / ترجیح مدل / ترجیح سرور ابری; budget cap; per-category
+  overrides; provider health list (enabled, latency, last error) with
+  honest «API وصل نشده» state when model is unconfigured. fa RTL + en LTR.
+- **Catalog extension**: each tool gains `engines`, `capability` tags,
+  `privacy` class (`secure-local` | `local-ok` | `upload-ok`), and
+  `modelPrompt` template id where a model route exists. Catalog regen from
+  COVERAGE.md stays the single source; router reads catalog fields only.
+- **Observability**: per-account local log of route decisions (tool,
+  provider, reason, latency, cost estimate, success/fallback) viewable in
+  settings, erasable, never sent anywhere by default.
+
+### Giant deploy rule
+All waves land behind the same catalog/bridge contracts so the final
+release is one complete deploy: shell + 552 tools + handoff + engine
+router + provider layer, bot alignment spec included. A wave is not
+"done" if it breaks a previous wave's acceptance tests. Feature flags
+(`PUBLIC_ACCESS`, `MODEL_API_ENABLED`, per-provider `enabled`) allow
+shipping the giant build with the model route dark until an API key is
+configured server-side.
+
+## 7. Waves
 
 0. **Contract + catalog**: types/schema, catalog loader, i18n dictionary
    (no orphan keys), store (ui/user/tool-draft), bridge client with recursive
-   unwrap, download manager (native → /api/file → blob fallback).
+   unwrap, download manager (native → /api/file → blob fallback),
+   provider registry + adapter interface + engine-router skeleton with
+   local/worker adapters and model adapter stub (`enabled:false`).
 1. **Shell**: sidebar 248px collapsible + mobile drawer (right in fa),
    topbar 52px clean flat, Ctrl+K palette (desktop design adapted to phone,
    Persian search incl. Arabic ي/ك), home hero + universal dropzone +
@@ -192,10 +287,14 @@ real binary upload/export per studio, >200 MB warning, identity of the
    **Business/Social** bespoke: document builders fa/Jalali/تومان, calculators.
 7. **Handoff + polish**: popup flow, phone/cloud, bot notice, PDF exception,
    a11y (44px targets, aria fa/en, contrast 4.5:1), performance pass.
-8. **Bot alignment spec** (document only): menu/bridge changes so the later
+8. **Dynamic API layer**: model adapter via bridge `model_run`, router
+   scoring (gates → capability → cost → latency → size), fallback chain,
+   budget cap, «موتور انجام کار» settings, route log, first-run consent
+   per tool, honest unconfigured state. Works dark with no API key.
+9. **Bot alignment spec** (document only): menu/bridge changes so the later
    bot rewrite matches this Mini App exactly; no gateway code in this phase.
 
-## 7. Acceptance tests (every wave, no exceptions)
+## 8. Acceptance tests (every wave, no exceptions)
 
 - Every button end-to-end: no dead/silent controls; empty states disable
   actions honestly; errors visible in Persian, never console-only.
@@ -209,5 +308,12 @@ real binary upload/export per studio, >200 MB warning, identity of the
   resumes in chat; PDF pre-selection → PDF Studio.
 - Mobile 360/390/430 + desktop 1280, light/dark, fa/en screenshots checklist.
 - Catalog counts asserted 552/12 categories; claims match reality per tool.
+- Engine router: secure-local never leaves device even with model enabled
+  and mode=ترجیح مدل; offline → local; budget cap blocks paid route with
+  Persian notice; model error falls back to local/worker with input intact;
+  status bar names the engine that ran + «چرا؟» reason; no API configured
+  → app fully works, settings honestly shows «API وصل نشده»; adding a
+  provider by config requires no tool-UI change (prove with a mock provider
+  in tests).
 
 Start with Wave 0 confirmation and ask for CATALOG 1/7.
