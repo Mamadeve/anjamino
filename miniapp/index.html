@@ -8,8 +8,8 @@
 /* Theme + language boot before paint (blueprint Wave 0) */
 (function(){try{
   /* Per-account pre-paint: resolve the Telegram user id from the launch hash
-     (or localhost ?dev=1) and read only that account's namespace. Outside
-     Telegram nothing account-owned is read; defaults apply to the lock screen. */
+     (or localhost ?dev=1) and read only that account's namespace. Public
+     access is temporarily on: outside Telegram use the guest namespace. */
   var id=null;
   var local=['localhost','127.0.0.1','::1'].indexOf(location.hostname)>=0;
   if(local&&new URLSearchParams(location.search).get('dev')==='1')id='dev';
@@ -25,6 +25,8 @@
         id='tg-anon-'+(platform.replace(/[^a-z0-9_-]/g,'')||'telegram');
     }
   }
+  if(!id){var gid=localStorage.getItem('anjamino:guest-id');
+    if(gid&&/^[a-z0-9-]{8,64}$/.test(gid))id='guest-'+gid;}
   var ns=id?'anjamino:'+id+':':null;
   var s=ns?JSON.parse(localStorage.getItem(ns+'settings')||'{}'):{};
   var theme=s.theme||'system';

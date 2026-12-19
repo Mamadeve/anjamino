@@ -5,10 +5,16 @@
    Catalog-driven from catalog.json (552 tools, shared with the bot).
    Image/PDF studios + client engines run fully on-device. */
 const tg = window.Telegram && window.Telegram.WebApp;
-try { if (tg) { tg.ready(); tg.expand(); } } catch {}
+try { if (tg) { tg.ready(); tg.expand(); tg.disableVerticalSwipes && tg.disableVerticalSwipes(); } } catch {}
 
-/* ---------- access gate + per-Telegram-account local database ----------
-   The Mini App only runs inside Telegram, but clients differ in what they
+/* ---------- access + per-account local database ----------
+   PUBLIC_ACCESS (temporary, owner decision 2026-12-19): the Mini App is
+   open to everyone for public testing. Outside Telegram it runs under a
+   per-browser guest account; inside Telegram the Telegram account is used.
+   Flip PUBLIC_ACCESS to false to restore the Telegram-only lock (the
+   locked screen code below is kept for that). The BOT membership gate is
+   separate and unchanged.
+   Inside Telegram, clients differ in what they
    expose: some inline-button / Telegram Desktop launches have an empty
    tg.initData, and the SDK script itself can fail to load. So accept ANY
    genuine Telegram launch signal, in order:
@@ -26,6 +32,7 @@ try { if (tg) { tg.ready(); tg.expand(); } } catch {}
    on localhost. NOTE: this is a client-side gate, not server
    authentication — real auth needs a backend endpoint that validates
    initData's HMAC with the bot token; no such endpoint exists yet. */
+const PUBLIC_ACCESS = true;
 const IS_LOCALHOST = ['localhost', '127.0.0.1', '::1'].includes(location.hostname);
 const DEV_MODE = IS_LOCALHOST &&
   new URLSearchParams(location.search).get('dev') === '1';
@@ -65,6 +72,18 @@ const tgPlatform = String((tg && tg.platform) ||
   launch.get('tgWebAppPlatform') || '').trim().toLowerCase();
 const inTelegram = Boolean(tgUser) || Boolean(hashInitData) ||
   (tgPlatform !== '' && tgPlatform !== 'unknown');
+function guestAccount() {
+  let gid = '';
+  try {
+    gid = localStorage.getItem('anjamino:guest-id') || '';
+    if (!/^[a-z0-9-]{8,64}$/.test(gid)) {
+      gid = 'g-' + Array.from(crypto.getRandomValues(new Uint8Array(8)),
+        (b) => b.toString(16).padStart(2, '0')).join('');
+      localStorage.setItem('anjamino:guest-id', gid);
+    }
+  } catch { gid = 'guest'; }
+  return { id: 'guest-' + gid, name: 'مهمان', username: '', language: '', guest: true };
+}
 const ACCOUNT = DEV_MODE
   ? { id: 'dev', name: 'Local Dev', username: 'localhost', dev: true }
   : (tgUser
@@ -74,7 +93,7 @@ const ACCOUNT = DEV_MODE
     : (inTelegram
       ? { id: 'tg-anon-' + (tgPlatform.replace(/[^a-z0-9_-]/g, '') || 'telegram'),
           name: 'Telegram', username: '', language: '', anonymous: true }
-      : null));
+      : (PUBLIC_ACCESS ? guestAccount() : null)));
 const AUTHORIZED = Boolean(ACCOUNT);
 const NS = ACCOUNT ? `anjamino:${ACCOUNT.id}:` : '';
 const nsKey = (k) => NS + k;
@@ -287,7 +306,7 @@ const I18N = {
     suggest: 'برای این فایل این ابزارها رو پیشنهاد می‌دم:', open: 'بازش کن',
     lockedT: 'از داخل ربات بازش کن', lockedB: 'انجامینو فقط داخل تلگرام و از راه ربات کار می‌کنه؛ حساب و داده هر کاربر جدا و مخصوص خودشه.',
     openBot: 'باز کردن ربات انجامینو 🤖',
-    account: 'حساب تلگرام تو', accountDb: 'داده‌های این حساب جدا از بقیه کاربرها روی همین دستگاه نگه داشته می‌شه.',
+    account: 'حساب تلگرام تو', guestAccount: 'حساب مهمان (تست عمومی)', accountDb: 'داده‌های این حساب جدا از بقیه کاربرها روی همین دستگاه نگه داشته می‌شه.',
     username: 'نام کاربری', userId: 'شناسه تلگرام', noUsername: 'ندارد',
     loading: 'دارم بازش می‌کنم', loadFail: 'این ابزار لود نشد رفیق؛ اینترنت رو چک کن و دوباره بزن.', retry: 'دوباره تلاش کن',
     stats: (n, p) => `${n} ابزار · ${p} ابزار همین حالا روی گوشی` },
@@ -340,7 +359,7 @@ const I18N = {
     suggest: 'Suggested tools for this file:', open: 'Open',
     lockedT: 'Open it from inside the bot', lockedB: 'Anjamino only works inside Telegram, through the bot. Each user has their own separate account and data.',
     openBot: 'Open the Anjamino bot 🤖',
-    account: 'Your Telegram account', accountDb: 'This account’s data is kept separately from other users on this device.',
+    account: 'Your Telegram account', guestAccount: 'Guest account (public test)', accountDb: 'This account’s data is kept separately from other users on this device.',
     username: 'Username', userId: 'Telegram ID', noUsername: 'none',
     loading: 'Loading', loadFail: 'This tool failed to load; check your connection and try again.', retry: 'Try again',
     stats: (n, p) => `${n} tools · ${p} already on-phone` },
@@ -353,7 +372,7 @@ if (AUTHORIZED) {
     /* A launch that exposed no user ran under an anonymous per-platform
        namespace; once a real account appears on this device, adopt that
        data (missing keys only) and drop the anonymous copies. */
-    if (!ACCOUNT.anonymous && !ACCOUNT.dev &&
+    if (!ACCOUNT.anonymous && !ACCOUNT.dev && !ACCOUNT.guest &&
         !localStorage.getItem(nsKey('migrated-anon-v1'))) {
       const anonKeys = [];
       for (let i = 0; i < localStorage.length; i++) {
@@ -422,7 +441,7 @@ const toolCat = (tool) => CAT_BY_KEY[tool.category];
 
 function applyTheme() {
   const dark = settings.theme === 'dark' ||
-    (settings.theme === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
+    (settings.theme === 'system' && ((tg && tg.colorScheme) ? tg.colorScheme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches));
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
   if (tg && tg.setHeaderColor) {
     try { tg.setHeaderColor(dark ? '#1e1d1b' : '#fdfcf9'); } catch {}
@@ -1357,7 +1376,7 @@ function viewSettings() {
     <h1 style="font-size:32px;font-weight:800;letter-spacing:-.03em;margin:6px 0 4px">${t().setTitle}</h1>
     <p style="color:var(--ink-3);font-weight:650;margin:0 0 22px">${t().setSub}</p>
     <div class="setrow account-card"><div class="avatar" aria-hidden="true">${esc((ACCOUNT.name || '🧰').trim().charAt(0) || '🧰')}</div>
-      <div class="grow"><h3>${esc(ACCOUNT.name)}</h3><p>${t().account} · ${t().accountDb}</p>
+      <div class="grow"><h3>${esc(ACCOUNT.name)}</h3><p>${ACCOUNT.guest ? t().guestAccount : t().account} · ${t().accountDb}</p>
       <p class="account-meta"><span>${t().username}: <bdi dir="ltr">${ACCOUNT.username ? '@' + esc(ACCOUNT.username) : t().noUsername}</bdi></span>
       <span>${t().userId}: <bdi dir="ltr">${esc(ACCOUNT.id)}</bdi></span></p></div></div>
     <div class="setrow"><div class="grow"><h3>${t().theme}</h3><p>${t().themeD}</p></div>
@@ -1367,9 +1386,9 @@ function viewSettings() {
         ${themeCard('system', t().system, 'linear-gradient(90deg,#fdfcf9 50%,#1e1d1b 50%)')}
       </div></div>
     <div class="setrow"><div class="grow"><h3>${t().recentFiles}</h3><p>${t().recentFilesD}</p></div>
-      <label class="switch"><input type="checkbox" id="setRecent" ${settings.recentFiles ? 'checked' : ''}><i></i></label></div>
+      <label class="switch"><input type="checkbox" id="setRecent" aria-label="${t().recentFiles}" ${settings.recentFiles ? 'checked' : ''}><i></i></label></div>
     <div class="setrow"><div class="grow"><h3>${t().sidebar}</h3><p>${t().sidebarD}</p></div>
-      <label class="switch"><input type="checkbox" id="setSidebar" ${settings.sidebar ? 'checked' : ''}><i></i></label>
+      <label class="switch"><input type="checkbox" id="setSidebar" aria-label="${t().sidebar}" ${settings.sidebar ? 'checked' : ''}><i></i></label>
       <span style="font-weight:800">${t().expanded}</span></div>
     <div class="setrow"><div class="grow"><h3>${t().recent}</h3><p>${faNum(recents.length)} ${t().tools}</p></div>
       <button class="secondary" id="clearHistory">${t().clearHistory}</button></div>
@@ -1468,11 +1487,17 @@ function route(scroll = true) {
     if (routeState.name === 'home') tg.BackButton.hide();
     else {
       tg.BackButton.show();
-      tg.BackButton.onClick(() => { location.hash = '#/'; });
     }
   }
   if (scroll && routeState.name !== 'tool') window.scrollTo(0, 0);
 }
+/* Slider fill: keep --fill in sync with value (studios set value directly). */
+function syncRange(el){const min=+el.min||0,max=+el.max||100,v=+el.value||0;
+  el.style.setProperty('--fill',((v-min)/Math.max(1,max-min)*100)+'%');}
+function syncRanges(root){(root||document).querySelectorAll('input[type=range]').forEach(syncRange);}
+document.addEventListener('input',(e)=>{if(e.target.matches&&e.target.matches('input[type=range]'))syncRange(e.target);},true);
+new MutationObserver(()=>syncRanges()).observe(document.body,{childList:true,subtree:true});
+if(tg&&tg.BackButton)try{tg.BackButton.onClick(()=>{location.hash='#/';});}catch{}
 window.addEventListener('hashchange', () => route());
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
 document.addEventListener('paste', (e) => {
