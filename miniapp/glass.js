@@ -191,8 +191,8 @@ function glassFor(w,h,r){
 }
 
 /* ---- application ---- */
-var SHELL="#topbar,.pal-box,.toast";
-var DRAWER="#sidebar.open";
+var SHELL=".pal-box,.toast"; /* topbar+drawer: frost only, no halo */
+var DRAWER="";
 var CARDS=""; /* classic cards stay classic */
 var applied=new WeakMap(), cardCount=0, MAX_CARDS=0;
 
@@ -234,7 +234,7 @@ function clearAll(){
 }
 function scan(){
   document.querySelectorAll(SHELL).forEach(function(e){apply(e,false);});
-  document.querySelectorAll(DRAWER).forEach(function(e){apply(e,false);});
+  if(DRAWER)document.querySelectorAll(DRAWER).forEach(function(e){apply(e,false);});
 }
 var io=new IntersectionObserver(function(es){
   es.forEach(function(en){

@@ -705,17 +705,25 @@ function crumbHtml() {
     recent: t().recent, about: t().about };
   return `<span>${names[r.name] || t().home}</span>`;
 }
+const TB_ICON = {
+  menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  moon: '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>',
+  gear: '<circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1"/>',
+};
+const tbIcon = (n) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+  stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${TB_ICON[n]}</svg>`;
 function renderTopbar() {
   $('topbar').innerHTML = `
     <button type="button" class="burger" id="burger" aria-label="menu"
-      aria-controls="sidebar" aria-expanded="${$('sidebar').classList.contains('open')}">☰</button>
+      aria-controls="sidebar" aria-expanded="${$('sidebar').classList.contains('open')}">${tbIcon('menu')}</button>
     <nav class="crumb">${crumbHtml()}<span class="hint"><kbd>Ctrl K</kbd></span></nav>
     <div class="tb-right">
       <button class="langbtn" id="langToggle">${lang === 'fa' ? 'EN' : 'فا'}</button>
       <span class="local-pill">${t().local}</span>
-      <button class="iconbtn" id="themeToggle" aria-label="theme">${
-        document.documentElement.dataset.theme === 'dark' ? '☀️' : '🌙'}</button>
-      <button class="iconbtn" id="gearBtn" aria-label="settings">⚙️</button>
+      <button class="iconbtn" id="themeToggle" aria-label="theme">${tbIcon(
+        document.documentElement.dataset.theme === 'dark' ? 'sun' : 'moon')}</button>
+      <button class="iconbtn" id="gearBtn" aria-label="settings">${tbIcon('gear')}</button>
     </div>`;
   $('burger').onclick = toggleDrawer;
   $('langToggle').onclick = () => {

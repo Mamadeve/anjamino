@@ -476,3 +476,12 @@ ps aux | grep "[r]unner.py"; bash worker/ensure-worker.sh
 
 ## Glass halo softening (2026-12-19)
 - Owner screenshots: bright specular halo around topbar + drawer too strong, esp. dark. Softened: --lg-rim alphas ~halved (dark ~1/3), specular overlay opacity .45/.28 dark, pointer radial .12, specular map edge/inner/glow coefficients cut + wider falloff, tint-mask edge 25%->55% (rim less clear/bright), borders/inset highlights cut, backdrop brightness boost removed, saturate 165->140. Light glass kept. Zip rebuilt 26 files; deploy = parent browser step; phone visual check pending.
+
+## Glass halo removed from topbar+drawer (2026-12-19)
+- Owner: halo is extra entirely. glass.js no longer targets #topbar or
+  #sidebar.open (no refraction/specular/tint layers there); CSS: subtle
+  frost only (blur+saturate160, --lg-tint), plain var(--edge) border,
+  no white rim/inset highlight; drawer inner active row/icons/search
+  rims also removed. Palette/toast keep glass. Zip rebuilt; deploy =
+  parent browser step; phone visual check pending.
+- Topbar redesigned clean/simple same wave: 52px flat frost bar, hairline edge, borderless ghost buttons, SVG line icons (menu/sun/moon/gear) replacing emoji, softer local pill.
