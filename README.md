@@ -153,3 +153,5 @@ Copy-exact wave 4 (2026-12-19): bespoke jellykit-anatomy studios for Text 61 + D
 - Continue-in-Mini-App visibility (gateway rev45): the continue button appears only after a tool is selected — except PDF files, which show it immediately and route to PDF Studio with the file handoff.
 
 - 2026-12-19 PDF audit: detached-anchor downloads fixed in all studios (Telegram export/save), Persian watermark canvas-rasterized + live preview, stamp tools pick→preview→Apply, images-to-pdf fit clip, savePdf status, organizer odd/even non-destructive, native download gated inTelegram+8.0.
+
+> **Maintenance (2026-12-19):** bot off for update, gateway rev48 replies only update photo+caption. See docs/SESSION-HANDOFF.md.

@@ -9,6 +9,7 @@ import { isMember, sendJoin } from '../lib/membership.js';
 import { INSTANT_BY_ID, instantGroupsKeyboard, instantKeyboard, runInstant } from '../lib/instant.js';
 import { CATALOG_BY_ID } from '../lib/catalog.js';
 import { createHandoff, getSetting, resolveHandoff } from '../lib/handoff.js';
+import { MAINTENANCE, sendMaintenance } from '../lib/maintenance.js';
 import {
   catalogTitle, clearAwaitStates, faError, getOwnedInput,
   latestCompatibleInput, openCatalogTool, sendInputPanel, sendTextResult,
@@ -82,6 +83,7 @@ async function handleWebAppData(chatId, userId, raw) {
 
 export default async function (message) {
   if (!message?.chat || !message?.from) return;
+  if (MAINTENANCE) return sendMaintenance(message.chat.id);
   try {
     return await handleMessage(message);
   } catch {

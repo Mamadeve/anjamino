@@ -122,6 +122,24 @@ export default async function (input) {
     return { ok: true };
   }
 
+  if (action === 'set_maintenance_photo') {
+    const bytes = b64ToBytes(String(input.data_b64 || ''));
+    if (!bytes.length || bytes.length > 5 * 1024 * 1024) {
+      throw new EndpointError('photo size invalid', { code: 'BAD_PHOTO' });
+    }
+    const owner = await db.select().from(users).limit(1).get();
+    if (!owner) throw new EndpointError('no user yet', { code: 'NO_USER' });
+    const file = new InputFile(bytes, 'maintenance-update.jpg', { type: 'image/jpeg' });
+    const sent = await api.sendPhoto({ chat_id: owner.telegram_id, photo: file,
+      caption: '🛠 ربات داره آپدیت می‌شه رفیق، یه کم دیگه برگرد' });
+    const photos = sent?.photo || [];
+    const fileId = photos[photos.length - 1]?.file_id;
+    if (!fileId) throw new EndpointError('no file_id', { code: 'NO_FILE_ID' });
+    await db.delete(settings).where(eq(settings.key, 'maintenance_photo_file_id')).run().catch(() => {});
+    await db.insert(settings).values({ key: 'maintenance_photo_file_id', value: fileId }).run();
+    return { ok: true };
+  }
+
   if (action === 'jobs_probe') {
     const rows = await db.select().from(jobs).orderBy(desc(jobs.id)).limit(6).all();
     return { jobs: rows.map((r) => ({ id: r.id, tool: r.tool_id, status: r.status,

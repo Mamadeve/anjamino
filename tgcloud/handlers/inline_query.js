@@ -1,8 +1,20 @@
 import { api } from 'sdk';
 import { runTextTool } from '../lib/tools.js';
 import { CHANNEL, isMember } from '../lib/membership.js';
+import { MAINTENANCE, MAINTENANCE_TEXT } from '../lib/maintenance.js';
 
 export default async function (query) {
+  if (MAINTENANCE) {
+    return api.answerInlineQuery({
+      inline_query_id: query.id,
+      results: [{
+        type: 'article', id: 'maintenance', title: MAINTENANCE_TEXT,
+        description: 'یه کم دیگه برگرد رفیق',
+        input_message_content: { message_text: MAINTENANCE_TEXT },
+      }],
+      cache_time: 0, is_personal: true,
+    });
+  }
   // Inline mode is bot access outside the Mini App: same mandatory
   // channel membership as messages/callbacks, no bypass.
   if (!(await isMember(query.from.id))) {

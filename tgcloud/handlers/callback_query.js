@@ -8,6 +8,7 @@ import { isMember, joinNag, resetJoinNag, sendJoin } from '../lib/membership.js'
 import { INSTANT_BY_ID, INSTANT_GROUPS, instantGroupsKeyboard, instantKeyboard, runInstant } from '../lib/instant.js';
 import { CATALOG_BY_ID, catalogIdForBotTool } from '../lib/catalog.js';
 import { createHandoff } from '../lib/handoff.js';
+import { MAINTENANCE, MAINTENANCE_TEXT, sendMaintenance } from '../lib/maintenance.js';
 import {
   catalogTitle, clearAwaitStates, faError, isPlaceholderResult,
   openCatalogTool, sendTextResult, TEXT_INPUT_TOOLS, toolsForInput,
@@ -17,6 +18,11 @@ const backKeyboard = () => keyboard([[{ text: '‹ بازگشت', callback_data:
 
 export default async function (query) {
   const chatId = query.message?.chat?.id;
+  if (MAINTENANCE) {
+    await api.answerCallbackQuery({ callback_query_id: query.id,
+      text: MAINTENANCE_TEXT, show_alert: true }).catch(() => {});
+    return sendMaintenance(chatId);
+  }
   const messageId = query.message?.message_id;
   let data = query.data || '';
   // Telegram accepts one answer per callback query. Guard it in one

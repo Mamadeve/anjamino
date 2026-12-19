@@ -581,3 +581,9 @@ ps aux | grep "[r]unner.py"; bash worker/ensure-worker.sh
 - Job 35 (large video.compress) requeued: MTProto download OK, compressed,
   done 100% — output delivered in bot chat. Job 36 (same retry attempt)
   left failed to avoid duplicate output. Large-file path is LIVE.
+
+## Maintenance mode — 2026-12-19 21:25 Tehran (Mohammad)
+- Both bots OFF for update: Anjamino gateway rev48, compression rev21.
+- `tgcloud/lib/maintenance.js` MAINTENANCE=true in both projects; message/callback (+inline Anjamino) short-circuit before membership/jobs; only reply = update photo (`assets/maintenance-update.jpg`, file_id in settings `maintenance_photo_file_id` per bot) + caption «🛠 ربات داره آپدیت می‌شه رفیق، یه کم دیگه برگرد», text fallback.
+- VM workers stopped; watchdogs `anjamino-worker-watchdog` + `compress-bot-worker-watchdog` disabled.
+- Turn back on: MAINTENANCE=false both, redeploy, restart workers, re-enable watchdogs.
