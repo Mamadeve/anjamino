@@ -1117,22 +1117,24 @@ function viewTool(tool) {
     return;
   }
   $('view').innerHTML = `
-    <div class="toolhead">
-      <span class="sb-ico" style="--cat:${cat.color};width:38px;height:38px;flex-basis:38px;font-size:19px">${cat.icon}</span>
+    <div class="jk"><div class="jk-top"><span class="jk-cat">${esc(catLabel(cat))}</span>
       <h1>${esc(tool.title)}</h1>
-      <button class="starbtn ${favs.includes(tool.id) ? 'on' : ''}" id="favBtn">
-        ${favs.includes(tool.id) ? '⭐' : '☆'} ${t().favorites}</button>
-      <a class="starbtn" href="#related" style="text-decoration:none">↗ ${t().related}</a>
-      <span class="local-pill" style="margin-inline-start:auto">${t().local}</span>
-    </div>
-    <p class="meta">${esc(catLabel(cat))} · <span class="badge ${cls}">${label}</span>
-      ${tool.desc ? ' · ' + esc(tool.desc) : ''}</p>
+      <button class="jk-ico" id="favBtn">${favs.includes(tool.id) ? '⭐' : '☆'}</button>
+      <a class="jk-link" href="#related">↗ ${t().related}</a><span class="jk-spacer"></span>
+      <span class="badge ${cls}">${label}</span>
+      <span class="jk-local">● ${t().local}</span></div>
+    <div class="jk-tip">💡 ${esc(tool.desc || tool.title)}
+      <button class="jk-x" onclick="this.parentElement.remove()">✕</button></div>
+    <div class="jk-main"><section class="jk-center">
     ${handoffHtml(tool)}
     ${isPhone(tool) ? '' : botCtaHtml(tool, true)}
-    <section id="toolBody" class="panel"></section>
+    <section id="toolBody"></section>
     ${isPhone(tool) ? botCtaHtml(tool, false) : ''}
-    <div class="statusbar"><span>${esc(tool.desc || tool.title)}</span>
-      <span class="end">● ${t().runsLocal}</span></div>
+    </section><aside class="jk-right"><h3>${t().related}</h3>
+      ${related.slice(0,5).map(x=>`<a class="jk-card" href="#/tool/${x.id}">${esc(x.title)}</a>`).join('')}
+      <h3>${esc(catLabel(cat))}</h3><p class="jk-hint">${esc(catLabel(cat))} · ${label}</p></aside></div>
+    <div class="jk-status"><span>● ${esc(tool.desc || tool.title)}</span>
+      <span class="jk-end">${t().runsLocal}</span></div></div>
     ${section(t().howTo, `<div class="guide">
       <div class="step"><b class="n">${faNum(1)}</b><h3>${t().step1}</h3><p>${t().step1d}</p></div>
       <div class="step"><b class="n">${faNum(2)}</b><h3>${t().step2}</h3><p>${t().step2d}</p></div>
