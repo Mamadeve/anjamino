@@ -48,6 +48,8 @@ export async function createHandoff(userId, inputId, opts = {}) {
     tool: opts.tool || null,
     catalog: opts.catalog || null,
     job: opts.job ? Number(opts.job) : null,
+    chat_id: opts.chat_id ? Number(opts.chat_id) : null,
+    panel_message_id: opts.panel_message_id ? Number(opts.panel_message_id) : null,
     created_at: created,
     expires_at: created + HANDOFF_TTL_SECONDS,
   };
@@ -71,4 +73,16 @@ export async function resolveHandoff(token, userId) {
   }
   if (userId != null && Number(spec.owner) !== Number(userId)) return null;
   return { ...spec, token: clean };
+}
+
+// Attach the bot panel/progress message that carries this token, so the
+// bridge can close that exact window once work moves to the Mini App.
+export async function updateHandoff(token, patch = {}) {
+  const clean = String(token || '').trim();
+  if (!/^[a-f0-9]{32,64}$/.test(clean)) return false;
+  let spec = null;
+  try { spec = JSON.parse(await getSetting(`handoff:${clean}`) || 'null'); } catch { spec = null; }
+  if (!spec || typeof spec !== 'object') return false;
+  await setSetting(`handoff:${clean}`, JSON.stringify({ ...spec, ...patch }));
+  return true;
 }

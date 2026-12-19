@@ -85,6 +85,7 @@ async function showJob(job, stage, percent, note) {
   const handoff = stage === 'done'
     ? await createHandoff(job.owner_telegram_id, output?.input_id || input?.id, {
         tool: job.tool_id, catalog: catalogIdForBotTool(job.tool_id) || null, job: job.id,
+        chat_id: job.chat_id, panel_message_id: job.status_message_id,
       }).catch(() => '')
     : '';
   const buttons = stage === 'done'

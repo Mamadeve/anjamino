@@ -2081,6 +2081,8 @@ function showTransferPopup(tool, h, info, name, banner) {
     try {
       const blob = await downloadHandoffBlob(tool, h.token, info, ov);
       const how = await injectHandoffFile(tool, blob, name);
+      /* In the Mini App now: bot closes its progress window + one notice. */
+      bridge('handoff_miniapp', { token: h.token, tool: tool.id }).catch(() => {});
       body.innerHTML = `<p>✅ ${how === 'injected' ? t().injected : t().downloadedPhone}</p>
         <div class="handoff-actions">
           <button type="button" class="primary" data-tr-done>${t().cancel}</button>
@@ -2190,6 +2192,7 @@ function bindHandoffBanner(root, tool) {
       try {
         const blob = await downloadHandoffBlob(tool, h.token, info, banner);
         const how = await injectHandoffFile(tool, blob, name);
+        bridge('handoff_miniapp', { token: h.token, tool: tool.id }).catch(() => {});
         setBotProgress(banner, 100,
           how === 'injected' ? t().injected : t().downloadedPhone);
         toast(how === 'injected' ? t().injected : t().downloadedPhone);

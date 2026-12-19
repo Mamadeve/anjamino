@@ -245,7 +245,9 @@ export default async function (query) {
     const input = await db.select().from(inputs)
       .where(eq(inputs.id, Number(data.slice(5)))).get().catch(() => null);
     if (!input || input.owner_telegram_id !== query.from.id) return show(WELCOME, await homeKeyboard(query.from.id));
-    const handoff = await createHandoff(query.from.id, input.id);
+    const handoff = await createHandoff(query.from.id, input.id, {
+      chat_id: chatId, panel_message_id: messageId,
+    });
     return show(`<b>${esc(input.file_name || 'ورودی‌ت')}</b>\n${KIND_LABEL[input.kind] || 'فایل'}\n\nچیکارش کنم؟`,
       toolKeyboard(toolsForInput(input), input.id, handoff));
   }
@@ -428,6 +430,7 @@ export default async function (query) {
     const note = selected >= 0 ? '\n\n✓ انتخاب قبلیت رو یادم مونده؛ همونو بزن یا عوضش کن.' : '';
     const handoff = await createHandoff(query.from.id, input.id, {
       tool: toolId, catalog: catalogIdForBotTool(toolId) || null,
+      chat_id: chatId, panel_message_id: messageId,
     });
     return show(`<b>${esc(TOOL_TITLE[toolId] || toolId)}</b>\n\n${prompt}${note}`,
       paramKeyboard(input.id, toolId, selected, handoff));

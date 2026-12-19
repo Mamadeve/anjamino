@@ -2,7 +2,7 @@ import { db } from 'sdk';
 import { desc, eq } from 'sdk/db';
 import { inputs } from '../schema.js';
 import { CATALOG_BY_ID, catalogIdForBotTool } from './catalog.js';
-import { createHandoff, setSetting } from './handoff.js';
+import { createHandoff, setSetting, updateHandoff } from './handoff.js';
 import { INSTANT_BY_ID, runInstant } from './instant.js';
 import { rememberTool } from './prefs.js';
 import { detectText, FILE_TOOLS, TEXT_TOOLS } from './tools.js';
@@ -117,6 +117,11 @@ export async function sendInputPanel(chatId, userId, input, opts = {}) {
   const heading = opts.heading
     || `<b>${esc(name)}</b>\n${KIND_LABEL[input.kind] || 'فایل'}${size ? ` · ${size}` : ''}\n\nچیکارش کنم؟`;
   const sent = await sendCard(chatId, heading, toolKeyboard(tools, input.id, handoff, catalogId));
+  if (sent?.message_id) {
+    await updateHandoff(handoff, {
+      chat_id: Number(chatId), panel_message_id: sent.message_id,
+    }).catch(() => {});
+  }
   if (opts.bar !== false) {
     await send(chatId, '⌨️ ابزار رو از بالا انتخاب کن، یا از دکمه‌های پایین ادامه بده.',
       replyKeyboard('file')).catch(() => {});

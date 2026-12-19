@@ -1,5 +1,5 @@
 import { api, db, EndpointError, InputFile } from 'sdk';
-import { and, desc, eq } from 'sdk/db';
+import { and, desc, eq, inArray, or } from 'sdk/db';
 import { favorites, inputs, jobs, settings, users } from '../schema.js';
 import { CATALOG_BY_ID, catalogIdForBotTool } from '../lib/catalog.js';
 import {
@@ -127,6 +127,60 @@ function missingParam(botTool, params) {
   return '';
 }
 
+const ACTIVE_JOB_STATUSES = ['queued', 'processing', 'uploading'];
+
+// Work moved to the Mini App (phone): close the bot side. Cancel any
+// still-active bot job for this input so the worker cannot also run it,
+// delete its progress card (and the panel that carried the handoff
+// button), then leave exactly one short notice. Idempotent per token:
+// the popup action and the final download chunk may both call this.
+async function closeBotProgressForMiniApp(userId, spec, row) {
+  const markerKey = `miniapp_notice:${spec.token}`;
+  if (await getSetting(markerKey).catch(() => null)) {
+    return { already: true, closed_jobs: [], deleted_messages: 0 };
+  }
+  // Claim first so concurrent calls cannot double-notify.
+  await setSetting(markerKey, JSON.stringify({ at: nowSec(), pending: true }));
+  const match = spec.job
+    ? eq(jobs.id, Number(spec.job))
+    : or(eq(jobs.input_id, row.id), eq(jobs.input2_id, row.id));
+  const active = await db.select().from(jobs).where(and(
+    eq(jobs.owner_telegram_id, userId),
+    inArray(jobs.status, ACTIVE_JOB_STATUSES), match,
+  )).all().catch(() => []);
+  const closedJobs = [];
+  const toDelete = new Map(); // "chat:message" -> [chat, message]
+  const queueDelete = (chatId, messageId) => {
+    if (chatId && messageId) toDelete.set(`${chatId}:${messageId}`, [chatId, messageId]);
+  };
+  for (const job of active) {
+    await db.update(jobs).set({
+      status: 'cancelled', error: 'miniapp', updated_at: nowSec(),
+    }).where(eq(jobs.id, job.id)).run().catch(() => {});
+    closedJobs.push(job.id);
+    queueDelete(job.chat_id, job.status_message_id);
+  }
+  queueDelete(spec.chat_id || userId, spec.panel_message_id);
+  let deleted = 0;
+  for (const [chatId, messageId] of toDelete.values()) {
+    const ok = await api.deleteMessage({ chat_id: chatId, message_id: messageId })
+      .then(() => true).catch(() => false);
+    if (ok) deleted++;
+  }
+  const entry = CATALOG_BY_ID[spec.catalog] || null;
+  const title = entry ? catalogTitle(entry)
+    : (spec.tool ? botToolTitle(spec.tool) : '');
+  const sent = await api.sendMessage({
+    chat_id: userId,
+    text: `🧰 کارت داره توی مینی‌اپ انجام می‌شه رفیق${title ? ` (${title})` : ''}.`,
+  }).catch(() => null);
+  await setSetting(markerKey, JSON.stringify({
+    at: nowSec(), closed_jobs: closedJobs, deleted_messages: deleted,
+    notice_message_id: sent?.message_id || null,
+  }));
+  return { already: false, closed_jobs: closedJobs, deleted_messages: deleted };
+}
+
 async function createJobCard(userId, row, botTool, params, input2 = null) {
   const [job] = await db.insert(jobs).values({
     owner_telegram_id: userId, chat_id: userId,
@@ -192,7 +246,7 @@ export default async function (input, ctx) {
   }
 
   if (action === 'handoff_chunk') {
-    const { row } = await requireHandoffInput(input, userId);
+    const { spec, row } = await requireHandoffInput(input, userId);
     if (row.file_size && Number(row.file_size) > MAX_BYTES) {
       fail('این فایل بالای ۲۰ مگه و از این مسیر نمیاد رفیق.', 'TOO_BIG');
     }
@@ -209,12 +263,22 @@ export default async function (input, ctx) {
     if (offset > bytes.length) fail('ادامه فایل رو پیدا نکردم رفیق.', 'BAD_OFFSET');
     const length = Math.min(CHUNK, Math.max(1, Number(input?.length) || CHUNK));
     const slice = bytes.subarray(offset, Math.min(bytes.length, offset + length));
+    if (offset + slice.length >= bytes.length) {
+      await closeBotProgressForMiniApp(userId, spec, row).catch(() => {});
+    }
     return {
       ok: true, offset, next_offset: offset + slice.length,
       total: bytes.length, eof: offset + slice.length >= bytes.length,
       chunk_bytes: slice.length, data_b64: bytesToB64(slice),
       file_name: row.file_name || null, mime_type: row.mime_type || null, kind: row.kind,
     };
+  }
+
+  if (action === 'handoff_miniapp') {
+    const { spec, row } = await requireHandoffInput(input, userId);
+    const closed = await closeBotProgressForMiniApp(userId, spec, row)
+      .catch(() => ({ already: false, closed_jobs: [], deleted_messages: 0 }));
+    return { ok: true, ...closed };
   }
 
   if (action === 'handoff_panel') {
