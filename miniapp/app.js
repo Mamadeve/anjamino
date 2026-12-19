@@ -649,6 +649,7 @@ function renderSidebar() {
   sb.querySelectorAll('.sb-sub a').forEach((a) => { a.onclick = closeDrawer; });
   $('sbSearch').onclick = openPalette;
   $('sbCollapse').onclick = () => {
+    if (window.innerWidth <= 860) { closeDrawer(); return; }
     settings.sidebar = !settings.sidebar; saveSettings(); renderSidebar();
   };
   $('sbCoffee').onclick = () => {
