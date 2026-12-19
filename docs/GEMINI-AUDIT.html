@@ -1,0 +1,580 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ممیزی فنی انجامینو در برابر JellyKit و نقشه بازسازی موج‌به‌موج</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wght,ROND,wdth@1..1000,0..100,25..151&family=Google+Sans+Code:ital,wght@0,300..700;1,300..700&family=Inter:wght@400;500;600;700&family=Vazirmatn:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  color-scheme: light dark;
+  --ff-sans: "Vazirmatn", "Google Sans Flex", "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+  --ff-en: "Google Sans Flex", "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+  --ff-mono: "Google Sans Code", ui-monospace, SFMono-Regular, monospace;
+  --sp-xs: 4px; --sp-s: 8px; --sp-m: 12px; --sp-l: 16px; --sp-xl: 20px; --sp-2xl: 24px;
+  --r-sm: 12px; --r-sub: 16px; --r-well: 20px; --r-l: 24px; --r-card: 36px; --r-pill: 9999px;
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+  /* Carbon Luminous surfaces & ink (Light) */
+  --surface: #faf9f9;
+  --surface-bright: #ffffff;
+  --surface-dim: #f2f0f0;
+  --surface-high: #e6e6e6;
+  --on-surface: #141413;
+  --on-surface-variant: rgba(20, 20, 19, 0.62);
+  --on-surface-low: rgba(0, 0, 0, 0.08);
+  --stroke: rgba(0, 0, 0, 0.12);
+  --accent: #3186ff;     --accent-bg: #f0f5fa;
+  --positive: #008052;   --positive-bg: #eef6f0;
+  --warning: #7a5200;    --warning-bg: #f8f5ec;
+  --error: #c52824;      --error-bg: #faf1f1;
+  --data-1: #141413; --data-2: #6a64fd; --data-3: #3186ff; --data-4: #00bba4; --data-5: #9ce337;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  color-scheme: dark;
+  --surface: #0f0f0f; --surface-bright: #1f1f1f; --surface-dim: #171717; --surface-high: #2a2a2a;
+  --on-surface: #e6e6e6; --on-surface-variant: rgba(255,255,255,0.62); --on-surface-low: rgba(255,255,255,0.12); --stroke: rgba(255,255,255,0.14);
+  --accent: #9dd2ff; --accent-bg: #18202c; --positive: #0ebc5f; --positive-bg: #15241c; --warning: #d9b566; --warning-bg: #221f18; --error: #ff6b66; --error-bg: #29191a;
+  --data-1: #e0e0e0; --data-2: #8b87ff; --data-3: #5ea1ff; --data-4: #2dd4bf; --data-5: #b2f058;
+}}
+*, *::before, *::after { box-sizing: border-box; }
+html, body { max-width: 100%; overflow-x: clip; }
+figure { margin: 0; }
+body {
+  margin: 0; background: var(--surface); color: var(--on-surface);
+  font: 400 15px/24px var(--ff-sans); -webkit-font-smoothing: antialiased;
+}
+main.lumi-root {
+  --page-px: 16px;
+  width: 100%; max-width: 680px; margin-inline: auto; padding: 64px var(--page-px) 56px;
+  display: flex; flex-direction: column; align-items: stretch; gap: var(--sp-2xl);
+  container-type: inline-size; container-name: lumi;
+}
+@media (min-width: 560px) {
+  main.lumi-root { --page-px: 24px; padding: 72px var(--page-px) 64px; }
+}
+main.lumi-root > section { width: 100%; }
+main.lumi-root > :not(.pan-container), .lumi-card > *, .item > * { min-width: 0; max-width: 100%; }
+
+h1 { font-size: 26px; line-height: 36px; font-weight: 600; margin: 0 0 8px; text-wrap: balance; }
+.intro { font-size: 15px; line-height: 24px; color: var(--on-surface-variant); margin: 0; }
+h2 { font-size: 20px; line-height: 28px; font-weight: 600; margin: 0 0 12px; text-wrap: balance; }
+h3 { font-size: 16px; line-height: 24px; font-weight: 600; margin: 0 0 6px; }
+p, ul, ol { margin: 0 0 12px; }
+p:last-child, ul:last-child, ol:last-child { margin-bottom: 0; }
+li { margin: 0 0 6px; }
+strong, b { font-weight: 600; }
+.tnum { font-variant-numeric: tabular-nums; }
+.mono, code {
+  font-family: var(--ff-mono); font-size: 13px; direction: ltr; unicode-bidi: isolate;
+  background: var(--surface-dim); padding: 1px 5px; border-radius: 5px;
+}
+.ltr { direction: ltr; unicode-bidi: isolate; display: inline-block; font-family: var(--ff-en); }
+a {
+  color: inherit; text-decoration-line: underline; text-decoration-style: dotted;
+  text-decoration-color: currentColor; text-decoration-thickness: 0.08em;
+  text-decoration-skip-ink: none; text-underline-offset: 0.23em;
+}
+.lumi-card {
+  width: 100%; margin: 0; background: var(--surface-bright);
+  border-radius: var(--r-card); padding: var(--sp-2xl);
+  display: flex; flex-direction: column; gap: var(--sp-l);
+}
+@container lumi (max-width: 420px) {
+  .lumi-card { border-radius: 24px; padding: 18px 16px; gap: 14px; }
+}
+.callout {
+  width: 100%; margin: 0; background: var(--surface-dim); border-radius: var(--r-well);
+  padding: 14px 16px; font-size: 14px; line-height: 22px; display: flex; flex-direction: column; gap: 4px;
+}
+.callout--warn { background: var(--warning-bg); }
+.callout--warn .callout-title { color: var(--warning); font-weight: 600; }
+.callout--info { background: var(--accent-bg); }
+.callout--info .callout-title { color: var(--on-surface); font-weight: 600; }
+.callout--positive { background: var(--positive-bg); }
+.callout--positive .callout-title { color: var(--positive); font-weight: 600; }
+
+.facts { width: 100%; margin: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+@container lumi (max-width: 520px) { .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.fact { background: var(--surface-bright); border-radius: var(--r-l); padding: 14px 16px; min-width: 0; overflow-wrap: anywhere; }
+.fact b { display: block; font-size: 22px; line-height: 28px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.fact span { font-size: 13px; line-height: 18px; color: var(--on-surface-variant); }
+
+.dual { width: 100%; margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+@container lumi (max-width: 460px) { .dual { grid-template-columns: 1fr; } }
+.dual > div { background: var(--surface-bright); border-radius: var(--r-l); padding: 16px 18px; min-width: 0; overflow-wrap: anywhere; }
+
+.tag {
+  display: inline-flex; align-items: center; gap: 4px; width: fit-content;
+  font-size: 13px; line-height: 18px; font-weight: 600; padding: 2px 10px;
+  border-radius: var(--r-pill); background: var(--surface-dim); color: var(--on-surface); white-space: nowrap;
+}
+.tag--pos { background: var(--positive-bg); color: var(--positive); }
+.tag--warn { background: var(--warning-bg); color: var(--warning); }
+.tag--err { background: var(--error-bg); color: var(--error); }
+.tag--info { background: var(--accent-bg); color: var(--on-surface); }
+
+.pan-container {
+  overflow-x: auto; -webkit-overflow-scrolling: touch;
+  margin-inline-start: 0; margin-inline-end: calc(-1 * var(--page-px));
+  width: calc(100% + var(--page-px)); max-width: calc(100% + var(--page-px));
+}
+table { border-collapse: collapse; width: 100%; font-size: 13px; line-height: 20px; }
+th, td { text-align: start; padding: 9px 10px; vertical-align: top; }
+th:first-child, td:first-child { padding-inline-start: 0; }
+th:last-child, td:last-child { padding-inline-end: var(--page-px); }
+th { font-size: 13px; font-weight: 600; color: var(--on-surface-variant); border-bottom: 1px solid var(--stroke); white-space: nowrap; }
+td { border-top: 1px solid var(--on-surface-low); }
+tbody tr:first-child td { border-top: 0; }
+td:first-child { font-weight: 600; }
+td.num { white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+.check { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; }
+.check li { display: flex; align-items: flex-start; gap: 10px; padding: 10px 0; margin: 0; }
+.check li + li { border-top: 1px solid var(--on-surface-low); }
+.check-box { width: 18px; height: 18px; margin-top: 3px; border-radius: 50%; flex-shrink: 0; background: var(--positive-bg); border: 1.5px solid var(--positive); }
+.check-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.check-title { font-size: 14px; line-height: 21px; font-weight: 600; }
+.check-sub { font-size: 13px; line-height: 19px; color: var(--on-surface-variant); }
+
+details.lumi-fold { border-top: 1px solid var(--on-surface-low); }
+details.lumi-fold:first-child { border-top: 0; }
+details.lumi-fold > summary {
+  list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between;
+  gap: 8px; min-height: 44px; padding: 10px 0; font-size: 15px; font-weight: 600;
+}
+details.lumi-fold > summary::-webkit-details-marker { display: none; }
+details.lumi-fold .chev { color: var(--on-surface-variant); flex-shrink: 0; font-size: 13px; }
+details.lumi-fold[open] > summary .chev { transform: rotate(180deg); }
+.fold-body { padding: 4px 0 14px; }
+
+.prompt-box {
+  direction: ltr; text-align: left; font-family: var(--ff-mono); font-size: 13px; line-height: 20px;
+  white-space: pre-wrap; word-break: break-word; background: var(--surface-dim);
+  border-radius: var(--r-well); padding: 16px; color: var(--on-surface); overflow-x: auto;
+}
+.ltr-section { direction: ltr; text-align: left; font-family: var(--ff-en); }
+.ltr-section code { font-family: var(--ff-mono); }
+
+.bars { display: flex; flex-direction: column; gap: 10px; }
+.bar-item { display: flex; flex-direction: column; gap: 4px; }
+.bar-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 13px; line-height: 18px; }
+.bar-fill { height: 8px; border-radius: var(--r-pill); background: var(--data-1); }
+
+.sources { padding-inline-start: 20px; font-size: 13px; line-height: 20px; color: var(--on-surface-variant); }
+.sources li { margin-bottom: 4px; }
+</style>
+</head>
+<body>
+<main class="lumi-root">
+
+  <header>
+    <h1>ممیزی فنی انجامینو در برابر JellyKit و نقشه بازسازی</h1>
+    <p class="intro">مقایسه مبتنی بر شواهد زنده میان نسخه مرجع <span class="ltr">jellykit.site</span> و مینی‌اپ عمومی <span class="ltr">anjamino.pages.dev</span> (وضعیت فعلی: ربات <code>rev47</code> با پشتیبانی <code>MTProto 2GB</code>)، به‌همراه فهرست باگ‌ها، قابلیت‌های الزامی، معماری بازسازی موج‌به‌موج و پرامپت آماده برای <span class="ltr">GPT Astra</span>.</p>
+  </header>
+
+  <section class="facts" aria-label="آمار کلیدی">
+    <div class="fact"><b>552</b><span>ابزار یکتا در هر دو نسخه</span></div>
+    <div class="fact"><b>12</b><span>دسته‌بندی اصلی</span></div>
+    <div class="fact"><b>14</b><span>باگ و ناهمگونی ثبت‌شده</span></div>
+    <div class="fact"><b>544</b><span>ادعای روی گوشی (8 ابزار تأییدنشده)</span></div>
+  </section>
+
+  <section class="callout callout--warn">
+    <span class="callout-title">تفکیک پوشش ممیزی (Render در برابر Visual / Upload QA)</span>
+    <p>ممیزی قبلی پروژه عبور رندر (<code>Render Pass</code>) هر <strong>552</strong> ابزار را ثبت کرده است، اما <strong>تست بصری کامل و تست آپلود واقعی فایل</strong> روی هر 552 ابزار هنوز انجام نشده. در این گزارش، هر موردی که در مرورگر زنده لمس نشد با برچسب <span class="tag tag--warn">تأییدنشده</span> علامت‌گذاری شده است.</p>
+  </section>
+
+  <!-- SECTION 1 -->
+  <section id="sec-diff">
+    <h2>جدول مقایسه بخش‌به‌بخش و ۱۲ دسته‌بندی</h2>
+    <p>مقایسه مستقیم <span class="ltr">JellyKit</span> (شمارش کراس‌لیست‌شده زنده در سایدبار شامل <code>702</code> ردیف با احتساب <code>Career 1</code> و <code>701</code> ردیف بدون آن) با <span class="ltr">Anjamino</span> (شمارش یکتای <code>552</code> ابزار).</p>
+
+    <div class="pan-container">
+      <table>
+        <thead>
+          <tr>
+            <th>بخش / دسته</th>
+            <th>JellyKit مرجع</th>
+            <th>Anjamino زنده</th>
+            <th>نتیجه</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>صفحه اصلی</td>
+            <td>هیرو انگلیسی، <code>Universal drop</code>، دسته‌بندی‌ها، <code>Quick actions</code>، <code>Recent files</code>، <code>Top 20</code>، <code>Common tasks</code>، بخش اسپانسرها</td>
+            <td>هیرو فارسی <code>۵۵۲ ابزار رایگان</code>، دراپ‌زون محلی، قرص‌های دسته، <code>دسترسی سریع</code>، <code>پرمصرف‌ترین‌ها</code>، <code>کارهای رایج</code>، <code>دسته‌بندی‌ها</code></td>
+            <td><span class="tag tag--warn">هم‌ساختار / ناتمام</span><br>تیتر و توضیح کارت‌ها هنوز انگلیسی است</td>
+          </tr>
+          <tr>
+            <td>دایرکتوری ابزارها (<code>#/tools</code>)</td>
+            <td>جدول <code>Categories at a glance</code>، فهرست کامل با FAQ و مقایسه رقیب (iLovePDF، TinyPNG و...)</td>
+            <td>جدول خلاصه + ۱۲ بخش دسته‌بندی، <strong>بدون فیلتر، جستجو یا سورت محلی</strong> در بدنه صفحه</td>
+            <td><span class="tag tag--err">شکاف UX</span><br>نیاز به فیلتر و سورت داخل صفحه</td>
+          </tr>
+          <tr>
+            <td>جستجو / Command Palette</td>
+            <td><code>Ctrl K</code> روی کل سایت</td>
+            <td>مودال <code>#palInput</code>؛ جستجوی <code>PDF</code> ۳۰ نتیجه و <code>compress</code> ۶ نتیجه داد</td>
+            <td><span class="tag tag--warn">باگ جزئی</span><br>دکمه <code>×</code> به متن می‌چسبد؛ تست کلیدواژه فارسی <code>تبدیل</code>: <strong>تأییدنشده</strong></td>
+          </tr>
+          <tr>
+            <td>تنظیمات</td>
+            <td>تنظیمات مرورگرمحور و محلی</td>
+            <td>کارت پروفایل مهمان، تم سه‌حالته (روشن/تیره/سیستم)، <code>فایل‌های اخیر</code>، <code>نوار کناری</code>، پاک‌سازی تاریخچه و داده محلی (اندازه داینامیک <code>404B→668B</code>)</td>
+            <td><span class="tag tag--pos">پایه قوی</span><br>در حالت EN نام <code>مهمان</code> فارسی می‌ماند</td>
+          </tr>
+          <tr>
+            <td>محبوب‌ها / اخیر / تاریخچه</td>
+            <td>ذخیره در مرورگر، پین با ستاره و ادامه از فایل‌های اخیر</td>
+            <td>حالت‌های خالی تمیز؛ با ستاره‌زدن <code>Word Counter</code> شمارنده <code>Favorites</code> <strong>فقط پس از تغییر مسیر</strong> آپدیت شد؛ <code>Recent</code> هیچ عددی نشان نداد</td>
+            <td><span class="tag tag--err">باگ Sync</span><br>عدم رفرش لحظه‌ای شمارنده سایدبار</td>
+          </tr>
+          <tr>
+            <td>پوسته و توکن‌های طراحی</td>
+            <td>کاغذ گرم <code>#f7f5f0</code> / <code>#f2efe8</code> / <code>#fdfcf9</code> + اکسنت <code>#3554f5</code>، هدر 56px، سایدبار 248px</td>
+            <td>همان پالت کاغذ گرم + <code>data-glass-real="1"</code> و <code>blur(18px)</code> روی هدر؛ دارک‌مود <code>#161513</code>؛ فونت <code>Inter, Vazirmatn</code></td>
+            <td><span class="tag tag--pos">حفظ دقیق</span><br>جهت UI کلاسیک Light Liquid Glass</td>
+          </tr>
+          <tr>
+            <td>گیت عضویت و تلگرام</td>
+            <td>ندارد (سایت عمومی وب)</td>
+            <td>نسخه تست عمومی بدون گیت <code>@mamadeve</code>؛ فقط دکمه <code>کانال انجامینو</code> و متغیرهای <code>--tg-viewport-height</code></td>
+            <td><span class="tag tag--warn">تأییدنشده در TG</span><br>گیت اجباری فقط در محیط تلگرام باید فعال شود</td>
+          </tr>
+          <tr>
+            <td>عکس (Images)</td>
+            <td class="num">101 (کراس‌لیست) / 88 یکتا</td>
+            <td class="num">88</td>
+            <td>نمونه تست‌شده: <code>Image Compressor</code> (UI، اسلایدر LTR، دکمه ربات؛ آپلود واقعی <strong>تأییدنشده</strong>)</td>
+          </tr>
+          <tr>
+            <td>PDF</td>
+            <td class="num">64 (کراس‌لیست) / 63 یکتا</td>
+            <td class="num">63</td>
+            <td>نمونه تست‌شده: <code>Merge PDF</code> (tip bar انگلیسی، بدون دکمه خروجی قبل از آپلود؛ اکسپورت/واترمارک اصلاح‌شده و آپلود واقعی <strong>تأییدنشده</strong>)</td>
+          </tr>
+          <tr>
+            <td>داده (Data)</td>
+            <td class="num">38 (کراس‌لیست) / 25 یکتا</td>
+            <td class="num">25</td>
+            <td>نمونه تست‌شده: <code>CSV Studio</code> (پارس صحیح؛ تغییر زبان <strong>داده کاربر را پاک کرد</strong> + توفو فارسی در خروجی)</td>
+          </tr>
+          <tr>
+            <td>توسعه‌دهنده (Developer)</td>
+            <td class="num">134 (کراس‌لیست) / 91 یکتا</td>
+            <td class="num">91 (91 روی گوشی)</td>
+            <td>نمونه تست‌شده: <code>JSON Minifier</code> (توفو فارسی <code>□□□</code> + بخش <code>Settings</code> خالی)</td>
+          </tr>
+          <tr>
+            <td>متن (Text)</td>
+            <td class="num">69 (کراس‌لیست) / 61 یکتا</td>
+            <td class="num">61</td>
+            <td>نمونه تست‌شده: <code>Word Counter</code> (شمارش دقیق فارسی/انگلیسی + توست کپی)</td>
+          </tr>
+          <tr>
+            <td>طراحی (Design)</td>
+            <td class="num">45 (کراس‌لیست) / 33 یکتا</td>
+            <td class="num">33</td>
+            <td>نمونه تست‌شده: <code>Gradient Generator</code> (اسلایدر LTR در RTL، آیکون بستن tip bar فشرده)</td>
+          </tr>
+          <tr>
+            <td>فایل (Files)</td>
+            <td class="num">17 (کراس‌لیست) / 12 یکتا</td>
+            <td class="num">12</td>
+            <td>نمونه تست‌شده: <code>File Inspector</code> (tip bar فارسی، دکمه‌های غیرفعال تا آپلود؛ آپلود واقعی <strong>تأییدنشده</strong>)</td>
+          </tr>
+          <tr>
+            <td>ابزارهای کاربردی (Utilities)</td>
+            <td class="num">91 (کراس‌لیست) / 79 یکتا</td>
+            <td class="num">79</td>
+            <td>نمونه تست‌شده: <code>QR Code Generator</code> (پیش‌نمایش سالم، عدد نسخه QR افتاده)</td>
+          </tr>
+          <tr>
+            <td>کسب‌وکار (Business)</td>
+            <td class="num">32 (کراس‌لیست) / 23 یکتا</td>
+            <td class="num">23</td>
+            <td>نمونه تست‌شده: <code>Invoice Generator</code> (تاریخ شمسی و تومان خوب؛ اختلاط رقم، حذف واحد تومان در مالیات/تخفیف، اسکرول افقی جدول)</td>
+          </tr>
+          <tr>
+            <td>شبکه‌های اجتماعی (Social)</td>
+            <td class="num">33 (کراس‌لیست) / 17 یکتا</td>
+            <td class="num">17</td>
+            <td>نمونه تست‌شده: <code>Caption Formatter</code> (شمارنده زنده دقیق، حاشیه زرد کنار دکمه کپی)</td>
+          </tr>
+          <tr>
+            <td>حریم و امنیت (Security)</td>
+            <td class="num">36 (کراس‌لیست) / 20 یکتا</td>
+            <td class="num">20</td>
+            <td>نمونه تست‌شده: <code>Password Generator</code> (باگ BiDi: <code>9-0</code> و <code>bits 129</code>)</td>
+          </tr>
+          <tr>
+            <td>رسانه (Media)</td>
+            <td class="num">41 (کراس‌لیست) / 40 یکتا</td>
+            <td class="num">40 (40 روی گوشی)</td>
+            <td>نمونه تست‌شده: <code>Trim Video</code> (هدر خراب دسته، آیکون لغو فشرده، نبود هشدار <code>&gt;200MB</code>؛ خروجی واقعی <strong>تأییدنشده</strong>)</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="intro" style="margin-top:8px;">یادداشت: در نسخه زنده <span class="ltr">JellyKit</span> یک دسته تک‌ابزاری <code>Career (1)</code> هم دیده می‌شود که در شمارش ۱۲ دسته اصلی <span class="ltr">Anjamino</span> ادغام یا حذف شده است.</p>
+  </section>
+
+  <!-- SECTION 2 -->
+  <section id="sec-bugs">
+    <h2>فهرست باگ‌ها و ناهمگونی‌های زنده</h2>
+    <p>تمامی موارد زیر به‌صورت زنده روی <span class="ltr">anjamino.pages.dev</span> بازتولید شده‌اند. موارد وابسته به فایل واقعی، کنسول یا محیط تلگرام به‌عنوان <strong>تأییدنشده</strong> تفکیک شده‌اند.</p>
+
+    <div class="pan-container">
+      <table>
+        <thead>
+          <tr>
+            <th>ابزار / بخش</th>
+            <th>مراحل بازتولید</th>
+            <th>مورد انتظار در برابر واقعی</th>
+            <th>شدت</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>JSON Minifier</code> و <code>CSV Studio</code></td>
+            <td>ورود متن فارسی (<code>{"a":1,"b":"تست"}</code> یا خروجی CSV در حالت <code>فا</code>)</td>
+            <td>نمایش صحیح فارسی ← <strong>کاراکترهای فارسی به‌شکل مربع خالی (<code>□□□</code>) در فونت monospace رندر می‌شوند</strong></td>
+            <td><span class="tag tag--err">Critical</span></td>
+          </tr>
+          <tr>
+            <td><code>CSV Studio</code></td>
+            <td>ورود CSV سفارشی ۲ ردیفی در EN سپس تغییر زبان به <code>فا</code></td>
+            <td>حفظ داده کاربر ← <strong>تغییر زبان کل ورودی کاربر را پاک و به نمونه ۸ ردیفی پیش‌فرض ریست کرد</strong></td>
+            <td><span class="tag tag--err">Critical</span></td>
+          </tr>
+          <tr>
+            <td>ناوبری مستقیم به هش</td>
+            <td>باز کردن مستقیم <code>https://anjamino.pages.dev/#/tools</code></td>
+            <td>لود مستقیم مسیر ← در برخی دسترسی‌ها <code>PERMISSION_DENIED</code>؛ فقط لود از ریشه و سپس ناوبری SPA کار کرد</td>
+            <td><span class="tag tag--err">High</span></td>
+          </tr>
+          <tr>
+            <td>متن وضعیت محلی در کل اپ</td>
+            <td>مقایسه آمار صفحه اصلی با زیرتیترها و فوتر ابزارها</td>
+            <td>صفحه اصلی: <code>۵۴۴ ابزار همین حالا روی گوشی</code> ← زیرتیترها و فوترها: <code>همه‌چیز روی گوشی انجام می‌شه</code> بدون معرفی آن ۸ ابزار</td>
+            <td><span class="tag tag--err">High</span></td>
+          </tr>
+          <tr>
+            <td><code>Password Generator</code></td>
+            <td>باز کردن در حالت فارسی RTL</td>
+            <td>نمایش <code>0-9</code> و <code>129 bits</code> ← <strong>برعکس شدن BiDi به‌شکل <code>9-0</code> و <code>bits 129</code></strong></td>
+            <td><span class="tag tag--warn">High</span></td>
+          </tr>
+          <tr>
+            <td><code>#/cat/media</code></td>
+            <td>باز کردن دسته رسانه در حالت فارسی</td>
+            <td>تیتر روان فارسی ← رشته به‌هم‌ریخته <strong><code>بررسی و برش صدا، فریم ویدیو و ۴۰ GIF ابزارها</code></strong></td>
+            <td><span class="tag tag--warn">Medium</span></td>
+          </tr>
+          <tr>
+            <td><code>Favorites</code> / <code>Recent</code></td>
+            <td>ستاره‌زدن <code>Word Counter</code> در سایدبار</td>
+            <td>آپدیت فوری شمارنده ← <code>Favorites</code> فقط پس از تغییر مسیر به <code>1</code> تغییر کرد؛ <code>Recent</code> هرگز عددی نشان نداد</td>
+            <td><span class="tag tag--warn">Medium</span></td>
+          </tr>
+          <tr>
+            <td><code>#/tools</code></td>
+            <td>مشاهده صفحه همه ابزارها</td>
+            <td>فیلتر و جستجو داخل صفحه (شبیه صفحات دسته) ← هیچ فیلد فیلتر یا سورت در بدنه وجود ندارد</td>
+            <td><span class="tag tag--warn">Medium</span></td>
+          </tr>
+          <tr>
+            <td><code>QR Code Generator</code></td>
+            <td>ورود <code>https://example.com</code> در حالت RTL</td>
+            <td>نمایش نسخه QR ← مقدار نسخه خالی افتاده: <code>نسخه · 25×25 · M</code></td>
+            <td><span class="tag tag--warn">Medium</span></td>
+          </tr>
+          <tr>
+            <td><code>Invoice Generator</code></td>
+            <td>مشاهده فرم فاکتور در دسکتاپ RTL</td>
+            <td>یکدستی ارقام و واحد ← ورودی‌ها لاتین، جمع‌ها فارسی؛ نبود <code>تومان</code> روی مالیات/تخفیف؛ اسکرول افقی جدول + آیکون حذف فشرده</td>
+            <td><span class="tag tag--warn">Medium</span></td>
+          </tr>
+          <tr>
+            <td>اسلایدرهای RTL</td>
+            <td><code>Gradient Generator</code>، <code>QR Code</code>، <code>Password Generator</code>، <code>Image Compressor</code></td>
+            <td>رفتار منظم با جهت صفحه ← اسلایدرها همگی LTR (چپ ۰٪، راست ۱۰۰٪) رندر می‌شوند</td>
+            <td><span class="tag tag--warn">Medium</span></td>
+          </tr>
+          <tr>
+            <td>آیکون‌های فشرده و حاشیه زرد</td>
+            <td><code>Trim Video</code> (لغو)، <code>Gradient</code> (بستن tip)، <code>Caption Formatter</code> (کپی)</td>
+            <td>آیکون مربعی استاندارد ← تبدیل به مستطیل عمودی فشرده + خط زرد لبه راست دکمه <code>کپی کپشن نهایی</code></td>
+            <td><span class="tag">Low</span></td>
+          </tr>
+          <tr>
+            <td><code>JSON Minifier</code></td>
+            <td>مشاهده ستون تنظیمات سمت راست</td>
+            <td>حذف بخش خالی ← تیتر <code>Settings</code> بدون هیچ کنترل زیرمجموعه‌ای نمایش داده می‌شود</td>
+            <td><span class="tag">Low</span></td>
+          </tr>
+          <tr>
+            <td>اختلاط فارسی/انگلیسی</td>
+            <td>جابه‌جایی بین <code>فا</code> و <code>EN</code></td>
+            <td>ترجمه کامل ← نام ابزارها و tip bar در <code>Image Compressor</code> و <code>Merge PDF</code> انگلیسی؛ <code>مهمان</code> در EN فارسی؛ کوتاه‌شدن <code>Search every...</code> و دوخطی‌شدن <code>Privacy &amp; Security</code></td>
+            <td><span class="tag">Low</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <details class="lumi-fold">
+      <summary><span>موارد تأییدنشده (UNVERIFIED) که نیاز به تست واقعی در تلگرام دارند</span><span class="chev">▼</span></summary>
+      <div class="fold-body">
+        <ul class="sources">
+          <li><strong>آپلود و خروجی واقعی فایل</strong> روی <code>Image Compressor</code>، <code>Merge PDF</code>، <code>PDF Studio</code>، <code>File Inspector</code> و <code>Trim Video</code> (فایل نمونه در مرورگر سندباکس موجود نبود).</li>
+          <li><strong>دانلود بومی تلگرام</strong> (<code>Telegram.WebApp.downloadFile</code> یا ارسال فایل خروجی به چت کاربر) و اصلاحات اخیر PDF export/watermark.</li>
+          <li><strong>هشدار <code>&gt;200MB</code></strong> هنگام انتخاب فایل سنگین (در حالت اولیه ابزارهای تصویر و ویدیو نمایش داده نمی‌شود).</li>
+          <li><strong>Handoff واقعی دکمه‌های <code>ادامه در ربات</code> و <code>فرستادن به چت ربات</code></strong> به <code>@AnjaminoToolsBot</code>.</li>
+          <li><strong>ویوپورت موبایل ۳۹۰px</strong> (کنترل تغییر سایز پنجره در سندباکس موجود نبود) و <strong>خطاهای Console مرورگر</strong>.</li>
+          <li><strong>شناسایی دقیق ۸ ابزار اختلاف</strong> میان <code>552</code> ابزار کل و <code>544</code> ابزار «روی گوشی».</li>
+        </ul>
+      </div>
+    </details>
+  </section>
+
+  <!-- SECTION 3 -->
+  <section id="sec-keep">
+    <h2>قابلیت‌های الزامی برای حفظ در بازسازی</h2>
+    <p>تمام ۱۳ قابلیت زیر بخشی از هویت محصول هستند و نباید در بازسازی موج‌به‌موج حذف یا ساده‌سازی شوند:</p>
+
+    <ul class="check">
+      <li><span class="check-box"></span><div class="check-main"><span class="check-title">کاتالوگ کامل ۵۵۲ ابزار</span><span class="check-sub">۱۲ دسته‌بندی یکتا با همین شمارش مرجع (Images 88، PDF 63، Data 25، Developer 91، Text 61، Design 33، Files 12، Utilities 79، Business 23، Social 17، Security 20، Media 40).</span></div></li>
+      <li><span class="check-box"></span><div class="check-main"><span class="check-title">پیش‌فرض فارسی RTL + سوئیچ کامل انگلیسی LTR</span><span class="check-sub">تغییر زبان بدون ریست‌کردن ورودی کاربر، با پوشش ۱۰۰٪ عنوان ابزار، tip bar، واحدها و ارقام.</span></div></li>
+      <li><span class="check-box"></span><div class="check-main"><span class="check-title">ذخیره‌سازی مجزای هر اکانت تلگرام</span><span class="check-sub">تفکیک کامل <code>favorites</code>، <code>recent</code>، <code>history</code> و تنظیمات بر اساس <code>tg.initDataUnsafe.user.id</code> (یا guest ایزوله در تست عمومی).</span></div></li>
+      <li><span class="check-box"></span><div class="check-main"><span class="check-title">تنظیمات پروفایل تلگرام</span><span class="check-sub">نمایش آواتار، نام، نام کاربری و شناسه تلگرام کاربر در صفحه تنظیمات همراه با دکمه پاک‌سازی داده همان اکانت.</span></div></li>
+      <li><span class="check-box"></span><div class="check-main"><span class="check-title">Handoff دقیق ابزار و هشدار <code>&gt;200MB</code> گوشی در برابر ابر</span><span class="check-sub">ارسال <code>toolId</code>، نوع فایل و تنظیمات به ربات؛ نمایش هشدار صریح قبل از پردازش فایل‌های بالای ۲۰۰ مگابایت روی گوشی.</span></div></li>
+      <li><span class="check-box"></span><div class="check-main"><span class="check-title">بسته‌شدن پروگرس ربات در یک پیام واحد</span><span class="check-sub">به‌جای اسپم‌کردن پیام جدید، یک پیام وضعیت ویرایش می‌شود و در پایان به خلاصه نتیجه نهایی تبدیل می‌گردد.</span></div></li>
+      <li><span class="check-box"></span><div class="check-main"><span class="check-title">خروجی MiniApp-first روی گوشی</span><span class="check-sub">تا جای ممکن پیش‌نمایش و خروجی بلافاصله داخل خود مینی‌اپ تولید و ذخیره می‌شود.</span></div></li>
+      <li><span class="check-box"></span><div class="check-main"><span class="check-title">ارسال به ربات فقط با ادامه صریح کاربر</span><span class="check-sub">هیچ فایل یا جابی بدون کلیک صریح کاربر روی <code>ادامه در ربات</code> به سرور یا چت فرستاده نمی‌شود.</span></div></li>
+      <li><span class="check-box"></span><div class="check-main"><span class="check-title">پیش‌انتخاب PDF به PDF Studio</span><span class="check-sub">وقتی کاربر از دراپ‌زون یا چت فایل PDF می‌آورد، مستقیم با همان فایل داخل <code>PDF Studio</code> باز می‌شود.</span></div></li>
+      <li><span class="check-box"></span><div class="check-main"><span class="check-title">ظاهر کلاسیک Light Liquid Glass</span><span class="check-sub">حفظ پالت کاغذ گرم <code>#f7f5f0</code> / <code>#f2efe8</code> / <code>#fdfcf9</code> + اکسنت <code>#3554f5</code> و شیشه شفاف سبک (<code>blur(18px)</code>) بدون تغییر به نسخه سنگین پارک‌شده.</span></div></li>
+      <li><span class="check-box"></span><div class="check-main"><span class="check-title">فونت‌های Vazirmatn + Inter</span><span class="check-sub">تخصیص اجباری <code>Vazirmatn</code> به‌عنوان فالبک داخل پشته <code>monospace</code> تا مشکل توفوی فارسی (<code>□□□</code>) ریشه‌کن شود.</span></div></li>
+      <li><span class="check-box"></span><div class="check-main"><span class="check-title">گیت عضویت اجباری <code>@mamadeve</code></span><span class="check-sub">بررسی وضعیت عضویت در بوت مینی‌اپ از طریق API ربات، با فلگ مشخص برای محیط تست عمومی.</span></div></li>
+      <li><span class="check-box"></span><div class="check-main"><span class="check-title">پشتیبانی فایل‌های بزرگ با MTProto (تا 2GB)</span><span class="check-sub">هدایت صادقانه فایل‌های سنگین ویدیو/PDF/آرشیو از مینی‌اپ به ورکر ربات <code>@AnjaminoToolsBot</code> با MTProto 2GB.</span></div></li>
+    </ul>
+  </section>
+
+  <!-- SECTION 4 -->
+  <section id="sec-blueprint">
+    <h2>نقشه بازسازی از صفر (Copy-Exact Waves)</h2>
+    <p>معماری جدید باید به‌صورت موج‌به‌موج ساخته شود و قبل از ورود به بازنویسی ربات (فاز بعد از مینی‌اپ)، قرارداد پل ارتباطی بین <code>rev47</code> و مینی‌اپ جدید قفل شود.</p>
+
+    <div class="lumi-card">
+      <h3>توزیع ۵۵۲ ابزار بر اساس دسته‌بندی</h3>
+      <div class="bars">
+        <div class="bar-item"><div class="bar-head"><span>توسعه‌دهنده (Developer)</span><span class="tnum">91</span></div><div class="bar-fill" style="width:100%; background:var(--data-1);"></div></div>
+        <div class="bar-item"><div class="bar-head"><span>عکس (Images)</span><span class="tnum">88</span></div><div class="bar-fill" style="width:97%; background:var(--data-1);"></div></div>
+        <div class="bar-item"><div class="bar-head"><span>کاربردی (Utilities)</span><span class="tnum">79</span></div><div class="bar-fill" style="width:87%; background:var(--data-1);"></div></div>
+        <div class="bar-item"><div class="bar-head"><span>PDF</span><span class="tnum">63</span></div><div class="bar-fill" style="width:69%; background:var(--data-1);"></div></div>
+        <div class="bar-item"><div class="bar-head"><span>متن (Text)</span><span class="tnum">61</span></div><div class="bar-fill" style="width:67%; background:var(--data-1);"></div></div>
+        <div class="bar-item"><div class="bar-head"><span>رسانه (Media)</span><span class="tnum">40</span></div><div class="bar-fill" style="width:44%; background:var(--data-1);"></div></div>
+        <div class="bar-item"><div class="bar-head"><span>طراحی (Design)</span><span class="tnum">33</span></div><div class="bar-fill" style="width:36%; background:var(--data-1);"></div></div>
+        <div class="bar-item"><div class="bar-head"><span>داده (Data)</span><span class="tnum">25</span></div><div class="bar-fill" style="width:27%; background:var(--data-1);"></div></div>
+        <div class="bar-item"><div class="bar-head"><span>کسب‌وکار (Business)</span><span class="tnum">23</span></div><div class="bar-fill" style="width:25%; background:var(--data-1);"></div></div>
+        <div class="bar-item"><div class="bar-head"><span>حریم و امنیت (Security)</span><span class="tnum">20</span></div><div class="bar-fill" style="width:22%; background:var(--data-1);"></div></div>
+        <div class="bar-item"><div class="bar-head"><span>شبکه‌های اجتماعی (Social)</span><span class="tnum">17</span></div><div class="bar-fill" style="width:19%; background:var(--data-1);"></div></div>
+        <div class="bar-item"><div class="bar-head"><span>فایل (Files)</span><span class="tnum">12</span></div><div class="bar-fill" style="width:13%; background:var(--data-1);"></div></div>
+      </div>
+    </div>
+
+    <details class="lumi-fold" open>
+      <summary><span>معماری اطلاعات (IA)، توکن‌ها، State و پایپلاین فایل</span><span class="chev">▼</span></summary>
+      <div class="fold-body">
+        <p><strong>IA و ناوبری:</strong> هدر چسبان <code>56px</code> + سایدبار <code>248px</code> در دسکتاپ (ریشه‌چسبیده به راست در RTL و چپ در LTR) + دراور/منوی موبایل با Safe Area تلگرام. صفحه <code>#/tools</code> باید دقیقاً همان فیلتر متنی، سورت و چیپ‌های <code>روی گوشی / ربات</code> را داشته باشد.</p>
+        <p><strong>توکن‌ها و کامپوننت‌ها:</strong> پالت کاغذ گرم لایت (<code>#f7f5f0</code>، <code>#f2efe8</code>، <code>#fdfcf9</code>، اکسنت <code>#3554f5</code>) و دارک (<code>#161513</code>، <code>#1e1d1b</code>). فونت monospace به‌شکل <code>"Google Sans Code", "Vazirmatn", monospace</code> تعریف می‌شود. تمام آیکون‌های دکمه دارای <code>flex-shrink: 0</code> و اندازه ثابت مربع باشند.</p>
+        <p><strong>مدیریت State:</strong> جداسازی کامل <code>uiStore</code> (زبان، تم، بازبودن سایدبار)، <code>userStore</code> (پروفایل تلگرام، گیت <code>@mamadeve</code>، <code>favorites</code>، <code>recent</code> با کلید <code>anjamino:{tgUserId}:v2</code>) و <code>toolDraftStore</code> (ذخیره موقت ورودی هر ابزار تا تغییر زبان <code>fa⇄en</code> هیچ‌وقت داده را پاک نکند).</p>
+        <p><strong>پایپلاین فایل سه‌مرحله‌ای:</strong> (۱) <strong>Phone-first:</strong> پردازش محلی در Web Worker / Canvas / pdf-lib تا سقف پیشنهادی حافظه گوشی (هشدار شفاف روی <code>&gt;200MB</code>). (۲) <strong>Worker fallback:</strong> فقط با کلیک صریح کاربر روی <code>ادامه در ربات</code> یا فایل بالای سقف. (۳) <strong>Telegram native download:</strong> زنجیره <code>tg.downloadFile</code> (اگر پشتیبانی شد) ← ارسال از طریق ربات با MTProto ← دانلود مستقیم Blob با پیام خطای شفاف.</p>
+      </div>
+    </details>
+
+    <details class="lumi-fold">
+      <summary><span>پرفورمنس، دسترسی‌پذیری (a11y)، RTL/i18n و خطایابی صادقانه</span><span class="chev">▼</span></summary>
+      <div class="fold-body">
+        <p><strong>Lazy Loading:</strong> تقسیم باندل بر اساس <code>Engine</code> (نه یک باندل غول‌آسا): موتورهای <code>pdf-lib</code>، <code>ffmpeg/media</code>، <code>csv/xlsx</code> و <code>qr/zip</code> فقط هنگام بازشدن ابزار مربوطه بارگذاری می‌شوند.</p>
+        <p><strong>RTL و BiDi:</strong> استفاده از کلاس <code>dir="ltr"</code> و <code>unicode-bidi: isolate</code> برای رنج‌ها (<code>0-9</code>)، واحدها (<code>129 bits</code>)، کدهای رنگ (<code>#3554f5</code>) و مقادیر فنی. یکسان‌سازی کامل ارقام فارسی/لاتین در فاکتور و اسلایدرهای بومی CSS با ویژگی <code>direction: ltr</code> صریح یا محاسبه دقیق بر مبنای <code>dir</code>. تمام کلیدواژه‌های i18n از یک دیکشنری متمرکز با تست نبود کلید یتیم خوانده می‌شوند.</p>
+        <p><strong>مدیریت خطای صادقانه:</strong> جایگزینی پیام ثابت «همه‌چیز روی گوشی انجام می‌شه» با نشانگر واقعی هر ابزار: <code>محلی روی گوشی</code> (سبز)، <code>پیشنهاد ربات بالای ۲۰۰MB</code> (زرد) یا <code>فقط ورکر ربات / MTProto</code> (آبی).</p>
+        <p><strong>a11y:</strong> حداقل کنتراست 4.5:1، حداقل سایز تاچ موبایل 44px، پشتیبانی کامل کیبورد در <code>Ctrl K</code> و <code>aria-label</code> فارسی/انگلیسی روی همه دکمه‌های آیکونی.</p>
+      </div>
+    </details>
+
+    <details class="lumi-fold">
+      <summary><span>ماتریس تست، جدول مهاجرت و هم‌راستایی با بازنویسی ربات</span><span class="chev">▼</span></summary>
+      <div class="fold-body">
+        <div class="pan-container">
+          <table>
+            <thead>
+              <tr>
+                <th>بخش / جریان</th>
+                <th>تصمیم مهاجرت</th>
+                <th>نکته هم‌راستایی با ربات (پس از مینی‌اپ)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>کاتالوگ ۵۵۲ و شناسه ابزارها</td>
+                <td><span class="tag tag--pos">Keep</span></td>
+                <td>یکسان‌سازی دقیق <code>toolId</code> (<code>slug</code>) در ربات و مینی‌اپ با یک فایل <code>catalog.json</code> مشترک</td>
+              </tr>
+              <tr>
+                <td>پالت کاغذ گرم و Light Liquid Glass</td>
+                <td><span class="tag tag--pos">Keep</span></td>
+                <td>هم‌خوانی رنگ‌های پیام‌ها و دکمه‌های شیشه‌ای ربات با برند <code>#3554f5</code></td>
+              </tr>
+              <tr>
+                <td><code>userStore</code> مجزای هر اکانت</td>
+                <td><span class="tag tag--warn">Rewrite</span></td>
+                <td>اعتبارسنجی سمت سرور <code>initData</code> برای جاب‌های ربات و چک عضویت <code>@mamadeve</code></td>
+              </tr>
+              <tr>
+                <td>Command Palette + فیلتر <code>#/tools</code></td>
+                <td><span class="tag tag--warn">Rewrite</span></td>
+                <td>پشتیبانی از جستجوی فازی فارسی (<code>تبدیل</code>، <code>فشرده</code>) و انگلیسی + بسته‌شدن با <code>Esc</code></td>
+              </tr>
+              <tr>
+                <td>پایپلاین فایل و دانلود تلگرام</td>
+                <td><span class="tag tag--warn">Rewrite</span></td>
+                <td>قرارداد <code>handoff payload</code> نسخه‌بندی‌شده (<code>v2</code>) + پروگرس تک‌پیامی در ربات + MTProto 2GB</td>
+              </tr>
+              <tr>
+                <td>ادعای مطلق «همه‌چیز محلی» و بخش‌های خالی</td>
+                <td><span class="tag tag--err">Delete</span></td>
+                <td>حذف تیتر <code>Settings</code> خالی در <code>JSON Minifier</code> و جایگزینی با برچسب واقعی موتور اجرا</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p style="margin-top:10px;"><strong>ماتریس تست الزامی:</strong> (۱) تست خودکار رندر هر ۵۵۲ ابزار بدون خطای Console. (۲) تست بصری ۳۹۰px و ۱۲۸۰px روی ۲۴ ابزار نماینده (۲ تا از هر دسته) در دو حالت <code>فا RTL</code> و <code>EN LTR</code> و دو تم روشن/تیره. (۳) تست آپلود واقعی تصویر، PDF، CSV، JSON، ZIP و ویدیو. (۴) تست تغییر زبان وسط کار برای تأیید حفظ داده. (۵) تست بومی داخل Telegram iOS/Android برای دانلود فایل، گیت <code>@mamadeve</code> و handoff دوطرفه.</p>
+      </div>
+    </details>
+  </section>
+
+  <!-- SECTION 5 (ENGLISH) -->
+  <section id="sec-astra" class="ltr-section" dir="ltr" lang="en">
+    <h2>Section 5 — Ready-to-Paste GPT Astra Rebuild Prompt</h2>
+    <p>Copy and paste the entire block below into GPT Astra. It is self-contained (requires no browsing, filesystem, or code execution) and enforces wave-by-wave delivery with concrete acceptance tests per wave.</p>
+
+    <div class="prompt-box">You are a senior frontend &amp; Telegram Mini App architect. You have NO browsing, NO filesystem access, and NO code execution. Rebuild "Anjamino" (@AnjaminoToolsBot) from scratch in clean, copy-exact waves, producing complete production-ready code files for each wave ONLY after passing that wave's checklist. Wait for my "NEXT WAVE" confirmation between waves.
+
+## 1. PRODUCT CONTEXT &amp; NON-NEGOTIABLE CONSTRAINTS
+- Brand: Anjamino (انجامینو) — Telegram Mini App mirror of JellyKit (552 unique tools, 12 main categories, no cross-listing duplicates in counts).
+- Bot: @AnjaminoToolsBot (current backend: rev47 with MTProto 2GB large-file support). Next phase after this Mini App rebuild will be a bot rewrite matching this exact bridge contract.
+- Mandatory channel membership gate: @mamadeve (enforced when running inside Telegram; configurable bypass flag `VITE_PUBLIC_TEST_MODE=true` for public web testing).
+- Default language: Persian (`lang="fa"`, `dir="rtl"`) with instant English (`lang="en"`, `dir="ltr"`) toggle. Switching language MUST NEVER wipe active user tool inputs or draft state.
+- Storage isolation: Every account's favorites, recent, history, and preferences MUST be namespaced per Telegram user ID (`anjamino:{tgUserId}:v2`). Guest browser sessions use a deterministic isolated guest ID (`guest-...`).
+- UI direction: Classic Light Liquid Glass (warm-paper palette — do NOT switch to heavy/dark glass variants).
+- Fonts: `Vazirmatn` + `Inter` (+ `Google Sans Code` with mandatory `Vazirmatn` fallback on ALL monospace inputs/outputs so Persian NEVER renders as tofu boxes `□□□`).
+- Output policy: MiniApp-first on phone. Send to bot worker ONLY on explicit user click ("ادامه در ربات" / "Continue in bot"). Show an honest >200MB phone-vs-cloud warning before processing large files locally. Bot progress updates in ONE edited message that closes into a single result notice.
+- PDF smart routing: Dropping/pre-selecting a PDF routes directly into PDF Studio with the file pre-loaded.
+- Mandatory native Telegram download path: prefer `Telegram.WebApp.downloadFile` (when supported) → bot MTProto send-to-chat fallback → browser Blob download fallback, with honest error reporting.
+
+## 2. STACK &amp; FILE STRUCTURE
+Stack: React 19 + TypeScript (strict) + Vite + Tailwind CSS v4 (CSS custom properties for tokens) + Zustand (persisted per-user stores) + hash-based router (`#/`, `#/tools`, `#/cat/:slug`, `#/tool/:slug`, `#/recent`, `#/favorites`, `#/settings`, `#/about`).
