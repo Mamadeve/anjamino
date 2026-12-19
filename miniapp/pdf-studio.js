@@ -7,7 +7,10 @@ let L='fa';const t=()=>S[L];
 const el=h=>{const d=document.createElement('div');d.innerHTML=h;return d;};
 const fmt=n=>n<1024?n+' B':n<1048576?(n/1024).toFixed(1)+' KB':(n/1048576).toFixed(2)+' MB';
 const faN=n=>L==='fa'?String(n).replace(/\d/g,d=>'۰۱۲۳۴۵۶۷۸۹'[d]):String(n);
-function download(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000);}
+function download(blob,name){if(!blob)throw new Error(t().err+'encode');
+ const a=document.createElement('a');const url=URL.createObjectURL(blob);
+ a.href=url;a.download=name;a.style.display='none';document.body.appendChild(a);a.click();a.remove();
+ setTimeout(()=>URL.revokeObjectURL(url),4000);}
 const CRC=(()=>{const tb=[];for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;tb[n]=c>>>0;}return b=>{let c=0xFFFFFFFF;for(const x of b)c=tb[(c^x)&255]^(c>>>8);return(c^0xFFFFFFFF)>>>0;};})();
 function zipStore(files){const enc=new TextEncoder();let off=0;const parts=[],central=[];
  for(const f of files){const name=enc.encode(f.name),crc=CRC(f.data);
@@ -28,17 +31,24 @@ async function openJs(bytes){const m=await pdfJs();return m.getDocument({data:by
 async function renderPage(doc,i,scale){const p=await doc.getPage(i+1);const vp=p.getViewport({scale:scale||1});
  const c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;
  await p.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;return c;}
-const canvasBlob=(c,type,q)=>new Promise(r=>c.toBlob(r,type,q));
+const canvasBlob=(c,type,q)=>new Promise((res,rej)=>{try{c.toBlob(b=>{
+ if(!b)rej(new Error(t().err+'encode'));
+ else if(type&&b.type&&b.type!==type)rej(new Error(t().err+type));
+ else res(b);},type,q);}catch(e){rej(e);}});
 async function savePdf(doc,name,status,origSize){const bytes=await doc.save();
  download(new Blob([bytes],{type:'application/pdf'}),name);
  if(status)status.textContent=t().done+' · '+fmt(bytes.length)+(origSize?' · '+t().before+' '+fmt(origSize):'');}
 function dropzone(body,opts,onFiles){const{multiple,accept,icon,label}=opts;
- const z=el(`<div class="drop"><div class="drop-icon">${icon||'📄'}</div><p>${label||(multiple?t().multi:t().drop)}</p><button class="primary" type="button">${t().choose}</button><input type="file" accept="${accept||'application/pdf,.pdf'}" ${multiple?'multiple':''} hidden></div>`);
- body.appendChild(z);const input=z.querySelector('input');
- z.querySelector('button').onclick=()=>input.click();
- z.onclick=e=>{if(e.target.tagName!=='BUTTON')input.click();};
- input.onchange=()=>input.files.length&&onFiles([...input.files]);
- ['dragover','dragleave','drop'].forEach(ev=>z.addEventListener(ev,e=>{e.preventDefault();z.classList.toggle('over',ev==='dragover');if(ev==='drop'&&e.dataTransfer.files.length)onFiles([...e.dataTransfer.files]);}));
+ const z=el(`<div class="drop"><div class="drop-icon">${icon||'📄'}</div><p>${label||(multiple?t().multi:t().drop)}</p><button class="primary" type="button">${t().choose}</button><input type="file" accept="${accept||'application/pdf,.pdf'}" ${multiple?'multiple':''} hidden><p class="meta dz-status" hidden></p></div>`);
+ body.appendChild(z);const input=z.querySelector('input'),status=z.querySelector('.dz-status');
+ const open=e=>{if(e){e.stopPropagation();e.preventDefault();}input.click();};
+ z.querySelector('button').onclick=open;
+ z.onclick=e=>{if(e.target===input||e.target.closest('button'))return;open(e);};
+ const run=files=>{if(!files||!files.length)return;status.hidden=true;
+  Promise.resolve().then(()=>onFiles(files))
+   .catch(err=>{status.hidden=false;status.textContent='⚠️ '+t().err+((err&&err.message)||err);});};
+ input.onchange=()=>{const files=[...input.files];input.value='';run(files);};
+ ['dragover','dragleave','drop'].forEach(ev=>z.addEventListener(ev,e=>{e.preventDefault();e.stopPropagation();z.classList.toggle('over',ev==='dragover');if(ev==='drop')run([...e.dataTransfer.files]);}));
  return z;}
 function statusEl(body){const s=el('<div class="out" hidden></div>');body.appendChild(s);
  return{set(m){s.hidden=false;s.textContent=m;},err(e){s.hidden=false;s.textContent=t().err+(e&&e.message||e);}};}
@@ -84,7 +94,7 @@ async function organizer(body,tool){
    card.querySelector('img').src=p.thumb;
    card.querySelector('img').style.transform=`rotate(${p.rot}deg)`;
    card.onclick=e=>{if(e.target.tagName!=='BUTTON'){p.sel=!p.sel;draw();}};
-   card.querySelectorAll('button').forEach(b=>b.onclick=()=>{
+   card.querySelectorAll('button').forEach(b=>b.onclick=e=>{e.stopPropagation();
      const a=b.dataset.a;
      if(a==='rot')p.rot=(p.rot+90)%360;
      if(a==='dup')pages.splice(i+1,0,{...p});
@@ -150,9 +160,10 @@ function viewer(body,tool){body.innerHTML='';const st=statusEl(body);let doc=nul
    pv.getContext('2d').drawImage(c,0,0);
    stage.querySelector('.info').textContent=`${t().page} ${faN(cur+1)} / ${faN(doc.numPages)}`;}
  stage.querySelector('.prev').onclick=()=>{if(cur>0){cur--;show();}};
- stage.querySelector('.next').onclick=()=>{if(cur<doc.numPages-1){cur++;show();}};
- stage.querySelector('.shot').onclick=async()=>{
-   download(await canvasBlob(stage.querySelector('.pv'),'image/png'),`anjamino-page-${cur+1}.png`);};
+ stage.querySelector('.next').onclick=()=>{if(doc&&cur<doc.numPages-1){cur++;show();}};
+ stage.querySelector('.shot').onclick=async()=>{try{
+   download(await canvasBlob(stage.querySelector('.pv'),'image/png'),`anjamino-page-${cur+1}.png`);
+  }catch(e){st.err(e);}};
  dropzone(body,{},async files=>{try{st.set(t().working);
    doc=await openJs(new Uint8Array(await files[0].arrayBuffer()));cur=0;
    stage.hidden=false;await show();st.set(faN(doc.numPages)+' '+t().pages);
@@ -188,12 +199,14 @@ function toImages(body,tool){body.innerHTML='';const st=statusEl(body);
  dropzone(body,{},async files=>{try{st.set(t().working);
    const doc=await openJs(new Uint8Array(await files[0].arrayBuffer()));
    const fmt=fixed||ctl.querySelector('.fmt').value,ext=fmt.split('/')[1].replace('jpeg','jpg');
-   const out=[],thumbs=ctl.querySelector('.thumbs');thumbs.innerHTML='';
+   const out=[],thumbs=ctl.querySelector('.thumbs');
+   thumbs.querySelectorAll('img').forEach(im=>{if(im._url)URL.revokeObjectURL(im._url);});
+   thumbs.innerHTML='';
    for(let i=0;i<doc.numPages;i++){const c=await renderPage(doc,i,+scI.value);
      const blob=await canvasBlob(c,fmt,.92);
      out.push({name:`page-${i+1}.${ext}`,data:new Uint8Array(await blob.arrayBuffer())});
      if(i<6){const d=el(`<div><span>${faN(i+1)}</span><img alt=""></div>`);
-       d.querySelector('img').src=URL.createObjectURL(blob);thumbs.appendChild(d);}}
+       const im=d.querySelector('img');im._url=URL.createObjectURL(blob);im.src=im._url;thumbs.appendChild(d);}}
    download(out.length===1?new Blob([out[0].data],{type:fmt}):zipStore(out),
      out.length===1?out[0].name:'anjamino-pages.zip');
    st.set(t().done+' · '+faN(out.length)+' '+t().images);
@@ -207,7 +220,10 @@ function imagesToPdf(body){body.innerHTML='';const st=statusEl(body);
  dropzone(body,{multiple:true,accept:'image/*',icon:'🖼️',label:t().multi},async files=>{try{
    st.set(t().working);const{PDFDocument}=await pdfLib();const out=await PDFDocument.create();
    for(const f of files){const img=new Image();img.src=URL.createObjectURL(f);
-     await img.decode();const c=document.createElement('canvas');
+     try{await img.decode();}catch(e){URL.revokeObjectURL(img.src);
+       throw new Error(/hei[cf]/i.test(f.type)||/\.(heic|heif)$/i.test(f.name)
+        ?(L==='fa'?'HEIC توی مرورگر باز نمی‌شه؛ اول به JPG تبدیلش کن.':'HEIC cannot be decoded in this browser; convert to JPG first.')
+        :(L==='fa'?'این عکس باز نشد: ':'Could not open image: ')+f.name);}const c=document.createElement('canvas');
      c.width=img.naturalWidth;c.height=img.naturalHeight;c.getContext('2d').drawImage(img,0,0);
      const jpg=await out.embedJpg(await(await canvasBlob(c,'image/jpeg',.92)).arrayBuffer());
      const mode=ctl.querySelector('.size').value;
@@ -331,7 +347,7 @@ function drawTool(body,tool){body.innerHTML='';const st=statusEl(body);
    boxes=[];placed=null;
    stage.querySelector('.info').textContent=`${t().page} ${faN(cur+1)} / ${faN(docJs.numPages)}`;}
  stage.querySelector('.prev').onclick=()=>{if(cur>0){cur--;show();}};
- stage.querySelector('.next').onclick=()=>{if(cur<docJs.numPages-1){cur++;show();}};
+ stage.querySelector('.next').onclick=()=>{if(docJs&&cur<docJs.numPages-1){cur++;show();}};
  stage.querySelector('.clr').onclick=()=>{ox.clearRect(0,0,ov.width,ov.height);boxes=[];placed=null;};
  let dragStart=null;
  ov.addEventListener('pointerdown',e=>{const p=posOf(ov,e);ov.setPointerCapture(e.pointerId);
@@ -505,6 +521,10 @@ const ALL=[...ORGANIZE,...STAMP,...DRAW,...INSPECT,...LAYOUT,...WORKER,...OFFICE
  'pdf-compress','pdf-flatten','pdf-to-images','pdf-to-jpg','pdf-to-png','pdf-to-webp',
  'pdf-images','images-to-pdf','pdf-to-text','pdf-word-counter','pdf-to-html','pdf-compare',
  'text-to-pdf','markdown-to-pdf'];
+window.__studioAudit=window.__studioAudit||{};
+window.__studioAudit.pdf={ids:ALL.slice(),count:ALL.length,
+ groups:{organize:ORGANIZE.slice(),stamp:STAMP.slice(),draw:DRAW.slice(),
+  inspect:INSPECT.slice(),layout:LAYOUT.slice(),worker:WORKER.slice(),office:OFFICE.slice()}};
 window.PdfStudio={ids:new Set(ALL),
  render(tool,body,lang){L=lang||'fa';const id=tool.id;
   if(!ALL.includes(id))return false;

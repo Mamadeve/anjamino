@@ -203,3 +203,36 @@ ps aux | grep "[r]unner.py"; bash worker/ensure-worker.sh
   all referenced tool ids exist in catalog. No headless browser; live test
   by Mohammad. miniapp-dist.zip refreshed (757KB, 10 files incl vendor);
   Cloudflare deploy is a separate browser step.
+
+## Urgent fix wave (2026-12-19, owner: shell=10%, compressor broken, no bot link)
+- ROOT CAUSE compressor: dropzone button onclick input.click() + bubbling
+  container onclick input.click() again = double file picker (breaks Telegram
+  WebView). Fixed in image+pdf studios + home dropzone: one open(),
+  stopPropagation, input.value reset, rejected onFiles -> visible fa status.
+- Compressor end-to-end: status, per-file try/catch, HEIC fa/en message,
+  toBlob null/type-mismatch rejects, before/after sizes+dims, debounced live
+  re-encode w/ sequence guard, labeled download/ZIP, PNG quality note +
+  switch-to-WebP, URL revoke. gif-maker now REAL GIF (LZW, <=30 frames,
+  <=480px, fixed palette) not contact sheet. Audit: image 100 ids, pdf 63
+  ids, every id has render branch, no dead data-* buttons (vm audit pass).
+- Menus: sidebar category click expands/collapses (one open, chevron,
+  aria-expanded), 'all' link inside submenu -> category hub; mobile drawer
+  closes on nav/scrim, RTL logical props, collapsed labels clean.
+- Bot connection (miniapp side): continue-in-bot button every tool page ->
+  t.me/AnjaminoToolsBot?start=tool_<id>; send-result via tg.sendData
+  {tool,result} else copy+toast; deep links ?tool=, ?start=tool_x,
+  start_param tool_x; handoff ?handoff=<token>&tool= parsed to
+  sessionStorage + banner + sendData {action:'handoff_download'} (honest:
+  no fake download). GATEWAY TODO (rev26): handle /start tool_<id> and
+  web_app_data {tool,result}/{action:handoff_download}; sendData only works
+  from keyboard-button WebApp, not menu/inline button.
+- Instant wave: miniapp/instant-studio.js ports all 229 tgcloud instant
+  engines; CATALOG_TO_INSTANT maps 256 catalog ids (Text 53/61, Dev 70/91,
+  Data 11/25, Design 26/33, Utilities 68/79, Business 14/23, Social 5/17,
+  Security 9/20) with editor UI (live run, copy, send-to-chat, download,
+  markdown/csv/json/regex/gradient specials). Phone total now 419/552 ids
+  (image 88 + pdf 63 + instant 256 + social overlap; pdf worker-msg ids
+  included). Still worker-only: Media 40, Files 12, rest.
+- Tests: node --check all miniapp JS, HTTP 200 all assets, vm audits.
+  No headless browser / live Telegram test yet — Mohammad smoke test next.
+  miniapp-dist.zip rebuilt; Cloudflare deploy = parent browser step.

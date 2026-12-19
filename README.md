@@ -6,7 +6,7 @@
 [jellykit.site](https://jellykit.site) با برند، تجربه کاربری و معماری مستقل.
 
 - ربات: `@AnjaminoToolsBot`
-- نسخه: **v2.0.0-alpha.2** (فاز ۱ کامل؛ مینی‌اپ موج A — استودیوی عکس — ساخته شد، دیپلوی کلادفلر در قدم بعدی)
+- نسخه: **v2.0.0-alpha.3** (فاز ۱ کامل؛ مینی‌اپ موج A — استودیوی عکس — ساخته شد، دیپلوی کلادفلر در قدم بعدی)
 - گیت‌وی تلگرام Serverless: ریویژن ۲۵ (دکمه WebApp مینی‌اپ در منوی اصلی، کیبورد پایین، پنل فایل و جستجو؛ `/app` واقعی)
 - ابزار فوری داخل گیت‌وی: ۲۲۹
 - موتور ورکر: ۱۱۳
@@ -34,7 +34,7 @@
 دستورها: `/start` `/app` `/tools` `/search` `/calc` `/text` `/dev` `/invoice`
 `/barcode` `/qr` `/favorites` `/history` `/cancel` `/help`
 
-## مینی‌اپ — موج A: استودیوی عکس (v2.0.0-alpha.2)
+## مینی‌اپ — موج A: استودیوی عکس (v2.0.0-alpha.3)
 
 ظاهر وفادار به jellykit.site (توکن‌های طراحی و انیمیشن‌های سایت اصلی:
 paper/ink، رنگ‌های پاستلی دسته‌ها، سایه سخت، pop/rise/fade/sheet/wiggle)
@@ -47,7 +47,7 @@ PNG/JPG/WebP با کیفیت)، استودیوی اسکرین‌شات و موک
 پالت رنگ، حذف پس‌زمینه/سفید/پرده سبز/امضا، فاوآیکون و آیکون اپ (ICO+زیپ)،
 سایز شبکه اجتماعی، قاب/گوشه گرد/دایره، تقسیم شبکه‌ای، ترکیب و چسباندن،
 برگه تماس و اسپرایت، ASCII، جایگزین، کوررنگی، پنهان‌کردن ناحیه.
-موج B — استودیوی PDF (v2.0.0-alpha.2): هر ۶۳ ابزار PDF صفحه دارن؛
+موج B — استودیوی PDF (v2.0.0-alpha.3): هر ۶۳ ابزار PDF صفحه دارن؛
 ۵۵ ابزار روی گوشی با pdf-lib + pdf.js وندورشده در `miniapp/vendor/`:
 سازمان‌دهی با بندانگشتی و کشیدن و رها کردن (ادغام، تقسیم، استخراج، حذف،
 ترتیب، تکثیر، برعکس، فرد/زوج، چرخش، یکی‌درمیان)، نمایشگر و اسکرین‌شات،
@@ -109,7 +109,7 @@ membership, job queue with progress and cancel, favorites, history, search,
 and inline mode. Coverage of the 552-tool catalog: 513 implemented,
 15 Mini App (Phase 2), 13 excluded, 11 secure local-only, 0 pending —
 see `docs/COVERAGE.md`. Phase 2 Mini App is live at https://anjamino.pages.dev/ (Cloudflare Pages), built in `miniapp/` (static, catalog-driven from
-COVERAGE.md, fa/en RTL, 51 on-phone tools; hosting + WebApp button pending).
+COVERAGE.md, fa/en RTL, 419/552 tool ids on-phone (image 88, PDF 63, instant text/dev/data/design/utilities 256 mapped from the bot engines); live on Cloudflare Pages, WebApp buttons in bot rev25, continue-in-bot + handoff deep links in Mini App).
 It rebuilds jellykit.site/tools faithfully as the bot's Mini App:
 Persian/English, on-phone processing, one shared catalog manifest mapping
 bot buttons and Mini App tools. Session continuation: docs/SESSION-HANDOFF.md.

@@ -10,6 +10,95 @@ const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g,
   (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
+/* ---------- bot connection (@AnjaminoToolsBot) ---------- */
+const BOT_USERNAME = 'AnjaminoToolsBot';
+let toastTimer = 0;
+function toast(msg) {
+  let el = document.getElementById('toast');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'toast'; el.className = 'toast'; el.setAttribute('role', 'status');
+    document.body.appendChild(el);
+  }
+  el.textContent = msg; el.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.hidden = true; }, 2800);
+}
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); return true; } catch {}
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    const ok = document.execCommand('copy'); ta.remove(); return ok;
+  } catch { return false; }
+}
+function botToolUrl(tool) {
+  const id = typeof tool === 'string' ? tool : tool.id;
+  return `https://t.me/${BOT_USERNAME}?start=tool_${encodeURIComponent(id)}`;
+}
+function openInBot(tool) {
+  const url = botToolUrl(tool);
+  try {
+    if (tg && tg.openTelegramLink) { tg.openTelegramLink(url); return; }
+  } catch {}
+  window.open(url, '_blank', 'noopener');
+}
+/* sendData only reaches the bot when the Mini App was opened from a
+   reply-keyboard button; otherwise it throws or goes nowhere, so any
+   failure (or an over-long result) falls back to copy + toast. */
+async function sendToChat(tool, text) {
+  const id = typeof tool === 'string' ? tool : (tool && tool.id);
+  const result = String(text ?? '');
+  if (!result.trim()) { toast(t().noResult); return false; }
+  const payload = JSON.stringify({ tool: id, result });
+  if (tg && tg.sendData && new Blob([payload]).size <= 4000) {
+    try { tg.sendData(payload); toast(t().sentChat); return true; } catch {}
+  }
+  toast(await copyText(result) ? t().copied : t().copyFail);
+  return false;
+}
+/* Deep links: ?tool=<id>, ?start=tool_<id>, tg start_param tool_<id>,
+   and bot handoff ?handoff=<token>&tool=<id> (token kept in sessionStorage
+   only, stripped from the URL; the file itself never reaches the Mini App). */
+function parseLaunchParams() {
+  const q = new URLSearchParams(location.search);
+  const startParam = (tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param) || '';
+  let toolId = q.get('tool') || '';
+  const start = q.get('start') || '';
+  if (!toolId && start.startsWith('tool_')) toolId = start.slice(5);
+  if (!toolId && startParam.startsWith('tool_')) toolId = startParam.slice(5);
+  const handoff = q.get('handoff') || '';
+  if (handoff) {
+    try {
+      sessionStorage.setItem('anjamino-handoff',
+        JSON.stringify({ token: handoff, tool: toolId || null, at: Date.now() }));
+      q.delete('handoff');
+      const qs = q.toString();
+      history.replaceState(null, '',
+        location.pathname + (qs ? '?' + qs : '') + location.hash);
+    } catch {}
+  }
+  return { toolId, handoff };
+}
+const launchParams = parseLaunchParams();
+function getHandoff(tool) {
+  try {
+    const h = JSON.parse(sessionStorage.getItem('anjamino-handoff') || 'null');
+    if (h && h.token && (!h.tool || h.tool === tool.id)) return h;
+  } catch {}
+  return null;
+}
+function toolCtx(tool) {
+  return {
+    tool, lang, tg, botUsername: BOT_USERNAME, toast, copyText,
+    openInBot: () => openInBot(tool),
+    sendToChat: (a, b) => (typeof a === 'string' && b === undefined)
+      ? sendToChat(tool, a) : sendToChat(a || tool, b),
+    handoff: getHandoff(tool),
+  };
+}
+
 /* ---------- categories (blueprint order, pastel tokens, featured) ---------- */
 const CATS = [
   { slug: 'images', key: 'Image tools', fa: 'عکس', en: 'Images', icon: '🖼️', color: 'var(--coral)',
@@ -97,6 +186,16 @@ const I18N = {
     faq1: 'فایلم آپلود می‌شه؟', faq1a: 'نه. پردازش روی گوشی خودت انجام می‌شه و فایل از دستگاه بیرون نمی‌ره.',
     faq2: 'رایگانه؟', faq2a: 'آره، بدون ثبت‌نام و بدون واترمارک.',
     run: 'انجامش بده', copy: 'کپی', send: 'ارسال به چت', download: 'دانلود',
+    continueBot: 'ادامه در ربات 🤖',
+    continueBotHint: 'فایل یا متن رو به ربات بفرست تا همون‌جا انجامش بده.',
+    continueBotHintSecure: 'بدون فرستادن رازت؛ ربات فقط راهنماییت می‌کنه.',
+    copied: 'کپی شد ✓', copyFail: 'کپی نشد؛ دستی کپی کن.',
+    sentChat: 'به چت فرستاده شد ✓', noResult: 'اول نتیجه رو بساز.',
+    handoffT: '📎 فایلت از ربات اومده',
+    handoffB: 'این ابزار از ربات باز شده و فایلت دست رباته؛ اینجا دانلود نمی‌شه. برای ادامه با همون فایل، دکمه زیر رو بزن تا درخواستت به ربات برگرده. اگه نشد، فایل رو دوباره به ربات بفرست.',
+    handoffBtn: 'ادامه با فایل ربات',
+    handoffSent: 'درخواست به ربات فرستاده شد',
+    handoffNoTg: 'این دکمه فقط داخل تلگرام کار می‌کنه؛ فایل رو دوباره به ربات بفرست.',
     input: 'متن رو اینجا بنویس…', result: 'نتیجه',
     soon: 'این ابزار فعلاً در ربات انجام می‌شه؛ فایل یا متن رو به ربات بفرست تا انجامش بده.',
     excludedNote: 'این ابزار به سخت‌افزار یا اجرای کد نیاز داره و در انجامینو ارائه نمی‌شه.',
@@ -135,6 +234,16 @@ const I18N = {
     faq1: 'Is my file uploaded?', faq1a: 'No. Processing happens on your phone and the file never leaves it.',
     faq2: 'Is it free?', faq2a: 'Yes, with no sign-up and no watermark.',
     run: 'Do it', copy: 'Copy', send: 'Send to chat', download: 'Download',
+    continueBot: 'Continue in bot 🤖',
+    continueBotHint: 'Send the file or text to the bot and it will do it there.',
+    continueBotHintSecure: 'Without sending your secret; the bot only guides you.',
+    copied: 'Copied ✓', copyFail: 'Copy failed; copy it manually.',
+    sentChat: 'Sent to chat ✓', noResult: 'Create a result first.',
+    handoffT: '📎 Your file came from the bot',
+    handoffB: 'This tool was opened from the bot and your file stays with the bot; it is not downloaded here. To continue with that file, tap below to send the request back to the bot. If that fails, send the file to the bot again.',
+    handoffBtn: 'Continue with bot file',
+    handoffSent: 'Request sent to the bot',
+    handoffNoTg: 'This button only works inside Telegram; send the file to the bot again.',
     input: 'Type your text here…', result: 'Result',
     soon: 'This tool currently runs in the bot; send the file or text there.',
     excludedNote: 'This tool needs device hardware or code execution and is not offered in Anjamino.',
@@ -195,6 +304,8 @@ function badge(tool) {
       !['pdf-unlock', 'pdf-protect', 'pdf-change-password', 'pdf-restrict',
         'docx-to-pdf', 'pptx-to-pdf', 'xlsx-to-pdf', 'html-to-pdf'].includes(tool.id))
     return ['phone', t().phone];
+  if (window.InstantStudio && InstantStudio.ids && InstantStudio.ids.has(tool.id))
+    return ['phone', t().phone];
   if (tool.client) return ['phone', t().phone];
   if (tool.surface === 'excluded') return ['off', t().excluded];
   if (tool.surface === 'secure-local') return ['off', t().secure];
@@ -205,8 +316,20 @@ const isPhone = (tool) => badge(tool)[0] === 'phone';
 
 /* ---------- shell: sidebar + topbar + footer ---------- */
 let routeState = { name: 'home' };
+let openCatSlug = null; /* session var: at most one submenu open */
+let lastAutoCatKey = '';
 function nav(hash) { location.hash = hash; closeDrawer(); }
-function closeDrawer() { $('sidebar').classList.remove('open'); $('scrim').hidden = true; }
+function closeDrawer() {
+  $('sidebar').classList.remove('open'); $('scrim').hidden = true;
+  document.body.classList.remove('drawer-open');
+  const b = $('burger'); if (b) b.setAttribute('aria-expanded', 'false');
+}
+function toggleDrawer() {
+  const open = $('sidebar').classList.toggle('open');
+  $('scrim').hidden = !open;
+  document.body.classList.toggle('drawer-open', open);
+  const b = $('burger'); if (b) b.setAttribute('aria-expanded', String(open));
+}
 function renderSidebar() {
   const sb = $('sidebar');
   sb.classList.toggle('collapsed', !settings.sidebar);
@@ -214,24 +337,26 @@ function renderSidebar() {
     routeState.name === name && (!slug || routeState.slug === slug) ? ' active' : '';
   const catRows = CATS.map((cat) => {
     const tools = catTools(cat);
-    const open = routeState.slug === cat.slug ||
-      (routeState.name === 'tool' && routeState.tool && toolCat(routeState.tool) === cat);
+    const open = openCatSlug === cat.slug;
     const sub = (cat.featured || []).map((id) => {
       const tool = byId(id); if (!tool) return '';
       return `<a class="${routeState.tool && routeState.tool.id === id ? 'active' : ''}"
         href="#/tool/${id}">${esc(tool.title)}</a>`;
-    }).join('') + `<a href="#/cat/${cat.slug}">${lang === 'fa' ? 'همه' : 'All'} ${faNum(tools.length)} …</a>`;
-    return `<div class="sb-cat ${open ? 'open' : ''}">
-      <button class="sb-link${active('cat', cat.slug)}" data-cat="${cat.slug}"
+    }).join('') + `<a class="sb-all" href="#/cat/${cat.slug}">${
+      lang === 'fa' ? `همه ${faNum(tools.length)} ابزار` : `All ${faNum(tools.length)} tools`} ›</a>`;
+    return `<div class="sb-cat ${open ? 'open' : ''}" data-catwrap="${cat.slug}">
+      <button type="button" class="sb-link${active('cat', cat.slug)}" data-cat="${cat.slug}"
+        aria-expanded="${open}" aria-controls="sb-sub-${cat.slug}"
         style="--cat:${cat.color}">
         <span class="sb-ico">${cat.icon}</span><span class="sb-label">${esc(catLabel(cat))}</span>
-        <span class="sb-count">${faNum(tools.length)}</span><span class="sb-chev">›</span></button>
-      <div class="sb-sub">${sub}</div></div>`;
+        <span class="sb-count">${faNum(tools.length)}</span><span class="sb-chev" aria-hidden="true">›</span></button>
+      <div class="sb-sub" id="sb-sub-${cat.slug}">${sub}</div></div>`;
   }).join('');
   sb.innerHTML = `
     <div class="sb-brand"><span class="logo">🧰</span>
       <div><strong>${t().brand}</strong><small>${t().tag}</small></div>
-      <button class="sb-collapse" id="sbCollapse" aria-label="collapse">⇤</button></div>
+      <button type="button" class="sb-collapse" id="sbCollapse" aria-label="sidebar"
+        aria-expanded="${settings.sidebar}">${settings.sidebar ? '⇤' : '⇥'}</button></div>
     <button class="sb-search" id="sbSearch">🔍<span>${t().searchAll}</span><kbd>Ctrl K</kbd></button>
     <nav class="sb-nav">
       <button class="sb-link${active('home')}" data-nav="#/">🏠<span class="sb-label">${t().home}</span></button>
@@ -248,9 +373,28 @@ function renderSidebar() {
       <button class="sb-link${active('settings')}" data-nav="#/settings">⚙️<span class="sb-label">${t().settings}</span></button>
     </div>`;
   sb.querySelectorAll('[data-nav]').forEach((b) => { b.onclick = () => nav(b.dataset.nav); });
+  /* Category row only expands/collapses its submenu (one open at a time);
+     navigation to the hub is the separate "all" link inside the submenu. */
   sb.querySelectorAll('[data-cat]').forEach((b) => {
-    b.onclick = () => nav('#/cat/' + b.dataset.cat);
+    b.onclick = () => {
+      const slug = b.dataset.cat;
+      if (!settings.sidebar && window.innerWidth > 860) {
+        settings.sidebar = true; saveSettings();
+        sb.classList.remove('collapsed');
+        const c = $('sbCollapse');
+        if (c) { c.textContent = '⇤'; c.setAttribute('aria-expanded', 'true'); }
+        openCatSlug = slug;
+      } else {
+        openCatSlug = openCatSlug === slug ? null : slug;
+      }
+      sb.querySelectorAll('.sb-cat').forEach((w) => {
+        const isOpen = w.dataset.catwrap === openCatSlug;
+        w.classList.toggle('open', isOpen);
+        w.querySelector('[data-cat]').setAttribute('aria-expanded', String(isOpen));
+      });
+    };
   });
+  sb.querySelectorAll('.sb-sub a').forEach((a) => { a.onclick = closeDrawer; });
   $('sbSearch').onclick = openPalette;
   $('sbCollapse').onclick = () => {
     settings.sidebar = !settings.sidebar; saveSettings(); renderSidebar();
@@ -276,7 +420,8 @@ function crumbHtml() {
 }
 function renderTopbar() {
   $('topbar').innerHTML = `
-    <button class="burger" id="burger" aria-label="menu">☰</button>
+    <button type="button" class="burger" id="burger" aria-label="menu"
+      aria-controls="sidebar" aria-expanded="${$('sidebar').classList.contains('open')}">☰</button>
     <nav class="crumb">${crumbHtml()}<span class="hint"><kbd>Ctrl K</kbd></span></nav>
     <div class="tb-right">
       <button class="langbtn" id="langToggle">${lang === 'fa' ? 'EN' : 'فا'}</button>
@@ -285,7 +430,7 @@ function renderTopbar() {
         document.documentElement.dataset.theme === 'dark' ? '☀️' : '🌙'}</button>
       <button class="iconbtn" id="gearBtn" aria-label="settings">⚙️</button>
     </div>`;
-  $('burger').onclick = () => { $('sidebar').classList.add('open'); $('scrim').hidden = false; };
+  $('burger').onclick = toggleDrawer;
   $('langToggle').onclick = () => {
     lang = lang === 'fa' ? 'en' : 'fa';
     localStorage.setItem('anjamino-lang', lang);
@@ -422,7 +567,20 @@ function bindDropzone(el) {
     bindCards(box);
     box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   };
-  el.onclick = (e) => { if (e.target !== input) input.click(); };
+  let picking = false;
+  const pick = () => {
+    if (picking) return; picking = true;
+    input.click();
+    setTimeout(() => { picking = false; }, 600);
+  };
+  /* Container click opens the picker, but clicks on the inner buttons must
+     not bubble into it too (that fired input.click() twice). */
+  el.onclick = (e) => {
+    if (e.target === input || e.target.closest('button')) return;
+    pick();
+  };
+  const chooseBtn = el.querySelector('[data-choose]');
+  if (chooseBtn) chooseBtn.onclick = (e) => { e.stopPropagation(); pick(); };
   input.onchange = () => show(input.files[0]);
   ['dragover', 'dragenter'].forEach((ev) => el.addEventListener(ev, (e) => {
     e.preventDefault(); el.classList.add('over');
@@ -463,7 +621,7 @@ function viewHome() {
         <div class="fmt-chips">${['Image', 'PDF', 'CSV', 'JSON', 'ZIP', 'Text', 'Audio', 'Video', 'SVG', 'Font']
           .map((x) => `<span>${x}</span>`).join('')}</div>
         <div class="row wrap" style="justify-content:center">
-          <button class="primary" type="button">${t().choose}</button>
+          <button class="primary" type="button" data-choose>${t().choose}</button>
           <button class="secondary" type="button" data-paste>${t().paste} <kbd>Ctrl V</kbd></button>
         </div>
         <small style="color:var(--success);font-weight:850">● ${t().runsLocal}</small>
@@ -643,10 +801,6 @@ const ENGINES = {
     return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
   },
 };
-function sendToChat(tool, text) {
-  if (tg && tg.sendData) tg.sendData(JSON.stringify({ tool: tool.id, result: text }));
-  else if (navigator.clipboard) navigator.clipboard.writeText(text);
-}
 function textTool(tool, body) {
   body.innerHTML = `<textarea id="in" placeholder="${t().input}"></textarea>
     <div class="row wrap" style="margin-top:10px"><button class="primary" id="run">${t().run}</button>
@@ -658,8 +812,8 @@ function textTool(tool, body) {
     out.textContent = await ENGINES[tool.client](body.querySelector('#in').value);
     out.classList.toggle('fa', lang === 'fa' && tool.client === 'word-count');
   };
-  body.querySelector('#copy').onclick = () =>
-    navigator.clipboard && navigator.clipboard.writeText(out.textContent);
+  body.querySelector('#copy').onclick = async () =>
+    toast(await copyText(out.textContent) ? t().copied : t().copyFail);
   body.querySelector('#send').onclick = () => sendToChat(tool, out.textContent);
 }
 function colorTool(tool, body) {
@@ -766,6 +920,42 @@ function imageTool(tool, body) {
   };
 }
 
+/* ---------- continue-in-bot CTA + handoff banner ---------- */
+function botCtaHtml(tool, prominent) {
+  const hint = tool.surface === 'secure-local'
+    ? t().continueBotHintSecure : t().continueBotHint;
+  return `<div class="bot-cta${prominent ? ' prominent' : ' compact'}">
+    <button type="button" class="${prominent ? 'primary' : 'secondary'}" data-bot-tool="${tool.id}">${t().continueBot}</button>
+    ${prominent ? `<span>${hint}</span>` : ''}</div>`;
+}
+function handoffHtml(tool) {
+  const h = getHandoff(tool);
+  if (!h) return '';
+  return `<div class="handoff-banner" role="note">
+    <b>${t().handoffT}</b><p>${t().handoffB}</p>
+    <button type="button" class="primary" data-handoff-btn>${t().handoffBtn}</button></div>`;
+}
+function bindBotButtons(root, tool) {
+  root.querySelectorAll('[data-bot-tool]').forEach((b) => {
+    b.onclick = () => openInBot(b.dataset.botTool);
+  });
+  const hb = root.querySelector('[data-handoff-btn]');
+  if (hb) hb.onclick = () => {
+    const h = getHandoff(tool);
+    if (!h) return;
+    /* Placeholder only: asks the bot to continue with its file.
+       No fake download happens in the Mini App. */
+    if (tg && tg.sendData) {
+      try {
+        tg.sendData(JSON.stringify(
+          { action: 'handoff_download', token: h.token, tool: tool.id }));
+        toast(t().handoffSent); return;
+      } catch {}
+    }
+    toast(t().handoffNoTg);
+  };
+}
+
 /* ---------- tool page anatomy ---------- */
 function viewTool(tool) {
   pushRecent(tool.id);
@@ -784,7 +974,10 @@ function viewTool(tool) {
     </div>
     <p class="meta">${esc(catLabel(cat))} · <span class="badge ${cls}">${label}</span>
       ${tool.desc ? ' · ' + esc(tool.desc) : ''}</p>
+    ${handoffHtml(tool)}
+    ${isPhone(tool) ? '' : botCtaHtml(tool, true)}
     <section id="toolBody" class="panel"></section>
+    ${isPhone(tool) ? botCtaHtml(tool, false) : ''}
     <div class="statusbar"><span>${esc(tool.desc || tool.title)}</span>
       <span class="end">● ${t().runsLocal}</span></div>
     ${section(t().howTo, `<div class="guide">
@@ -800,14 +993,19 @@ function viewTool(tool) {
     ${section(t().popular, gridHtml(popular))}`;
   $('favBtn').onclick = () => { toggleFav(tool.id); renderAll(); };
   const body = $('toolBody');
-  if (window.PdfStudio && PdfStudio.render(tool, body, lang)) { /* wave B */ }
-  else if (window.ImageStudio && ImageStudio.render(tool, body, lang)) { /* wave A */ }
+  const ctx = toolCtx(tool);
+  if (window.PdfStudio && PdfStudio.render(tool, body, lang, ctx)) { /* wave B */ }
+  else if (window.ImageStudio && ImageStudio.render(tool, body, lang, ctx)) { /* wave A */ }
+  else if (window.InstantStudio && InstantStudio.ids && InstantStudio.ids.has(tool.id) &&
+      InstantStudio.render(tool, body, lang, ctx)) { /* instant studio */ }
   else if (tool.client === 'image') imageTool(tool, body);
   else if (tool.client === 'color') colorTool(tool, body);
   else if (tool.client === 'percent' || tool.client === 'unit') calcTool(tool, body);
   else if (tool.client) textTool(tool, body);
   else body.innerHTML = `<p>${tool.surface === 'excluded' ? t().excludedNote
-    : tool.surface === 'secure-local' ? t().secureNote : t().soon}</p>`;
+    : tool.surface === 'secure-local' ? t().secureNote : t().soon}</p>
+    <p style="color:var(--ink-3);font-weight:650">${t().continueBotHint}</p>`;
+  bindBotButtons($('view'), tool);
   bindCards($('view'));
   window.scrollTo(0, 0);
 }
@@ -896,6 +1094,7 @@ function renderAll() {
   renderSidebar(); renderTopbar(); renderFooter(); route(false);
 }
 function route(scroll = true) {
+  closeDrawer();
   const hash = location.hash || '#/';
   let m;
   if ((m = hash.match(/^#\/tool\/(.+)/))) {
@@ -918,6 +1117,15 @@ function route(scroll = true) {
     routeState = { name: 'about' }; renderSidebar(); renderTopbar(); viewAbout();
   } else {
     routeState = { name: 'home' }; renderSidebar(); renderTopbar(); viewHome();
+  }
+  const autoKey = routeState.name + ':' + (routeState.slug || '');
+  if (autoKey !== lastAutoCatKey) {
+    lastAutoCatKey = autoKey;
+    if ((routeState.name === 'cat' || routeState.name === 'tool') && routeState.slug &&
+        openCatSlug !== routeState.slug) {
+      openCatSlug = routeState.slug;
+      renderSidebar();
+    }
   }
   if (tg && tg.BackButton) {
     if (routeState.name === 'home') tg.BackButton.hide();
@@ -951,8 +1159,8 @@ fetch('catalog.json').then((r) => r.json()).then((data) => {
   document.documentElement.dir = t().dir;
   renderFooter();
   route();
-  const startTool = new URLSearchParams(location.search).get('tool') ||
-    (tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param || '')
-      .replace(/^tool_/, '');
-  if (startTool && byId(startTool)) location.hash = '#/tool/' + startTool;
+  const startTool = launchParams.toolId;
+  if (startTool && byId(startTool) &&
+      (!location.hash || location.hash === '#/'))
+    location.hash = '#/tool/' + startTool;
 }).catch(() => { $('view').innerHTML = '<p class="empty">catalog.json ?</p>'; });

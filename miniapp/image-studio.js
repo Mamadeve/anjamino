@@ -4,12 +4,28 @@
 (function(){
 const S={fa:{drop:'عکس رو اینجا بنداز یا انتخاب کن',choose:'انتخاب عکس',download:'دانلود نتیجه',quality:'کیفیت',format:'فرمت',width:'عرض',height:'ارتفاع',lock:'قفل نسبت',percent:'درصد',apply:'اعمال',undo:'برگردون',reset:'از اول',before:'قبل',after:'بعد',size:'حجم',dims:'ابعاد',text:'متن',color:'رنگ',bg:'پس‌زمینه',padding:'حاشیه',radius:'گردی گوشه',shadow:'سایه',frame:'قاب',none:'بدون قاب',browser:'مرورگر',phone:'موبایل',mac:'مک',win:'ویندوز',laptop:'لپ‌تاپ',crop:'برش',adjust:'تنظیم',filter:'فیلتر',draw:'نقاشی و متن',rotate:'چرخش',flipH:'برعکس افقی',flipV:'برعکس عمودی',bright:'روشنایی',contrast:'کنتراست',sat:'اشباع',hue:'رنگ‌مایه',blur:'محو',brush:'قلم',addText:'افزودن متن',free:'آزاد',original:'اصلی',batch:'چند فایل انتخاب کن؛ همه با هم انجام می‌شن.',files:'فایل',done:'انجام شد',pick:'اول عکس رو انتخاب کن رفیق.',top:'متن بالا',bottom:'متن پایین',cols:'ستون',rows:'ردیف',gap:'فاصله',vertical:'عمودی',horizontal:'افقی',tolerance:'حساسیت',threshold:'آستانه',amount:'مقدار',copy:'کپی',palette:'رنگ‌های غالب',strip:'حذف متادیتا و دانلود',meta:'اطلاعات عکس',noExif:'EXIF پیدا نشد (یا عکس JPEG نیست).',compare:'برای مقایسه دو عکس انتخاب کن.',social:'اندازه شبکه اجتماعی',placeholder:'ساخت عکس جایگزین',cb:'شبیه‌سازی کوررنگی',effects:'افکت‌ها رو بزن، پیش‌نمایش زنده‌ست.',watermark:'واترمارک متنی تکرارشونده',redact:'روی عکس بکش تا ناحیه پنهان بشه',mode:'حالت',split:'تکه‌تکه کن و زیپ دانلود کن',icons:'آیکون‌ها رو زیپ دانلود کن',letter:'حرف یا ایموجی',ascii:'هنر متنی',base64:'متن Base64 عکس',stitch:'چسباندن اسکرین‌شات‌ها',sprite:'برگه اسپرایت + JSON',gif:'ساخت GIF از چند عکس',viewer:'نمایشگر عکس',remover:'روی ناحیه بکش؛ با رنگ اطراف پر می‌شه (تقریبی)'},
 en:{drop:'Drop an image here or choose one',choose:'Choose image',download:'Download result',quality:'Quality',format:'Format',width:'Width',height:'Height',lock:'Lock aspect',percent:'Percent',apply:'Apply',undo:'Undo',reset:'Reset',before:'Before',after:'After',size:'Size',dims:'Dimensions',text:'Text',color:'Color',bg:'Background',padding:'Padding',radius:'Corner radius',shadow:'Shadow',frame:'Frame',none:'None',browser:'Browser',phone:'Phone',mac:'macOS',win:'Windows',laptop:'Laptop',crop:'Crop',adjust:'Adjust',filter:'Filters',draw:'Draw & text',rotate:'Rotate',flipH:'Flip H',flipV:'Flip V',bright:'Brightness',contrast:'Contrast',sat:'Saturation',hue:'Hue',blur:'Blur',brush:'Brush',addText:'Add text',free:'Free',original:'Original',batch:'Pick multiple files; all processed together.',files:'files',done:'Done',pick:'Pick an image first.',top:'Top text',bottom:'Bottom text',cols:'Columns',rows:'Rows',gap:'Gap',vertical:'Vertical',horizontal:'Horizontal',tolerance:'Tolerance',threshold:'Threshold',amount:'Amount',copy:'Copy',palette:'Dominant colors',strip:'Strip metadata & download',meta:'Image info',noExif:'No EXIF found (or not JPEG).',compare:'Pick two images to compare.',social:'Social size',placeholder:'Generate placeholder',cb:'Color blindness simulation',effects:'Tap an effect; live preview.',watermark:'Tiled text watermark',redact:'Drag on image to hide an area',mode:'Mode',split:'Split into tiles, download ZIP',icons:'Download icons ZIP',letter:'Letter or emoji',ascii:'ASCII art',base64:'Image Base64 text',stitch:'Stitch screenshots',sprite:'Sprite sheet + JSON',gif:'Make GIF from images',viewer:'Image viewer',remover:'Drag over area; filled from surroundings (approx.)'}};
+Object.assign(S.fa,{working:'دارم انجامش می‌دم…',errLoad:'این عکس باز نشد. یه فایل دیگه امتحان کن.',heic:'فرمت HEIC/HEIF توی این مرورگر باز نمی‌شه. اول توی گالری گوشی به JPG تبدیلش کن، بعد بیارش اینجا.',errEncode:'ساخت فایل خروجی نشد؛ فرمت دیگه‌ای (JPG یا WebP) رو امتحان کن.',unsupported:'این فرمت توی مرورگرت پشتیبانی نمی‌شه.',pngNote:'PNG بدون افت کیفیته و اسلایدر کیفیت روش اثری نداره؛ برای حجم کمتر WebP یا JPG رو انتخاب کن.',useWebp:'تبدیل به WebP',bigger:'از اصل بزرگ‌تر شد!',smaller:'کمتر شد',zipAll:'دانلود همه (ZIP)',dlOne:'دانلود'});
+Object.assign(S.en,{working:'Working…',errLoad:'Could not open this image. Try another file.',heic:'HEIC/HEIF cannot be decoded in this browser. Convert it to JPG in your phone gallery first, then bring it here.',errEncode:'Could not encode the output; try another format (JPG or WebP).',unsupported:'That format is not supported in your browser.',pngNote:'PNG is lossless — the quality slider has no effect on it. Pick WebP or JPG for a smaller file.',useWebp:'Switch to WebP',bigger:'bigger than the original!',smaller:'smaller',zipAll:'Download all (ZIP)',dlOne:'Download'});
 let L='fa'; const t=()=>S[L];
 const el=(h)=>{const d=document.createElement('div');d.innerHTML=h;return d;};
 const fmt=n=>n<1024?n+' B':n<1048576?(n/1024).toFixed(1)+' KB':(n/1048576).toFixed(2)+' MB';
-function download(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000);}
-const toBlob=(c,type,q)=>new Promise(r=>c.toBlob(r,type,q));
-function loadFile(file){return new Promise((res,rej)=>{const img=new Image();img.onload=()=>res(img);img.onerror=rej;img.src=URL.createObjectURL(file);});}
+function download(blob,name){if(!blob)throw new Error(t().errEncode);
+ const a=document.createElement('a');const url=URL.createObjectURL(blob);
+ a.href=url;a.download=name;a.style.display='none';document.body.appendChild(a);a.click();a.remove();
+ setTimeout(()=>URL.revokeObjectURL(url),4000);}
+const toBlob=(c,type,q)=>new Promise((res,rej)=>{try{c.toBlob(b=>{
+  if(!b)rej(new Error(t().errEncode));
+  else if(type&&b.type&&b.type!==type)rej(new Error(t().unsupported+' ('+type+')'));
+  else res(b);},type,q);}catch(e){rej(new Error(t().errEncode));}});
+const isHeic=f=>/hei[cf]/i.test((f&&f.type)||'')||/\.(heic|heif)$/i.test((f&&f.name)||'');
+function loadFile(file){return new Promise((res,rej)=>{
+ if(!file||!file.size)return rej(new Error(t().errLoad));
+ const url=URL.createObjectURL(file);const img=new Image();
+ img.onload=()=>{URL.revokeObjectURL(url);res(img);};
+ img.onerror=()=>{URL.revokeObjectURL(url);rej(new Error(isHeic(file)?t().heic:t().errLoad));};
+ img.src=url;});}
+const errText=e=>(e&&e.message)||String(e||t().errLoad);
+const debounce=(fn,ms)=>{let h=null;return(...a)=>{clearTimeout(h);h=setTimeout(()=>fn(...a),ms);};};
 function mkCanvas(w,h){const c=document.createElement('canvas');c.width=Math.max(1,Math.round(w));c.height=Math.max(1,Math.round(h));return c;}
 function imgCanvas(img,w,h){const c=mkCanvas(w||img.naturalWidth,h||img.naturalHeight);c.getContext('2d').drawImage(img,0,0,c.width,c.height);return c;}
 function clone(c){const n=mkCanvas(c.width,c.height);n.getContext('2d').drawImage(c,0,0);return n;}
@@ -50,22 +66,38 @@ function applyEffect(src,name){
  const c=clone(src);return pixels(c,EFFECTS[name]||EFFECTS.grayscale);}
 const FILTER_LIST=[['grayscale','سیاه‌سفید / B&W'],['sepia','سپیا'],['invert','نگاتیو'],['duotone','دوتون'],['posterize','پوستر'],['threshold','آستانه'],['emboss','برجسته'],['edge','لبه'],['sketch','اسکچ'],['halftone','هافتون'],['pixelate','پیکسلی'],['colorize','رنگی'],['vignette','وینیت'],['grain','گرین'],['blur','محو'],['sharpen','شارپ'],['gamma','گاما'],['hue','چرخش رنگ'],['solarize','سولاریزه']];
 /* shared UI */
-function dropzone(body,multiple,onFiles){
- const z=el(`<div class="drop"><div class="drop-icon">🖼️</div><p>${multiple?t().batch:t().drop}</p><button class="primary" type="button">${t().choose}</button><input type="file" accept="image/*" ${multiple?'multiple':''} hidden></div>`);
+function dropzone(body,multiple,onFiles,accept){
+ const z=el(`<div class="drop"><div class="drop-icon">🖼️</div><p>${multiple?t().batch:t().drop}</p><button class="primary" type="button">${t().choose}</button><input type="file" accept="${accept||'image/*'}" ${multiple?'multiple':''} hidden><p class="meta dz-status" hidden></p></div>`);
  body.appendChild(z);
- const input=z.querySelector('input');
- z.querySelector('button').onclick=()=>input.click();
- z.onclick=e=>{if(e.target.tagName!=='BUTTON')input.click();};
- input.onchange=()=>input.files.length&&onFiles([...input.files]);
- ['dragover','dragleave','drop'].forEach(ev=>z.addEventListener(ev,e=>{e.preventDefault();z.classList.toggle('over',ev==='dragover');if(ev==='drop'&&e.dataTransfer.files.length)onFiles([...e.dataTransfer.files]);}));
+ const input=z.querySelector('input'),status=z.querySelector('.dz-status');
+ const open=e=>{if(e){e.stopPropagation();e.preventDefault();}input.click();};
+ z.querySelector('button').onclick=open;
+ z.onclick=e=>{if(e.target===input||e.target.closest('button'))return;open(e);};
+ const run=files=>{if(!files||!files.length)return;status.hidden=true;
+   Promise.resolve().then(()=>onFiles(files)).catch(err=>{status.hidden=false;status.textContent='⚠️ '+errText(err);});};
+ input.onchange=()=>{const files=[...input.files];input.value='';run(files);};
+ ['dragover','dragleave','drop'].forEach(ev=>z.addEventListener(ev,e=>{e.preventDefault();e.stopPropagation();z.classList.toggle('over',ev==='dragover');if(ev==='drop')run([...e.dataTransfer.files]);}));
  return z;}
 function exportBar(body,getCanvas,name){
- const bar=el(`<div class="exportbar"><select class="fmt"><option value="image/png">PNG</option><option value="image/jpeg">JPG</option><option value="image/webp">WebP</option></select><label>${t().quality} <span class="qv">90</span>%<input type="range" class="q" min="10" max="100" value="90"></label><button class="primary dl" type="button">⬇ ${t().download}</button><span class="meta sz"></span></div>`);
+ const bar=el(`<div class="exportbar"><select class="fmt"><option value="image/png">PNG</option><option value="image/jpeg">JPG</option><option value="image/webp">WebP</option></select><label>${t().quality} <span class="qv">90</span>%<input type="range" class="q" min="10" max="100" value="90"></label><button class="primary dl" type="button">⬇ ${t().download}</button><span class="meta sz"></span><p class="meta pngnote" hidden>${t().pngNote}</p></div>`);
  body.appendChild(bar);
- const q=bar.querySelector('.q'),fmtS=bar.querySelector('.fmt');
- const upd=async()=>{bar.querySelector('.qv').textContent=q.value;const c=getCanvas();if(!c)return;const b=await toBlob(c,fmtS.value,q.value/100);bar.querySelector('.sz').textContent=fmt(b.size)+' · '+c.width+'×'+c.height;};
- q.oninput=upd;fmtS.onchange=upd;bar._upd=upd;
- bar.querySelector('.dl').onclick=async()=>{const c=getCanvas();if(!c)return;const b=await toBlob(c,fmtS.value,q.value/100);download(b,(name||'anjamino')+'.'+fmtS.value.split('/')[1].replace('jpeg','jpg'));};
+ const q=bar.querySelector('.q'),fmtS=bar.querySelector('.fmt'),sz=bar.querySelector('.sz');
+ let seq=0;
+ const upd=async()=>{const mine=++seq;bar.querySelector('.qv').textContent=q.value;
+   bar.querySelector('.pngnote').hidden=fmtS.value!=='image/png';
+   q.disabled=fmtS.value==='image/png';
+   const c=getCanvas();if(!c){sz.textContent=t().pick;return;}
+   try{const b=await toBlob(c,fmtS.value,q.value/100);if(mine!==seq)return;
+     sz.textContent=fmt(b.size)+' · '+c.width+'×'+c.height;}
+   catch(e){if(mine===seq)sz.textContent='⚠️ '+errText(e);}};
+ const updSoon=debounce(upd,220);
+ q.oninput=()=>{bar.querySelector('.qv').textContent=q.value;updSoon();};
+ fmtS.onchange=upd;bar._upd=upd;
+ bar.querySelector('.dl').onclick=async()=>{const c=getCanvas();
+   if(!c){sz.textContent=t().pick;return;}
+   try{const b=await toBlob(c,fmtS.value,q.value/100);
+     download(b,(name||'anjamino')+'.'+fmtS.value.split('/')[1].replace('jpeg','jpg'));}
+   catch(e){sz.textContent='⚠️ '+errText(e);}};
  return bar;}
 function slider(label,min,max,val,step){return `<label class="ctl"><span>${label} <b>${val}</b></span><input type="range" min="${min}" max="${max}" value="${val}" step="${step||1}"></label>`;}
 function bindSlider(root,sel,fn){const i=root.querySelector(sel);i.oninput=()=>{i.closest('.ctl').querySelector('b').textContent=i.value;fn(+i.value);};return i;}
@@ -179,8 +211,8 @@ function screenshotStudio(body,framePreset){
 }
 
 /* ---------- Compressor / converter / resizer (batch) ---------- */
-function batchTool(body,mode){
- let results=[];
+function batchTool(body,mode,fmtPreset){
+ let results=[],files=[],urls=[],seq=0;
  const ctl=el(`<div class="panel2"><div class="row">
    <label>${t().format} <select class="fmt"><option value="image/jpeg">JPG</option><option value="image/png">PNG</option><option value="image/webp" ${mode==='compress'?'selected':''}>WebP</option></select></label>
    <label>${t().width} <input type="number" class="w" value="0"></label>
@@ -188,32 +220,64 @@ function batchTool(body,mode){
    <label><input type="checkbox" class="lock" checked> ${t().lock}</label>
    <label>${t().percent} <input type="number" class="pc" value="100"></label></div>
    ${slider(t().quality,5,100,mode==='compress'?72:90)}
-   <div class="compare" hidden><div><span>${t().before}</span><img class="bimg"></div><div><span>${t().after}</span><img class="aimg"></div></div>
+   <p class="meta pngnote" hidden>${t().pngNote} <button class="secondary usewebp" type="button">${t().useWebp}</button></p>
+   <p class="meta status" hidden></p>
+   <div class="compare" hidden><div><span class="blab">${t().before}</span><img class="bimg"></div><div><span class="alab">${t().after}</span><img class="aimg"></div></div>
    <div class="filelist"></div>
-   <button class="primary zipall" hidden>⬇ ZIP</button></div>`);
+   <button class="primary zipall" type="button" hidden>⬇ ${t().zipAll}</button></div>`);
  body.appendChild(ctl);
- const q=ctl.querySelector('input[type=range]');
- q.oninput=()=>{q.closest('.ctl').querySelector('b').textContent=q.value;run();};
- ctl.querySelectorAll('select,input[type=number],input[type=checkbox]').forEach(i=>i.onchange=run);
- let files=[];
- async function run(){if(!files.length)return;results=[];const list=ctl.querySelector('.filelist');list.innerHTML='';
-  for(const f of files){const img=await loadFile(f);let w=img.naturalWidth,h=img.naturalHeight;
-   const pc=+ctl.querySelector('.pc').value||100;w*=pc/100;h*=pc/100;
-   const tw=+ctl.querySelector('.w').value,th=+ctl.querySelector('.h').value;
-   if(tw&&th&&!ctl.querySelector('.lock').checked){w=tw;h=th;}else if(tw){h*=tw/w;w=tw;}else if(th){w*=th/h;h=th;}
-   const c=imgCanvas(img,w,h);const fmtS=ctl.querySelector('.fmt').value;
-   const blob=await toBlob(c,fmtS,q.value/100);
-   const name=f.name.replace(/\.[^.]+$/,'')+'.'+fmtS.split('/')[1].replace('jpeg','jpg');
-   results.push({name,blob});
-   const row=el(`<div class="filerow"><img><div><strong></strong><small>${img.naturalWidth}×${img.naturalHeight} → ${c.width}×${c.height}<br>${fmt(f.size)} → ${fmt(blob.size)} (${f.size?Math.round((1-blob.size/f.size)*100):0}%)</small></div><button class="secondary">⬇</button></div>`);
-   row.querySelector('img').src=URL.createObjectURL(blob);row.querySelector('strong').textContent=name;
-   row.querySelector('button').onclick=()=>download(blob,name);list.appendChild(row);
-   if(results.length===1){const cmp=ctl.querySelector('.compare');cmp.hidden=false;cmp.querySelector('.bimg').src=URL.createObjectURL(f);cmp.querySelector('.aimg').src=URL.createObjectURL(blob);}}
-  ctl.querySelector('.zipall').hidden=results.length<2;}
- ctl.querySelector('.zipall').onclick=async()=>download(zipStore(await Promise.all(results.map(async r=>({name:r.name,data:await blobBytes(r.blob)})))),'anjamino-images.zip');
- dropzone(body,true,f=>{files=f;run();});
+ if(fmtPreset)ctl.querySelector('.fmt').value=fmtPreset;
+ const q=ctl.querySelector('input[type=range]'),status=ctl.querySelector('.status');
+ const setStatus=m=>{status.hidden=!m;status.textContent=m||'';};
+ const syncPng=()=>{const png=ctl.querySelector('.fmt').value==='image/png';
+   ctl.querySelector('.pngnote').hidden=!png;q.disabled=png;};
+ ctl.querySelector('.usewebp').onclick=()=>{ctl.querySelector('.fmt').value='image/webp';syncPng();run();};
+ async function run(){if(!files.length)return;const mine=++seq;
+  urls.forEach(u=>URL.revokeObjectURL(u));urls=[];results=[];
+  const list=ctl.querySelector('.filelist');list.innerHTML='';
+  ctl.querySelector('.zipall').hidden=true;syncPng();setStatus(t().working);
+  const fmtS=ctl.querySelector('.fmt').value;
+  for(const f of files){
+   try{
+    const img=await loadFile(f);if(mine!==seq)return;
+    let w=img.naturalWidth,h=img.naturalHeight;
+    const pc=+ctl.querySelector('.pc').value||100;w*=pc/100;h*=pc/100;
+    const tw=+ctl.querySelector('.w').value,th=+ctl.querySelector('.h').value;
+    if(tw&&th&&!ctl.querySelector('.lock').checked){w=tw;h=th;}
+    else if(tw){h*=tw/w;w=tw;}else if(th){w*=th/h;h=th;}
+    const c=imgCanvas(img,w,h);
+    const blob=await toBlob(c,fmtS,q.value/100);if(mine!==seq)return;
+    const name=f.name.replace(/\.[^.]+$/,'')+'.'+fmtS.split('/')[1].replace('jpeg','jpg');
+    results.push({name,blob});
+    const pct=f.size?Math.round((1-blob.size/f.size)*100):0;
+    const row=el(`<div class="filerow"><img alt=""><div><strong></strong><small>${img.naturalWidth}×${img.naturalHeight} → ${c.width}×${c.height}<br>${fmt(f.size)} → ${fmt(blob.size)} (${pct>=0?pct+'% '+t().smaller:'⚠️ '+Math.abs(pct)+'% '+t().bigger})</small></div><button class="secondary" type="button">⬇ ${t().dlOne}</button></div>`);
+    const u=URL.createObjectURL(blob);urls.push(u);row.querySelector('img').src=u;
+    row.querySelector('strong').textContent=name;
+    row.querySelector('button').onclick=()=>{try{download(blob,name);}catch(e){setStatus('⚠️ '+errText(e));}};
+    list.appendChild(row);
+    if(results.length===1){const cmp=ctl.querySelector('.compare');cmp.hidden=false;
+      const bu=URL.createObjectURL(f),au=URL.createObjectURL(blob);urls.push(bu,au);
+      cmp.querySelector('.bimg').src=bu;cmp.querySelector('.aimg').src=au;
+      cmp.querySelector('.blab').textContent=`${t().before} · ${fmt(f.size)} · ${img.naturalWidth}×${img.naturalHeight}`;
+      cmp.querySelector('.alab').textContent=`${t().after} · ${fmt(blob.size)} · ${c.width}×${c.height}`;}
+   }catch(e){if(mine!==seq)return;
+    const row=el(`<div class="filerow"><div><strong></strong><small>⚠️ ${errText(e)}</small></div></div>`);
+    row.querySelector('strong').textContent=f.name;list.appendChild(row);}
+  }
+  if(mine!==seq)return;
+  setStatus(results.length?t().done+' · '+results.length+' '+t().files:'⚠️ '+t().errLoad);
+  const zipBtn=ctl.querySelector('.zipall');
+  zipBtn.hidden=results.length<2;
+  zipBtn.textContent=`⬇ ${t().zipAll} (${results.length})`;}
+ const runSoon=debounce(run,260);
+ q.oninput=()=>{q.closest('.ctl').querySelector('b').textContent=q.value;runSoon();};
+ ctl.querySelectorAll('select,input[type=number],input[type=checkbox]').forEach(i=>i.onchange=()=>{syncPng();runSoon();});
+ syncPng();
+ ctl.querySelector('.zipall').onclick=async()=>{try{
+   download(zipStore(await Promise.all(results.map(async r=>({name:r.name,data:await blobBytes(r.blob)})))),'anjamino-images.zip');
+  }catch(e){setStatus('⚠️ '+errText(e));}};
+ dropzone(body,true,f=>{files=f;run();},'image/*,.heic,.heif,.avif,.bmp');
 }
-
 /* ---------- Metadata / EXIF ---------- */
 function parseExif(buf){const v=new DataView(buf);if(v.getUint16(0)!==0xFFD8)return null;let o=2;
  while(o<v.byteLength-4){const marker=v.getUint16(o);const len=v.getUint16(o+2);
@@ -231,10 +295,14 @@ function metadataTool(body,stripOnly){
   const lines=[`${t().dims}: ${img.naturalWidth}×${img.naturalHeight}`,`${t().size}: ${fmt(file.size)}`,`Type: ${file.type||'-'}`,`Name: ${file.name}`];
   if(ex&&Object.keys(ex).length)for(const[k,v]of Object.entries(ex))lines.push(`${k}: ${v}`);else lines.push(t().noExif);
   out.querySelector('.meta-out').textContent=lines.join('\n');
-  const prev=out.querySelector('.preview');prev.src=URL.createObjectURL(file);prev.hidden=false;
-  const btn=el(`<button class="primary">${t().strip}</button>`);out.appendChild(btn);
-  btn.onclick=async()=>{const c=imgCanvas(img);download(await toBlob(c,file.type==='image/png'?'image/png':'image/jpeg',.95),'anjamino-clean.'+(file.type==='image/png'?'png':'jpg'));};});
-}
+  const prev=out.querySelector('.preview');
+  if(prev._url)URL.revokeObjectURL(prev._url);
+  prev._url=URL.createObjectURL(file);prev.src=prev._url;prev.hidden=false;
+  out.querySelectorAll('.stripbtn').forEach(b=>b.remove());
+  const btn=el(`<button class="primary stripbtn" type="button">${t().strip}</button>`);out.appendChild(btn);
+  btn.onclick=async()=>{try{const c=imgCanvas(img);
+    download(await toBlob(c,file.type==='image/png'?'image/png':'image/jpeg',.95),'anjamino-clean.'+(file.type==='image/png'?'png':'jpg'));}
+   catch(e){out.querySelector('.meta-out').textContent+='\n⚠️ '+errText(e);}};});}
 
 /* ---------- generic single-image transform tool ---------- */
 function singleTool(body,setup){
@@ -380,8 +448,8 @@ function multiTool(body,mode){
     ctl.querySelector('.out').textContent=`A ${a.naturalWidth}×${a.naturalHeight} ${fmt(files[0].size)} · B ${b.naturalWidth}×${b.naturalHeight} ${fmt(files[1].size)}`;}
   if(mode==='viewer'){show(imgCanvas(imgs[0]));ctl.querySelector('.out').textContent=files.map((f,i)=>`${i+1}. ${f.name} ${imgs[i].naturalWidth}×${imgs[i].naturalHeight} ${fmt(f.size)}`).join('\n');}
   if(!exp&&mode!=='split')exp=exportBar(body,()=>out,'anjamino-image');if(exp)exp._upd();}
- ctl.querySelectorAll('input').forEach(i=>i.onchange=run);
- dropzone(body,mode!=='split',async f=>{files=f;imgs=await Promise.all(f.map(loadFile));run();});}
+ ctl.querySelectorAll('input').forEach(i=>i.onchange=()=>Promise.resolve(run()).catch(e=>{ctl.querySelector('.out').textContent='⚠️ '+errText(e);}));
+ dropzone(body,mode!=='split',async f=>{files=f;imgs=await Promise.all(f.map(loadFile));await run();});}
 
 /* ---------- icons / favicon ---------- */
 function iconsTool(body,mode){
@@ -396,7 +464,7 @@ function iconsTool(body,mode){
   x.font='900 300px system-ui';x.textAlign='center';x.textBaseline='middle';
   x.fillText(ctl.querySelector('.letter').value||'A',256,276);src=c;show();}
  function show(){prev.getContext('2d').clearRect(0,0,256,256);prev.getContext('2d').drawImage(src,0,0,256,256);ctl.querySelector('.act').hidden=false;}
- ctl.querySelector('.act').onclick=async()=>{
+ ctl.querySelector('.act').onclick=async()=>{try{
   const sizes=[16,32,48,64,128,180,192,256,512];const parts=[];
   for(const s of sizes){const c=mkCanvas(s,s);c.getContext('2d').drawImage(src,0,0,s,s);
     parts.push({name:`icon-${s}.png`,data:await blobBytes(await toBlob(c,'image/png'))});}
@@ -409,7 +477,7 @@ function iconsTool(body,mode){
   const ico=new Blob([new Uint8Array(head.buffer),...pngs.map(p=>p.data)],{type:'image/x-icon'});
   parts.push({name:'favicon.ico',data:await blobBytes(ico)});
   parts.push({name:'site.webmanifest',data:new TextEncoder().encode(JSON.stringify({name:'Anjamino',icons:sizes.map(s=>({src:`icon-${s}.png`,sizes:s+'x'+s,type:'image/png'}))},null,2))});
-  download(zipStore(parts),'anjamino-icons.zip');};
+  download(zipStore(parts),'anjamino-icons.zip');}catch(e){ctl.insertAdjacentHTML('beforeend','<p class="meta">⚠️ '+errText(e)+'</p>');}};
  if(mode==='letter'){ctl.querySelectorAll('input').forEach(i=>i.oninput=drawLetter);drawLetter();}
  else dropzone(body,false,async f=>{src=imgCanvas(await loadFile(f[0]));show();});}
 
@@ -451,8 +519,69 @@ function base64Tool(body){
  dropzone(body,false,async f=>{const buf=await f[0].arrayBuffer();let bin='';const bytes=new Uint8Array(buf);
   for(let i=0;i<bytes.length;i+=8192)bin+=String.fromCharCode(...bytes.subarray(i,i+8192));
   ctl.querySelector('.b64').value=`data:${f[0].type};base64,`+btoa(bin);
-  const img=ctl.querySelector('.preview');img.src=URL.createObjectURL(f[0]);img.hidden=false;});
+  const img=ctl.querySelector('.preview');if(img._url)URL.revokeObjectURL(img._url);img._url=URL.createObjectURL(f[0]);img.src=img._url;img.hidden=false;});
  ctl.querySelector('.copy').onclick=()=>navigator.clipboard&&navigator.clipboard.writeText(ctl.querySelector('.b64').value);}
+
+
+/* ---------- GIF encoder (fixed 3-3-2 palette, LZW) ---------- */
+function encodeGif(frames,delayCs){ // frames: [{width,height,data:RGBA}]
+ const W=frames[0].width,H=frames[0].height,out=[];
+ const push=(...b)=>out.push(...b);
+ const str=x=>{for(const ch of x)out.push(ch.charCodeAt(0));};
+ str('GIF89a');push(W&255,W>>8,H&255,H>>8,0xF7,0,0);
+ for(let i=0;i<256;i++)push(((i>>5)&7)*36,((i>>2)&7)*36,(i&3)*85);
+ push(0x21,0xFF,11);str('NETSCAPE2.0');push(3,1,0,0,0);
+ for(const fr of frames){
+  push(0x21,0xF9,4,0,delayCs&255,delayCs>>8,0,0);
+  push(0x2C,0,0,0,0,W&255,W>>8,H&255,H>>8,0,8);
+  const px=new Uint8Array(W*H);
+  for(let i=0,j=0;i<fr.data.length;i+=4,j++)
+    px[j]=((fr.data[i]>>5)<<5)|((fr.data[i+1]>>5)<<2)|(fr.data[i+2]>>6);
+  /* LZW */
+  let dict=new Map(),codeSize=9,next=258;
+  const reset=()=>{dict=new Map();for(let i=0;i<256;i++)dict.set(String(i),i);next=258;codeSize=9;};
+  reset();let cur=0,bits=0;const bytes=[];
+  const emit=code=>{cur|=code<<bits;bits+=codeSize;
+    while(bits>=8){bytes.push(cur&255);cur>>=8;bits-=8;}};
+  emit(256);let prefix=String(px[0]);
+  for(let i=1;i<px.length;i++){const k=px[i],joined=prefix+','+k;
+    if(dict.has(joined)){prefix=joined;continue;}
+    emit(dict.get(prefix));
+    if(next<4096){dict.set(joined,next++);
+      if(next-1>=(1<<codeSize)&&codeSize<12)codeSize++;}
+    else{emit(256);reset();}
+    prefix=String(k);}
+  emit(dict.get(prefix));emit(257);
+  if(bits>0)bytes.push(cur&255);
+  for(let i=0;i<bytes.length;i+=255){const chunk=bytes.slice(i,i+255);push(chunk.length,...chunk);}
+  push(0);}
+ push(0x3B);
+ return new Uint8Array(out);}
+function gifTool(body){
+ const ctl=el(`<div class="panel2"><p class="meta">${t().gif}</p>
+  <div class="row"><label>${L==='fa'?'فاصله هر فریم (میلی‌ثانیه)':'Frame delay (ms)'} <input type="number" class="delay" value="500" min="50" max="5000" step="50"></label></div>
+  <div class="stage"><canvas class="prev"></canvas></div>
+  <p class="meta status" hidden></p>
+  <button class="primary act" type="button" hidden>⬇ GIF</button></div>`);
+ body.appendChild(ctl);
+ const status=ctl.querySelector('.status'),act=ctl.querySelector('.act');
+ dropzone(body,true,async files=>{
+  const imgs=await Promise.all(files.slice(0,30).map(loadFile));
+  const scale=Math.min(1,480/Math.max(imgs[0].naturalWidth,imgs[0].naturalHeight));
+  const W=Math.max(1,Math.round(imgs[0].naturalWidth*scale));
+  const H=Math.max(1,Math.round(imgs[0].naturalHeight*scale));
+  const frames=imgs.map(img=>{const c=mkCanvas(W,H),x=c.getContext('2d');
+    x.fillStyle='#fff';x.fillRect(0,0,W,H);x.drawImage(img,0,0,W,H);
+    return{width:W,height:H,data:x.getImageData(0,0,W,H).data};});
+  const prev=ctl.querySelector('.prev');prev.width=W;prev.height=H;
+  prev.getContext('2d').drawImage(imgCanvas(imgs[0],W,H),0,0);
+  status.hidden=false;
+  status.textContent=frames.length+' '+t().files+' · '+W+'×'+H;
+  act.hidden=false;
+  act.onclick=()=>{try{
+    const delayCs=Math.max(2,Math.round((+ctl.querySelector('.delay').value||500)/10));
+    download(new Blob([encodeGif(frames,delayCs)],{type:'image/gif'}),'anjamino.gif');
+   }catch(e){status.textContent='⚠️ '+errText(e);}};});}
 
 /* ---------- router ---------- */
 const FX_ID={'grayscale-image':'grayscale','sepia-filter':'sepia','invert-image':'invert','duotone-generator':'duotone','posterize-image':'posterize','threshold-image':'threshold','emboss-image':'emboss','edge-detection':'edge','photo-to-sketch':'sketch','halftone-generator':'halftone','pixel-art-maker':'pixelate','colorize-image':'colorize','vignette-effect':'vignette','film-grain':'grain','blur-image':'blur','sharpen-image':'sharpen','gamma-correction':'gamma','hue-shift':'hue','solarize-image':'solarize'};
@@ -467,7 +596,10 @@ function render(tool,body,lang){
  if(id==='phone-mockup'){screenshotStudio(body,'phone');return true;}
  if(id==='laptop-mockup'){screenshotStudio(body,'laptop');return true;}
  if(['image-compress','batch-compress','image-optimizer'].includes(id)){batchTool(body,'compress');return true;}
- if(['image-convert','batch-convert'].includes(id)||/^(jpg|png|webp|bmp|gif|avif|heic)-to-/.test(id)){batchTool(body,'convert');return true;}
+ if(['image-convert','batch-convert'].includes(id)||/^(jpg|png|webp|bmp|gif|avif|heic)-to-/.test(id)){
+   const target=(id.split('-to-')[1]||'');
+   const preset={jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',webp:'image/webp'}[target]||null;
+   batchTool(body,'convert',preset);return true;}
  if(['image-resize','batch-resize'].includes(id)){batchTool(body,'resize');return true;}
  if(id==='image-metadata'||id==='image-dimensions'){metadataTool(body,false);return true;}
  if(id==='remove-metadata'){metadataTool(body,true);return true;}
@@ -512,7 +644,10 @@ function render(tool,body,lang){
  if(id==='youtube-banner-image'){socialTool(body,8);return true;}
  if(id==='og-image-maker'){socialTool(body,9);return true;}
  if(id==='profile-picture-maker'){borderTool(body,'circle');return true;}
- if(id==='gif-maker'){multiTool(body,'contact');return true;}
+ if(id==='gif-maker'){gifTool(body);return true;}
  return false;}
-window.ImageStudio={render,ids:new Set(['photo-editor','screenshot-studio','image-compress','image-convert','image-resize','image-crop','image-rotate','image-metadata','remove-metadata','image-optimizer','batch-resize','batch-convert','batch-compress','image-redact','image-pixelate','image-split','image-combine','contact-sheet','color-extractor','image-palette','image-dimensions','image-compare','image-watermark','image-watermark-remover','image-filters','image-effects','image-color-blindness','image-viewer','image-transform','image-flip','batch-rotate','batch-crop','image-border','rounded-corners','circle-crop','screenshot-stitch-vertical','screenshot-stitch-horizontal','browser-mockup','macos-window-frame','windows-window-frame','phone-mockup','laptop-mockup','favicon-generator','text-favicon','image-to-ico','app-icon-generator','remove-background','remove-white-background','signature-extractor','green-screen-remover','meme-generator','add-caption','add-text-to-image','image-to-ascii','sprite-sheet-generator','placeholder-image','image-to-base64','gif-maker','jpg-to-png','heic-to-jpg','png-to-jpg','jpg-to-webp','png-to-webp','webp-to-jpg','webp-to-png','avif-to-jpg','avif-to-png','bmp-to-png','gif-to-png','social-image-maker','social-image-resizer','instagram-post-image','instagram-story-image','x-post-image','x-header-image','linkedin-post-image','linkedin-banner-image','youtube-thumbnail-image','youtube-banner-image','og-image-maker','profile-picture-maker',...Object.keys(FX_ID)])};
+const IDS=['photo-editor','screenshot-studio','image-compress','image-convert','image-resize','image-crop','image-rotate','image-metadata','remove-metadata','image-optimizer','batch-resize','batch-convert','batch-compress','image-redact','image-pixelate','image-split','image-combine','contact-sheet','color-extractor','image-palette','image-dimensions','image-compare','image-watermark','image-watermark-remover','image-filters','image-effects','image-color-blindness','image-viewer','image-transform','image-flip','batch-rotate','batch-crop','image-border','rounded-corners','circle-crop','screenshot-stitch-vertical','screenshot-stitch-horizontal','browser-mockup','macos-window-frame','windows-window-frame','phone-mockup','laptop-mockup','favicon-generator','text-favicon','image-to-ico','app-icon-generator','remove-background','remove-white-background','signature-extractor','green-screen-remover','meme-generator','add-caption','add-text-to-image','image-to-ascii','sprite-sheet-generator','placeholder-image','image-to-base64','gif-maker','jpg-to-png','heic-to-jpg','png-to-jpg','jpg-to-webp','png-to-webp','webp-to-jpg','webp-to-png','avif-to-jpg','avif-to-png','bmp-to-png','gif-to-png','social-image-maker','social-image-resizer','instagram-post-image','instagram-story-image','x-post-image','x-header-image','linkedin-post-image','linkedin-banner-image','youtube-thumbnail-image','youtube-banner-image','og-image-maker','profile-picture-maker',...Object.keys(FX_ID)];
+window.ImageStudio={render,ids:new Set(IDS)};
+window.__studioAudit=window.__studioAudit||{};
+window.__studioAudit.image={ids:IDS.slice(),count:IDS.length,encodeGif:(frames,delay)=>encodeGif(frames,delay||50)};
 })();
