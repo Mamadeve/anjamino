@@ -57,6 +57,10 @@ function bindSeg(root,fn,name){const scope=name?$(root,`[data-segname="${name}"]
  $$(scope,'[data-seg]').forEach(b=>b.onclick=()=>{$$(scope,'[data-seg]').forEach(x=>x.classList.toggle('on',x===b));fn(b.dataset.seg);});}
 function slider(label,min,max,val,unit,key){return `<label class="jk-field"><span>${esc(label)} <b data-val dir="ltr">${val}${unit||''}</b></span><input type="range" min="${min}" max="${max}" value="${val}" data-slider="${key||esc(label)}"><span dir="ltr" style="display:flex;justify-content:space-between;font-size:11px;opacity:.65"><span>${min}${unit||''}</span><span>${max}${unit||''}</span></span></label>`;}
 function bindSliders(root,fn){$$(root,'[data-slider]').forEach(s=>s.oninput=()=>{const b=s.closest('.jk-field').querySelector('[data-val]');if(b)b.textContent=s.value+(b.textContent.replace(/^-?[\d.]+/,''));fn(s.dataset.slider,+s.value);});}
+/* Disabled empty-state actions must look disabled, not just be inert. */
+const setOff=(els,off)=>{const list=typeof els==='string'?[]:[].concat(els||[]);
+ list.forEach(e=>{if(!e)return;e.disabled=!!off;
+  e.style.opacity=off?'.45':'';e.style.cursor=off?'not-allowed':'';});};
 const check=(key,label,on)=>`<label class="jk-check"><input type="checkbox" data-check="${key}"${on?' checked':''}> ${esc(label)}</label>`;
 const field=(key,label,val,type)=>`<label class="jk-field"><span>${esc(label)}</span><input class="jk-input" data-field="${key}" type="${type||'text'}" value="${esc(val==null?'':val)}" dir="auto"></label>`;
 const kv=rows=>`<div class="jk-tablewrap"><table class="jk-table"><tbody>${rows.map(([k,v])=>`<tr><th style="cursor:default">${esc(k)}</th><td dir="auto" style="white-space:normal;word-break:break-word">${v}</td></tr>`).join('')}</tbody></table></div>`;
@@ -352,6 +356,8 @@ function batchImages(body,tool){
  const list=$(body,'[data-list]'),out=$(body,'[data-out]');
  function renderList(){list.innerHTML=fileListHtml(files);
   $$(list,'[data-rm]').forEach(b=>b.onclick=()=>{files.splice(+b.dataset.rm,1);renderList();});
+  setOff([$(body,'[data-run]'),$(body,'[data-act=save]'),$(body,'[data-act=export]')],!files.length);
+  setOff($(body,'[data-zip]'),!results.length);
   ui.status(files.length?`${files.length} ${t().files} · ${fmt(files.reduce((a,f)=>a+f.size,0))}`:t().ready);}
  bindDrop(body,fs=>{files=files.concat(fs.filter(f=>f.type.startsWith('image/')||/\.(heic|heif|avif|bmp)$/i.test(f.name)));renderList();});
  bindSeg(body,v=>format=v,'fmt');
@@ -375,12 +381,12 @@ function batchImages(body,tool){
     out.insertAdjacentHTML('beforeend',`<div class="jk-card"><span style="flex:1"><b dir="auto">${esc(name)}</b><br><small>${w}×${h} · ${fmt(f.size)} → ${fmt(blob.size)} (${pct>=0?'−'+pct+'%':'+'+(-pct)+'%'})</small></span><button class="jk-btn" data-dl="${i}">⬇</button></div>`);
     $(out,`[data-dl="${i}"]`).onclick=()=>dl(results[i].blob,results[i].name);
    }catch(e){out.insertAdjacentHTML('beforeend',`<div class="jk-card"><span>⚠️ <b dir="auto">${esc(f.name)}</b> — ${esc(e.message||e)}</span></div>`);}}
-  $(body,'[data-zip]').disabled=!results.length;
+  setOff($(body,'[data-zip]'),!results.length);
   ui.status(`${t().done} · ${results.length}/${files.length}`);};
  async function zipAll(){if(!results.length)return ui.status(fa('اول «انجام بده» رو بزن.','Process first.'));
   dl(zipStore(await Promise.all(results.map(async r=>({name:r.name,data:new Uint8Array(await r.blob.arrayBuffer())})))),'anjamino-images.zip');}
  $(body,'[data-zip]').onclick=()=>zipAll().catch(ui.err);
- ui.onExport(zipAll);ui.onSave(()=>ui.status(t().ready));}
+ ui.onExport(zipAll);ui.onSave(()=>ui.status(t().ready));renderList();}
 
 /* ---------- file-inspector / file-type-detector / hex shared info ---------- */
 async function inspectRows(f){const b=await bytesOf(f),det=detectType(b,f.name);
@@ -400,19 +406,21 @@ async function inspectRows(f){const b=await bytesOf(f),det=detectType(b,f.name);
  return{rows,b,det};}
 function fileInspector(body,tool){
  let report='';
+ const sync=()=>setOff($$(body,'[data-copyreport],[data-act=save],[data-act=export]'),!report);
  const ui=shell(body,tool,fileCat(),fa('نوع واقعی، امضا، متادیتا، آنتروپی و هش هر فایلی رو ببین.','Type, signature, metadata, entropy and hash for any file.'),
   railBtns([['inspect','🔍',fa('بررسی','Inspect')]],'inspect'),
   `<button class="jk-btn block" data-copyreport>⧉ ${fa('کپی گزارش','Copy report')}</button>`,
   `<div data-area>${dropHtml('',t().drop,{ico:'🔍'})}</div><div data-out></div>`);
  bindDrop(body,async fs=>{const f=fs[0];ui.status(t().working);
   try{const{rows}=await inspectRows(f);$(body,'[data-out]').innerHTML=kv(rows);
-   report=rows.map(([k,v])=>k+': '+v.replace(/<[^>]+>/g,'')).join('\n');
+   report=rows.map(([k,v])=>k+': '+v.replace(/<[^>]+>/g,'')).join('\n');sync();
    ui.status(`${f.name} · ${fmt(f.size)}`);}catch(e){ui.err(e);}});
  $(body,'[data-copyreport]').onclick=()=>report&&copy(report);
  ui.onExport(()=>report&&dlText(report,'anjamino-inspect.txt'));
- ui.onSave(()=>report&&copy(report));}
+ ui.onSave(()=>report&&copy(report));sync();}
 function fileTypeDetector(body,tool){
  let report='';
+ const sync=()=>setOff($$(body,'[data-act=save],[data-act=export]'),!report);
  const ui=shell(body,tool,fileCat(),fa('فایل رو از روی محتواش بشناس، نه اسمش — پسوند دروغین لو می‌ره.','Identify a file by its contents, not its name — fake extensions get caught.'),
   railBtns([['detect','🧬',fa('تشخیص','Detect')]],'detect'),
   `<p class="jk-hint">${fa('امضای بایتی (magic bytes) با پسوند مقایسه می‌شه.','Magic bytes are compared with the extension.')}</p>`,
@@ -424,11 +432,11 @@ function fileTypeDetector(body,tool){
    rows.push({f,det,e,ok});}
   $(body,'[data-out]').innerHTML=`<div class="jk-tablewrap"><table class="jk-table"><thead><tr><th>${t().name}</th><th>${fa('پسوند','Ext')}</th><th>${fa('نوع واقعی','Detected')}</th><th>MIME</th><th></th></tr></thead><tbody>${
    rows.map(r=>`<tr><td dir="auto">${esc(r.f.name)}</td><td class="mono" dir="ltr">.${esc(r.e||'—')}</td><td>${esc(r.det.label)}</td><td class="mono" dir="ltr">${esc(r.det.mime)}</td><td>${r.ok?'✅':'⚠️'}</td></tr>`).join('')}</tbody></table></div>`;
-  report=rows.map(r=>`${r.f.name}\t.${r.e}\t${r.det.label}\t${r.det.mime}\t${r.ok?'OK':'MISMATCH'}`).join('\n');
+  report=rows.map(r=>`${r.f.name}\t.${r.e}\t${r.det.label}\t${r.det.mime}\t${r.ok?'OK':'MISMATCH'}`).join('\n');sync();
   const bad=rows.filter(r=>!r.ok).length;
   ui.status(`${rows.length} ${t().files}${bad?' · ⚠️ '+bad+' '+fa('پسوند ناهماهنگ','mismatched'):''}`);});
  ui.onExport(()=>report&&dlText(report,'anjamino-types.tsv'));
- ui.onSave(()=>report&&copy(report));}
+ ui.onSave(()=>report&&copy(report));sync();}
 
 /* ---------- zip-tool (extractor) + zip-browser ---------- */
 function zipTool(body,tool,browse){
@@ -536,6 +544,7 @@ function zipCreate(body,tool){
 /* ---------- file-size-analyzer / folder-inspector ---------- */
 function sizeAnalyzer(body,tool,folder){
  let report='';
+ const sync=()=>setOff($$(body,'[data-copyreport],[data-act=save],[data-act=export]'),!report);
  const ui=shell(body,tool,fileCat(),
   folder?fa('نمای کلی پوشه: تعداد و حجم بر اساس نوع، بزرگ‌ترین‌ها و بازه تاریخ.','Folder overview: counts and sizes by type, largest files, date range.')
         :fa('ببین چی فضای پوشه رو گرفته: بزرگ‌ترین فایل‌ها و سهم هر پسوند.','See what takes up space: largest files and share by extension.'),
@@ -567,10 +576,10 @@ function sizeAnalyzer(body,tool,folder){
   $(body,'[data-out]').innerHTML=html;
   report=[`${fs.length} files · ${fmt(total)}`,...extRows.map(([e,v])=>`.${e}\t${v.n}\t${fmt(v.size)}`),
    '',...sorted.slice(0,20).map(f=>`${relOf(f)}\t${fmt(f.size)}`)].join('\n');
-  ui.status(`${fs.length} ${t().files} · ${fmt(total)}`);});
+  sync();ui.status(`${fs.length} ${t().files} · ${fmt(total)}`);});
  $(body,'[data-copyreport]').onclick=()=>report&&copy(report);
  ui.onExport(()=>report&&dlText(report,'anjamino-sizes.txt'));
- ui.onSave(()=>report&&copy(report));}
+ ui.onSave(()=>report&&copy(report));sync();}
 
 /* ---------- batch-rename ---------- */
 function batchRename(body,tool){
@@ -608,7 +617,8 @@ function batchRename(body,tool){
    else seen[name.toLowerCase()]=1;
    const dir=relOf(f).includes('/')?relOf(f).split('/').slice(0,-1).join('/')+'/':'';
    return dir+name;});}
- function render(){if(!files.length){out.innerHTML='';return;}
+ function render(){setOff($$(body,'[data-make],[data-act=save],[data-act=export]'),!files.length);
+  if(!files.length){out.innerHTML='';ui.status(t().ready);return;}
   const names=newNames();
   out.innerHTML=`<div class="jk-tablewrap"><table class="jk-table"><thead><tr><th>${fa('قبل','Before')}</th><th>${fa('بعد','After')}</th></tr></thead><tbody>${
    files.slice(0,100).map((f,i)=>`<tr><td dir="auto">${esc(relOf(f))}</td><td dir="auto"><b>${esc(names[i])}</b></td></tr>`).join('')}</tbody></table></div>`;
@@ -621,7 +631,7 @@ function batchRename(body,tool){
   for(let i=0;i<files.length;i++)entries.push({name:names[i],data:await bytesOf(files[i]),date:new Date(files[i].lastModified)});
   dl(zipStore(entries),'anjamino-renamed.zip');ui.status(t().done+' · '+files.length);}
  $(body,'[data-make]').onclick=()=>make().catch(ui.err);
- ui.onExport(make);ui.onSave(render);}
+ ui.onExport(make);ui.onSave(render);render();}
 
 /* ---------- duplicate-files ---------- */
 function duplicateFiles(body,tool){
@@ -649,13 +659,16 @@ function duplicateFiles(body,tool){
     ${g.files.map((f,i)=>`<div dir="auto">${i===0?'✅':'🗑'} ${esc(relOf(f))}</div>`).join('')}</div>`).join('')
    :`<p class="jk-hint">✅ ${fa('هیچ تکراری پیدا نشد.','No duplicates found.')}</p>`;
   report=groups.map(g=>g.files.map(f=>relOf(f)).join('\n')+'\nsha256:'+g.hash).join('\n\n');
-  $(body,'[data-zipunique]').disabled=!uniques.length;
+  setOff($(body,'[data-zipunique]'),!uniques.length);
+  setOff($$(body,'[data-act=export]'),!uniques.length);
+  setOff($$(body,'[data-act=save]'),!report);
   ui.status(`${fs.length} ${t().files} · ${groups.length} ${fa('گروه تکراری','duplicate groups')} · ${fmt(wasted)} ${fa('اضافه','wasted')}`);});
  async function zipUnique(){if(!uniques.length)return;
   dl(zipStore(await Promise.all(uniques.map(async f=>({name:relOf(f),data:await bytesOf(f),date:new Date(f.lastModified)})))),'anjamino-unique.zip');}
  $(body,'[data-zipunique]').onclick=()=>zipUnique().catch(ui.err);
  ui.onExport(zipUnique);
- ui.onSave(()=>report&&dlText(report,'anjamino-duplicates.txt'));}
+ ui.onSave(()=>report&&dlText(report,'anjamino-duplicates.txt'));
+ setOff($$(body,'[data-zipunique],[data-act=save],[data-act=export]'),true);}
 
 /* ---------- file-compare ---------- */
 function fileCompare(body,tool){
@@ -666,8 +679,10 @@ function fileCompare(body,tool){
   `<div class="jk-grid2"><div>${dropHtml('',fa('فایل اول (A)','First file (A)'),{id:'a',ico:'🅰'})}<p class="jk-hint" data-namea></p></div>
    <div>${dropHtml('',fa('فایل دوم (B)','Second file (B)'),{id:'b',ico:'🅱'})}<p class="jk-hint" data-nameb></p></div></div>
    <div data-out></div>`);
- bindDrop(body,fs=>{A=fs[0];$(body,'[data-namea]').textContent=A.name+' · '+fmt(A.size);},{id:'a'});
- bindDrop(body,fs=>{B=fs[0];$(body,'[data-nameb]').textContent=B.name+' · '+fmt(B.size);},{id:'b'});
+ const sync=()=>{setOff($(body,'[data-run]'),!(A&&B));
+  setOff($$(body,'[data-act=save],[data-act=export]'),!report);};
+ bindDrop(body,fs=>{A=fs[0];$(body,'[data-namea]').textContent=A.name+' · '+fmt(A.size);sync();},{id:'a'});
+ bindDrop(body,fs=>{B=fs[0];$(body,'[data-nameb]').textContent=B.name+' · '+fmt(B.size);sync();},{id:'b'});
  async function run(){if(!A||!B)return ui.status(fa('هر دو فایل رو انتخاب کن.','Pick both files.'));
   ui.status(t().working);
   const[a,b]=await Promise.all([bytesOf(A),bytesOf(B)]);
@@ -696,11 +711,11 @@ function fileCompare(body,tool){
     rows.push([fa('تفاوت خطی (متن)','Line diff (text)'),
      `${la.length} vs ${lb.length} ${fa('خط','lines')} · <span style="color:var(--ok,#12804a)">+${added}</span> <span style="color:var(--bad,#d4291b)">−${removed}</span>`]);}}
   $(body,'[data-out]').innerHTML=kv(rows);
-  report=rows.map(([k,v])=>k+': '+v.replace(/<[^>]+>/g,'')).join('\n');
+  report=rows.map(([k,v])=>k+': '+v.replace(/<[^>]+>/g,'')).join('\n');sync();
   ui.status(identical?'✅ '+fa('یکسان','Identical'):'❌ '+fa('متفاوت','Different'));}
  $(body,'[data-run]').onclick=()=>run().catch(ui.err);
  ui.onExport(()=>report&&dlText(report,'anjamino-compare.txt'));
- ui.onSave(()=>report&&copy(report));}
+ ui.onSave(()=>report&&copy(report));sync();}
 
 /* ---------- hex-viewer ---------- */
 function hexViewer(body,tool){
@@ -717,6 +732,12 @@ function hexViewer(body,tool){
    <div class="jk-toolbar"><button class="jk-btn" data-prev>←</button><span data-pageinfo></span><button class="jk-btn" data-next>→</button></div>
    <div class="jk-out mono" data-hex dir="ltr" style="white-space:pre;overflow:auto"></div>`);
  const hexEl=$(body,'[data-hex]');
+ function sync(){const off=!data,pages=data?Math.max(1,Math.ceil(data.length/pageSize)):1;
+  setOff($$(body,'[data-goto],[data-search],[data-seg],[data-act=save],[data-act=export]'),off);
+  setOff($(body,'[data-prev]'),off||page<=0);
+  setOff($(body,'[data-next]'),off||page>=pages-1);
+  hexEl.style.display=off?'none':'';
+  if(off)$(body,'[data-pageinfo]').textContent=fa('هنوز فایلی انتخاب نشده','No file chosen yet');}
  function inspect(off){const el=$(body,'[data-inspect]');if(!data||off<0||off>=data.length){el.innerHTML='';return;}
   const v=new DataView(data.buffer,data.byteOffset,data.byteLength),x=data[off];
   const rows=[[fa('آفست','Offset'),off+' (0x'+off.toString(16)+')'],
@@ -726,7 +747,7 @@ function hexViewer(body,tool){
   if(off+4<=data.length){rows.push(['int32 LE/BE',v.getInt32(off,true)+' / '+v.getInt32(off,false)]);
    rows.push(['float32 LE',v.getFloat32(off,true)]);}
   el.innerHTML='<h3>'+fa('بازرس بایت','Byte inspector')+'</h3>'+kv(rows);}
- function render(){if(!data){hexEl.textContent='';return;}
+ function render(){if(!data){hexEl.textContent='';sync();return;}
   const pages=Math.max(1,Math.ceil(data.length/pageSize));
   page=Math.max(0,Math.min(pages-1,page));
   const start=page*pageSize,end=Math.min(data.length,start+pageSize);
@@ -744,7 +765,7 @@ function hexViewer(body,tool){
   hexEl.innerHTML=html;
   $$(hexEl,'[data-byte]').forEach(s=>s.onclick=()=>{sel=+s.dataset.byte;inspect(sel);render();});
   $(body,'[data-pageinfo]').textContent=`${start.toLocaleString()}–${end.toLocaleString()} / ${data.length.toLocaleString()} B · ${fa('صفحه','page')} ${page+1}/${pages}`;
-  ui.status(`${fileName} · ${fmt(data.length)}${matches.length?' · '+matches.length+' '+fa('مطابقت','matches'):''}`);}
+  ui.status(`${fileName} · ${fmt(data.length)}${matches.length?' · '+matches.length+' '+fa('مطابقت','matches'):''}`);sync();}
  bindDrop(body,async fs=>{data=await bytesOf(fs[0]);fileName=fs[0].name;page=0;sel=-1;matches=[];inspect(-1);render();});
  bindSeg(body,v=>{pageSize=+v;render();},'ps');
  $(body,'[data-prev]').onclick=()=>{page--;render();};
@@ -766,7 +787,7 @@ function hexViewer(body,tool){
   if(matches.length){sel=matches[0];page=Math.floor(sel/pageSize);inspect(sel);}
   render();};
  ui.onExport(()=>{if(data)dl(new Blob([data]),fileName||'file.bin');});
- ui.onSave(()=>ui.status(fileName||t().ready));}
+ ui.onSave(()=>ui.status(fileName||t().ready));render();}
 
 /* ================= PRIVACY & SECURITY ================= */
 const localNote=()=>`<p class="jk-hint">🔒 ${fa('همه‌چیز روی همین دستگاه ساخته می‌شه؛ چیزی ارسال یا ذخیره نمی‌شه.','Everything is generated on this device; nothing is sent or stored.')}</p>`;
@@ -941,11 +962,15 @@ function exifTool(body,tool,remove){
    <p class="jk-hint">${fa('JPEG/PNG/WebP بدون بازکدگذاری پاک می‌شن. قالب‌های دیگه پشتیبانی نمی‌شن.','JPEG/PNG/WebP are stripped without re-encoding. Other formats are not supported.')}</p>`
   :`<p class="jk-hint">${fa('JPEG (EXIF+GPS)، PNG و WebP خونده می‌شن.','JPEG (EXIF+GPS), PNG and WebP are read.')}</p>`,
   `<div data-area>${dropHtml('image/*',fa('عکس رو اینجا بنداز یا انتخاب کن','Drop a photo here or choose one'),{ico:'📷'})}</div>
-   <div data-out></div>`);
- bindDrop(body,async fs=>{const f=fs[0];ui.status(t().working);cleaned=null;
+   <div data-out><p class="jk-hint" style="text-align:center;padding:18px 12px">📷 ${fa('هنوز عکسی انتخاب نشده؛ متادیتاش اینجا میاد.','No photo chosen yet; its metadata will appear here.')}</p></div>`);
+ let report='';
+ const sync=()=>{setOff($(body,'[data-dl]'),!cleaned);
+  setOff($(body,'[data-act=export]'),remove?!cleaned:!report);
+  setOff($(body,'[data-act=save]'),!report);};
+ bindDrop(body,async fs=>{const f=fs[0];ui.status(t().working);cleaned=null;report='';sync();
   try{const b=await bytesOf(f),rows=parseExif(b);
    const url=URL.createObjectURL(f);
-   let html=`<img src="${url}" alt="" style="max-width:100%;max-height:320px;border-radius:12px;display:block;margin:8px auto">`;
+   let html=`<img src="${url}" alt="" onerror="this.remove()" style="max-width:100%;max-height:320px;border-radius:12px;display:block;margin:8px auto">`;
    html+=kv([[t().name,esc(f.name)],[t().size,fmt(f.size)],
     ...rows.map(([k,v])=>[k,k==='GPS'?esc(v)+` <a href="https://www.openstreetmap.org/?mlat=${encodeURIComponent(v.split(',')[0].trim())}&mlon=${encodeURIComponent((v.split(',')[1]||'').trim())}" target="_blank" rel="noopener">🗺</a>`:esc(v)])]);
    if(!rows.length)html+=`<p class="jk-hint">✅ ${fa('متادیتایی پیدا نشد.','No metadata found.')}</p>`;
@@ -957,13 +982,15 @@ function exifTool(body,tool,remove){
      html+=kv([[fa('حذف شد','Removed'),esc(res.removed.join(', ')||'—')],
       [fa('حجم بعد','Size after'),fmt(res.data.length)+' ('+fa('قبل','before')+' '+fmt(f.size)+')'],
       [fa('بررسی مجدد','Re-check'),left.length?'⚠️ '+left.length:('✅ '+fa('تمیزه','clean'))]]);
-     $(body,'[data-dl]').disabled=false;}}
+     }}
    $(body,'[data-out]').innerHTML=html;
+   report=[f.name,fmt(f.size),...rows.map(([k,v])=>k+': '+v)].join('\n');sync();
    ui.status(rows.length?rows.length+' '+fa('فیلد متادیتا','metadata fields'):fa('تمیز','Clean'));
-  }catch(e){ui.err(e);}});
+  }catch(e){cleaned=null;report='';sync();ui.err(e);}});
  if(remove){$(body,'[data-dl]').onclick=()=>cleaned&&dl(cleaned,cleanName);
   ui.onExport(()=>cleaned&&dl(cleaned,cleanName));}
- ui.onSave(()=>ui.status(t().ready));}
+ else ui.onExport(()=>report&&dlText(report,'anjamino-exif.txt'));
+ ui.onSave(()=>report&&copy(report));sync();}
 
 /* ---------- text-redactor ---------- */
 function textRedactor(body,tool){
@@ -976,7 +1003,7 @@ function textRedactor(body,tool){
    ${field('custom',fa('کلمات دلخواه (با کاما)','Custom words (comma-separated)'),'')}
    <h3>${fa('جایگزین','Replacement')}</h3>${seg([['block','████'],['tag','[REDACTED]'],['dots','••••']],'block','mode')}
    <button class="jk-btn block" data-copyout>⧉ ${fa('کپی خروجی','Copy output')}</button>`,
-  `<textarea class="jk-area" data-in rows="8" placeholder="${fa('متن رو اینجا بچسبون…','Paste text here…')}"></textarea>
+  `<textarea class="jk-area" data-in rows="8" dir="auto" placeholder="${fa('متن رو اینجا بچسبون…','Paste text here…')}">${fa('تماس: sara@example.com یا 09123456789 — کارت 6037991234567893','Contact: sara@example.com or +98 912 345 6789 — card 6037991234567893')}</textarea>
    <div class="jk-out" data-out dir="auto"></div><div data-meta></div>`);
  const inp=$(body,'[data-in]'),out=$(body,'[data-out]');
  function run(){let s=inp.value;const counts={};
@@ -995,7 +1022,10 @@ function textRedactor(body,tool){
   const custom=$(body,'[data-field=custom]').value.split(/[,،]/).map(x=>x.trim()).filter(Boolean);
   for(const w of custom){const re=new RegExp(w.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'gi');
    s=s.replace(re,()=>{counts.custom=(counts.custom||0)+1;return rep;});}
-  out.textContent=s;
+  if(inp.value.trim()){out.textContent=s;out.style.minHeight='';}
+  else{out.innerHTML=`<span class="jk-hint">${fa('خروجی سانسورشده اینجا میاد.','Redacted output will appear here.')}</span>`;
+   out.style.minHeight='0';}
+  setOff($$(body,'[data-copyout],[data-act=save],[data-act=export]'),!inp.value.trim());
   const total=Object.values(counts).reduce((a,n)=>a+n,0);
   $(body,'[data-meta]').innerHTML=total?kv(Object.entries(counts).map(([k,n])=>[k,n])):'';
   ui.status(total?total+' '+fa('مورد سانسور شد','redacted'):t().ready);
@@ -1006,7 +1036,7 @@ function textRedactor(body,tool){
  bindSeg(body,v=>{mode=v;run();},'mode');
  $(body,'[data-copyout]').onclick=()=>copy(run());
  ui.onExport(()=>dlText(run(),'anjamino-redacted.txt'));
- ui.onSave(()=>copy(run()));}
+ ui.onSave(()=>copy(run()));run();}
 
 /* ---------- jwt-inspect ---------- */
 function jwtInspect(body,tool){
@@ -1054,10 +1084,11 @@ function jwtInspect(body,tool){
 function fileHash(body,tool){
  let hashes={},report='';
  const ui=shell(body,tool,privCat(),fa('هش SHA فایل رو بگیر و دانلود رو راستی‌آزمایی کن.','SHA checksums of any file; verify your downloads.'),
-  railBtns([['hash','#',fa('هش','Hash')]],'hash'),
+  railBtns([['hash','🔏',fa('هش','Hash')]],'hash'),
   `${field('expected',fa('هش موردانتظار (برای بررسی)','Expected hash (to verify)'),'')}
    <div data-verdict></div>`,
-  `<div data-area>${dropHtml('',t().drop,{ico:'#'})}</div><div data-out></div>`);
+  `<div data-area>${dropHtml('',t().drop,{ico:'🔏'})}</div><div data-out></div>`);
+ const sync=()=>setOff($$(body,'[data-act=save],[data-act=export]'),!report);
  function verdict(){const exp=$(body,'[data-field=expected]').value.trim().toLowerCase().replace(/\s+/g,'');
   const el=$(body,'[data-verdict]');if(!exp||!Object.keys(hashes).length){el.innerHTML='';return;}
   const hit=Object.entries(hashes).find(([,h])=>h===exp);
@@ -1069,10 +1100,10 @@ function fileHash(body,tool){
    ...Object.entries(hashes).map(([a,h])=>[a,`<span class="mono" dir="ltr" style="word-break:break-all">${h}</span> <button class="jk-btn" data-copyhash="${a}">⧉</button>`])]);
   $$ (body,'[data-copyhash]').forEach(btn=>btn.onclick=()=>copy(hashes[btn.dataset.copyhash]));
   report=Object.entries(hashes).map(([a,h])=>a+'  '+h+'  '+f.name).join('\n');
-  verdict();ui.status(f.name+' · '+fmt(f.size));});
+  sync();verdict();ui.status(f.name+' · '+fmt(f.size));});
  $(body,'[data-field=expected]').oninput=verdict;
  ui.onExport(()=>report&&dlText(report,'anjamino-hashes.txt'));
- ui.onSave(()=>hashes['SHA-256']&&copy(hashes['SHA-256']));}
+ ui.onSave(()=>hashes['SHA-256']&&copy(hashes['SHA-256']));sync();}
 
 /* ---------- encrypt/decrypt file + text ---------- */
 function cryptFile(body,tool,decrypt){
@@ -1089,12 +1120,18 @@ function cryptFile(body,tool,decrypt){
    <p class="jk-hint">🔒 ${fa('AES-256-GCM + PBKDF2 (۲۱۰هزار دور). قالب ANJ1 مخصوص انجامینوه؛ رمز رو جایی ذخیره نمی‌کنیم و اگه گم بشه فایل برنمی‌گرده.','AES-256-GCM + PBKDF2 (210k rounds). The ANJ1 format is Anjamino-only; the password is never stored and cannot be recovered.')}</p>`,
   `<div data-area>${dropHtml(decrypt?'.enc':'',decrypt?fa('فایل .enc رو اینجا بنداز','Drop the .enc file here'):t().drop,{ico:decrypt?'🔓':'🔒'})}</div>
    <p class="jk-hint" data-fname></p><div data-out></div>`);
- bindDrop(body,fs=>{file=fs[0];$(body,'[data-fname]').textContent=file.name+' · '+fmt(file.size);});
  const pwEl=$(body,'[data-field=pw]');
- pwEl.oninput=()=>{const s=pwStrength(pwEl.value);
+ const sync=()=>{const pw2=$(body,'[data-field=pw2]');
+  setOff($(body,'[data-run]'),!file||!pwEl.value||(!decrypt&&pwEl.value!==(pw2?pw2.value:'')));
+  setOff($(body,'[data-act=export]'),!result);
+  setOff($(body,'[data-act=save]'),!result);};
+ bindDrop(body,fs=>{file=fs[0];result=null;$(body,'[data-out]').innerHTML='';
+  $(body,'[data-fname]').textContent=file.name+' · '+fmt(file.size);sync();});
+ pwEl.oninput=()=>{sync();const s=pwStrength(pwEl.value);
   $(body,'[data-strength]').innerHTML=pwEl.value?bar(fa('قدرت رمز','Password strength'),Math.min(120,s.bits),120,s.label+' · '+s.bits+' bits'):'';};
  $(body,'[data-check=show]').onchange=e=>{pwEl.type=e.target.checked?'text':'password';
   const p2=$(body,'[data-field=pw2]');if(p2)p2.type=pwEl.type;};
+ const pw2El=$(body,'[data-field=pw2]');if(pw2El)pw2El.oninput=sync;
  async function run(){if(!file)return ui.status(fa('اول فایل انتخاب کن.','Pick a file first.'));
   const pw=pwEl.value;if(!pw)return ui.status(fa('رمز رو وارد کن.','Enter a password.'));
   if(!decrypt&&pw!==$(body,'[data-field=pw2]').value)return ui.status(fa('دو رمز یکی نیستن.','Passwords do not match.'));
@@ -1105,12 +1142,12 @@ function cryptFile(body,tool,decrypt){
    else{const enc=await anjEncrypt(b,file.name,pw);
     result=new Blob([enc],{type:'application/octet-stream'});resultName=file.name+'.enc';}
    $(body,'[data-out]').innerHTML=`<div class="jk-card"><span style="flex:1">✅ <b dir="auto">${esc(resultName)}</b><br><small>${fmt(result.size)}</small></span><button class="jk-btn primary" data-dl>⬇ ${t().download}</button></div>`;
-   $(body,'[data-dl]').onclick=()=>dl(result,resultName);
+   $(body,'[data-dl]').onclick=()=>dl(result,resultName);sync();
    ui.status(t().done+' · '+resultName);
   }catch(e){ui.err(e);}}
  $(body,'[data-run]').onclick=run;
- ui.onExport(()=>result?dl(result,resultName):run());
- ui.onSave(()=>ui.status(t().ready));}
+ ui.onExport(()=>result&&dl(result,resultName));
+ ui.onSave(()=>result&&dl(result,resultName));sync();}
 function cryptText(body,tool,decrypt){
  const ui=shell(body,tool,privCat(),
   decrypt?fa('پیام رمزنگاری‌شده انجامینو رو بخون.','Read a message encrypted with Encrypt Text.')
@@ -1124,6 +1161,10 @@ function cryptText(body,tool,decrypt){
   `<textarea class="jk-area ${decrypt?'mono':''}" data-in rows="6" ${decrypt?'dir="ltr"':''} placeholder="${decrypt?'ANJ1.…':fa('پیام رو اینجا بنویس…','Write the message here…')}"></textarea>
    <div class="jk-out ${decrypt?'':'mono'}" data-out ${decrypt?'dir="auto"':'dir="ltr"'}></div>`);
  const inp=$(body,'[data-in]'),out=$(body,'[data-out]'),pwEl=$(body,'[data-field=pw]');
+ const sync=()=>{setOff($(body,'[data-run]'),!inp.value.trim()||!pwEl.value);
+  setOff($$(body,'[data-copyout],[data-act=save],[data-act=export]'),!out.textContent.trim());
+  out.style.minHeight=out.textContent.trim()?'':'0';};
+ inp.oninput=sync;pwEl.oninput=sync;
  $(body,'[data-check=show]').onchange=e=>pwEl.type=e.target.checked?'text':'password';
  async function run(){const pw=pwEl.value;
   if(!pw)return ui.status(fa('رمز رو وارد کن.','Enter a password.'));
@@ -1135,11 +1176,12 @@ function cryptText(body,tool,decrypt){
    else{const enc=await anjEncrypt(TE.encode(inp.value),'message.txt',pw);
     out.textContent='ANJ1.'+b64Of(enc);}
    ui.status(t().done);
-  }catch(e){out.innerHTML=`<span class="jk-err">✕ ${esc(e.message||e)}</span>`;ui.err(e);}}
+  }catch(e){out.innerHTML=`<span class="jk-err">✕ ${esc(e.message||e)}</span>`;ui.err(e);}
+  sync();}
  $(body,'[data-run]').onclick=run;
  $(body,'[data-copyout]').onclick=()=>out.textContent&&copy(out.textContent);
  ui.onExport(()=>out.textContent&&dlText(out.textContent,decrypt?'anjamino-message.txt':'anjamino-encrypted.txt'));
- ui.onSave(()=>out.textContent&&copy(out.textContent));}
+ ui.onSave(()=>out.textContent&&copy(out.textContent));sync();}
 
 /* ---------- totp-generator ---------- */
 function base32Decode(s){const A='ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';

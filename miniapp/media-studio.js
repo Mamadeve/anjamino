@@ -52,7 +52,7 @@ function shell(body,tool,tip,rail,right,center){
   onExport:fn=>{$(body,'[data-act=export]').onclick=fn;},
   onSave:fn=>{$(body,'[data-act=save]').onclick=fn;}};
 }
-function dropHtml(accept,label){return `<div class="jk-drop" data-drop><div class="jk-drop-ico">📂</div>
+function dropHtml(accept,label,ico){return `<div class="jk-drop" data-drop><div class="jk-drop-ico">${ico||'📂'}</div>
  <p>${esc(label||t().drop)}</p><button class="jk-btn primary" data-pick>${t().choose}</button>
  <p class="jk-hint">${fa('یا بچسبون','or paste')} Ctrl+V</p>
  <input type="file" hidden accept="${accept}"></div>`;}
@@ -73,7 +73,7 @@ function bindRail(body){$$(body,'[data-rail]').forEach(b=>b.onclick=()=>{
 function seg(key,items,val){return `<div class="jk-seg" data-segkey="${key}">${items.map(([v,l])=>
  `<button data-seg="${v}" class="${String(v)===String(val)?'on':''}">${esc(l)}</button>`).join('')}</div>`;}
 function slider(key,label,min,max,val,unit,step){return `<label class="jk-field"><span>${esc(label)}
- <b data-val>${val}${unit||''}</b></span>
+ <b data-val><bdi dir="ltr">${val}${unit||''}</bdi></b></span>
  <input type="range" min="${min}" max="${max}" step="${step||1}" value="${val}" data-k="${key}" data-unit="${unit||''}"></label>`;}
 function numField(key,label,val,step){return `<label class="jk-field"><span>${esc(label)}</span>
  <input class="jk-input" type="number" step="${step||'any'}" value="${val}" data-k="${key}"></label>`;}
@@ -89,7 +89,7 @@ function readVals(body){const v={};
   if(on)v[g.dataset.segkey]=isNaN(+on.dataset.seg)?on.dataset.seg:+on.dataset.seg;});
  return v;}
 function bindVals(body,fn){$$(body,'[data-k]').forEach(e=>e.addEventListener('input',()=>{
-  const f=e.closest('.jk-field'),b=f&&$(f,'[data-val]');
+  const f=e.closest('.jk-field'),b=f&&$(f,'[data-val] bdi');
   if(b)b.textContent=e.value+(e.dataset.unit||'');fn&&fn(readVals(body));}));
  $$(body,'[data-segkey]').forEach(g=>$$(g,'[data-seg]').forEach(b=>b.onclick=()=>{
   $$(g,'[data-seg]').forEach(x=>x.classList.toggle('on',x===b));fn&&fn(readVals(body));}));}
@@ -300,7 +300,10 @@ function audioTool(body,tool){
    <button class="jk-btn block" data-savewav>⬇ WAV</button>
    <p class="jk-hint">${NOTE_WAV()}</p>`,
   `<div data-pane="main"><div data-area>${dropHtml(accept,
-     id==='audio-joiner'?fa('چند فایل صوتی رو بنداز یا انتخاب کن','Drop several audio files or choose them'):undefined)}</div>
+     id==='audio-joiner'?fa('چند فایل صوتی رو بنداز یا انتخاب کن','Drop several audio files or choose them')
+      :id==='extract-audio'?fa('ویدیو رو اینجا بنداز یا انتخاب کن','Drop a video here or choose one')
+      :fa('فایل صوتی رو اینجا بنداز یا انتخاب کن','Drop an audio file here or choose one'),
+     id==='extract-audio'?'🎬':'🎧')}</div>
     <div data-list></div>
     <canvas class="jk-wave" data-wave width="1000" height="220" hidden
      style="touch-action:${id==='audio-trimmer'?'none':'pan-y'}"></canvas>
@@ -692,10 +695,19 @@ function videoTool(body,tool){
   `<h3>${fa('تنظیمات','Settings')}</h3>${videoControls(id)}
    <button class="jk-btn block primary" data-run>⬇ ${fa('ساخت خروجی','Create output')}</button>
    <button class="jk-btn block ghost" data-cancel hidden>✕ ${fa('لغو','Cancel')}</button>
-   <p class="jk-hint">${NOTE_WEBM()}</p>`,
+   <p class="jk-hint">${isGifMaker||isGifFrames||id==='video-to-gif'
+     ?fa('خروجی GIF است؛ عرض و تعداد فریم کمتر یعنی فایل سبک‌تر.','Output is a GIF; smaller width / fewer frames means a lighter file.')
+     :id==='video-frames'||id==='video-thumbnails'
+     ?fa('خروجی PNG است؛ روی هر فریم بزن تا دانلود بشه.','Output is PNG; tap a frame to download it.')
+     :id==='video-inspector'
+     ?fa('فقط جزئیات ویدیو نشون داده می‌شه؛ چیزی ساخته نمی‌شه.','Details only; nothing is rendered.')
+     :NOTE_WEBM()}</p>`,
   `<div data-pane="main"><div data-area>${dropHtml(
      isGifMaker?'image/*':isGifFrames?'image/gif':'video/*',
-     isGifMaker?fa('چند عکس بنداز یا انتخاب کن','Drop several images or choose them'):undefined)}</div>
+     isGifMaker?fa('چند عکس بنداز یا انتخاب کن','Drop several images or choose them')
+      :isGifFrames?fa('فایل GIF رو اینجا بنداز یا انتخاب کن','Drop a GIF here or choose one')
+      :fa('ویدیو رو اینجا بنداز یا انتخاب کن','Drop a video here or choose one'),
+     isGifMaker||isGifFrames?'🖼':'🎬')}</div>
     <video data-vid controls playsinline style="width:100%;max-height:420px;border-radius:12px;background:#000" hidden></video>
     <div data-grid style="display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px;margin-top:10px"></div>
     <div class="jk-toolbar"><span data-info></span></div></div>
@@ -703,8 +715,12 @@ function videoTool(body,tool){
    ${resultPane()}`);
  bindRail(body);bindVals(body);
  const vid=$(body,'[data-vid]');
+ function syncEmpty(){const off=isGifMaker?!images.length:!file;
+  $$(body,'[data-run],[data-act=save],[data-act=export]').forEach(e=>{
+   e.disabled=off||busy;e.style.opacity=(off||busy)?'.45':'';
+   e.style.cursor=(off||busy)?'not-allowed':'';});}
  function details(rows){$(body,'[data-details]').innerHTML=rows.map(([k,val])=>
-   `<div class="jk-card"><b>${esc(k)}</b><span>${esc(val)}</span></div>`).join('')+
+   `<div class="jk-card"><b>${esc(k)}</b><span><bdi dir="auto">${esc(val)}</bdi></span></div>`).join('')+
    `<button class="jk-btn block" data-copyjson>${fa('کپی JSON','Copy JSON')}</button>`;
   $(body,'[data-copyjson]').onclick=()=>
    copy(JSON.stringify(Object.fromEntries(rows),null,2));}
@@ -715,7 +731,7 @@ function videoTool(body,tool){
     images.push(img);}
    $(body,'[data-grid]').innerHTML=images.map((im,i)=>
     `<img src="${im.src}" alt="${i+1}" style="width:100%;border-radius:8px">`).join('');
-   $(body,'[data-area]').innerHTML='';
+   $(body,'[data-area]').innerHTML='';syncEmpty();
    ui.status(images.length+' '+fa('عکس','images'));return;}
   file=files[0];if(url)URL.revokeObjectURL(url);
   url=URL.createObjectURL(file);
@@ -723,7 +739,7 @@ function videoTool(body,tool){
     `<img src="${url}" style="max-width:100%;border-radius:8px">`;
    $(body,'[data-area]').innerHTML='';
    details([[fa('نام','Name'),file.name],[fa('حجم','Size'),fmtBytes(file.size)]]);
-   ui.status(file.name);return;}
+   syncEmpty();ui.status(file.name);return;}
   vid.src=url;vid.hidden=false;$(body,'[data-area]').innerHTML='';
   await new Promise(r=>{vid.onloadedmetadata=r;setTimeout(r,3000);});
   if(!isFinite(vid.duration)){ /* some webm need a seek to learn duration */
@@ -741,7 +757,7 @@ function videoTool(body,tool){
    `${file.name} · ${vid.videoWidth}×${vid.videoHeight} · ${fmtT(vid.duration)} · ${fmtBytes(file.size)}`;
   if(id==='video-trim'){const e=$(body,'[data-k=end]');
    if(e&&isFinite(vid.duration))e.value=vid.duration.toFixed(2);}
-  ui.status(file.name);}
+  syncEmpty();ui.status(file.name);}
  bindDrop(body,load,isGifMaker);
  async function grabFrames(count,width){const frames=[];
   const h=Math.max(2,Math.round(width*vid.videoHeight/vid.videoWidth));
@@ -812,7 +828,7 @@ function videoTool(body,tool){
   const ext=mime.includes('mp4')?'mp4':'webm';
   return {blob:new Blob(chunks,{type:mime}),ext};}
  async function run(){if(busy)return;
-  const v=readVals(body);cancel=false;busy=true;
+  const v=readVals(body);cancel=false;busy=true;syncEmpty();
   $(body,'[data-cancel]').hidden=false;
   try{
    if(isGifMaker){if(!images.length)throw new Error(fa('اول عکس انتخاب کن','Choose images first'));
@@ -888,10 +904,10 @@ function videoTool(body,tool){
       <div class="jk-card"><b>${esc(name)}</b><span>${fmtBytes(blob.size)}</span></div>`);
      ui.status(t().done+' ✓ '+fmtBytes(blob.size));}}
   }catch(e){ui.status('✕ '+e.message);toast(e.message);}
-  busy=false;$(body,'[data-cancel]').hidden=true;}
+  busy=false;$(body,'[data-cancel]').hidden=true;syncEmpty();}
  $(body,'[data-run]').onclick=run;
  $(body,'[data-cancel]').onclick=()=>{cancel=true;};
- ui.onExport(run);ui.onSave(run);bindVals(body);
+ ui.onExport(run);ui.onSave(run);bindVals(body);syncEmpty();
 }
 
 /* ================= recorders ================= */
@@ -916,18 +932,27 @@ function recorderTool(body,tool){
    <button class="jk-btn block" data-stop hidden>⏹ ${fa('پایان','Stop')}</button>
    <p class="jk-hint">${fa('ضبط فقط روی همین دستگاه می‌ماند و جایی آپلود نمی‌شود.','Recording stays on this device; nothing is uploaded.')}</p>`,
   `<div data-pane="main">
-    <video data-vid autoplay playsinline muted style="width:100%;max-height:420px;border-radius:12px;background:#000" ${id==='voice-recorder'?'hidden':''}></video>
-    <canvas data-wave class="jk-wave" width="1000" height="160" ${id==='voice-recorder'?'':'hidden'}></canvas>
+    <p class="jk-hint" data-empty style="text-align:center;padding:28px 12px">${id==='voice-recorder'?'🎙':'📷'} ${fa('هنوز ضبطی شروع نشده؛ «شروع» رو بزن.','Nothing recorded yet — press Start.')}</p>
+    <video data-vid autoplay playsinline muted style="width:100%;max-height:420px;border-radius:12px;background:#000" hidden></video>
+    <canvas data-wave class="jk-wave" width="1000" height="160" hidden></canvas>
     <div class="jk-toolbar"><span data-timer style="font-size:22px;font-weight:800">0:00.0</span>
     <span data-info></span></div></div>
    ${infoPane(esc(tips[id]))}${resultPane()}`);
  bindRail(body);bindVals(body);
  const vid=$(body,'[data-vid]');
+ function syncEmpty(){const off=!blob;
+  $$(body,'[data-act=save],[data-act=export]').forEach(e=>{
+   e.disabled=off;e.style.opacity=off?'.45':'';
+   e.style.cursor=off?'not-allowed':'';});
+  const em=$(body,'[data-empty]');
+  if(em)em.style.display=stream||blob?'none':'';}
  function setTimer(){const el=$(body,'[data-timer]');
   timer=setInterval(()=>{el.textContent=fmtT((Date.now()-started)/1000);},100);}
  function cleanup(){if(timer)clearInterval(timer);timer=null;
-  if(stream)stream.getTracks().forEach(tr=>tr.stop());stream=null;}
- async function start(){try{const v=readVals(body);
+  if(stream)stream.getTracks().forEach(tr=>tr.stop());stream=null;
+  vid.hidden=true;vid.srcObject=null;$(body,'[data-wave]').hidden=true;
+  syncEmpty();}
+ async function start(){try{const v=readVals(body);syncEmpty();
    if(id==='voice-recorder')stream=await navigator.mediaDevices
      .getUserMedia({audio:true});
    else if(id==='screen-recorder'){stream=await navigator.mediaDevices
@@ -937,9 +962,11 @@ function recorderTool(body,tool){
      mic.getAudioTracks().forEach(tr=>stream.addTrack(tr));}catch(e){}}}
    else stream=await navigator.mediaDevices
      .getUserMedia({video:true,audio:id==='webcam-recorder'});
-   if(id!=='voice-recorder'){vid.srcObject=stream;
+   if(id==='voice-recorder')$(body,'[data-wave]').hidden=false;
+   else{vid.hidden=false;vid.srcObject=stream;
     vid.style.transform=v.mirror?'scaleX(-1)':'';
     vid.style.filter=v.filter&&v.filter!=='none'?v.filter:'';}
+   syncEmpty();
    if(id==='webcam-photo'){const wait=v.timer||0;
     for(let s=wait;s>0;s--){ui.status(s+'…');
      await new Promise(r=>setTimeout(r,1000));}
@@ -949,7 +976,7 @@ function recorderTool(body,tool){
     if(v.mirror){g.translate(cv.width,0);g.scale(-1,1);}
     if(v.filter&&v.filter!=='none')g.filter=v.filter;
     g.drawImage(vid,0,0);
-    cv.toBlob(b=>{blob=b;dl(b,'anjamino-photo.png');
+    cv.toBlob(b=>{blob=b;syncEmpty();dl(b,'anjamino-photo.png');
      showResult(body,`<img src="${URL.createObjectURL(b)}" style="max-width:100%">
       <div class="jk-card"><b>anjamino-photo.png</b><span>${fmtBytes(b.size)}</span></div>`);
      ui.status(t().done+' ✓');},'image/png');
@@ -960,7 +987,7 @@ function recorderTool(body,tool){
     pickMime('webm');
    rec=new MediaRecorder(stream,mime?{mimeType:mime}:undefined);
    chunks=[];rec.ondataavailable=e=>e.data.size&&chunks.push(e.data);
-   rec.onstop=()=>{blob=new Blob(chunks,{type:rec.mimeType});
+   rec.onstop=()=>{blob=new Blob(chunks,{type:rec.mimeType});syncEmpty();
     const ext=rec.mimeType.includes('mp4')?(id==='voice-recorder'?'m4a':'mp4'):'webm';
     const name='anjamino-'+id+'.'+ext;dl(blob,name);
     showResult(body,(id==='voice-recorder'?
@@ -968,7 +995,7 @@ function recorderTool(body,tool){
      `<video controls playsinline style="width:100%" src="${URL.createObjectURL(blob)}"></video>`)+
      `<div class="jk-card"><b>${name}</b><span>${fmtBytes(blob.size)}</span></div>`);
     ui.status(t().done+' ✓ '+fmtBytes(blob.size));cleanup();};
-   rec.start(250);started=Date.now();setTimer();
+   rec.start(250);started=Date.now();setTimer();syncEmpty();
    $(body,'[data-start]').hidden=true;$(body,'[data-stop]').hidden=false;
    ui.status('⏺ '+fa('در حال ضبط…','Recording…'));
    if(id==='voice-recorder')levelMeter();
@@ -990,9 +1017,9 @@ function recorderTool(body,tool){
  $(body,'[data-start]').onclick=start;
  $(body,'[data-stop]').onclick=stop;
  ui.onExport(()=>{if(blob)dl(blob,'anjamino-'+id+'.'+
-   (blob.type.includes('png')?'png':blob.type.includes('mp4')?'mp4':'webm'));
-  else start();});
- ui.onSave(()=>blob?ui.onExport&&$(body,'[data-act=export]').click():start());
+   (blob.type.includes('png')?'png':blob.type.includes('mp4')?'mp4':'webm'));});
+ ui.onSave(()=>{if(blob)$(body,'[data-act=export]').click();});
+ syncEmpty();
 }
 
 /* ================= registry (all 40 Media catalog ids) ================= */

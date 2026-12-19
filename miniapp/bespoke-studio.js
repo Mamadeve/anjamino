@@ -17,8 +17,8 @@ const latin=s=>String(s==null?'':s).replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'
 const num=(v,d)=>{const n=parseFloat(latin(v));return isFinite(n)?n:(d||0);};
 const fmt=(n,d)=>{if(!isFinite(n))return '—';const x=+n.toFixed(d==null?2:d);
  return x.toLocaleString(L==='fa'?'fa-IR':'en-US',{maximumFractionDigits:d==null?2:d});};
-const money=(n,cur)=>fmt(Math.round(n),0)+' '+(cur||fa('تومان',''));
-const pct=n=>isFinite(n)?fmt(n,2)+'٪':'—';
+const money=(n,cur)=>fmt(Math.round(n),0)+((cur||fa('تومان',''))?' '+(cur||fa('تومان','')):'');
+const pct=n=>isFinite(n)?fmt(n,2)+fa('٪','%'):'—';
 const pad2=n=>String(n).padStart(2,'0');
 function hms(sec,cs){sec=Math.max(0,sec);const h=Math.floor(sec/3600),m=Math.floor(sec%3600/60),s=Math.floor(sec%60);
  let out=(h?pad2(h)+':':'')+pad2(m)+':'+pad2(s);
@@ -758,8 +758,20 @@ function docBuilder(body,tool){
   :cfg.cols==='packing'?[{d:fa('جعبه محصول','Product box'),sku:'SKU-01',q:10,w:2.5},
                          {d:fa('لوازم جانبی','Accessories'),sku:'SKU-02',q:20,w:0.4}]
   :[{d:fa('خدمات','Services'),q:1,p:5000000},{d:fa('پشتیبانی','Support'),q:2,p:750000}];
+ /* fa: Jalali text date (native date input shows Gregorian/empty in fa);
+    a saved ISO date is converted, a saved Jalali date kept as-is. */
+ const jalaliOf=d=>{try{const parts=new Intl.DateTimeFormat('fa-IR-u-ca-persian',
+    {year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(d);
+   const g=k=>(parts.find(x=>x.type===k)||{}).value||'';
+   return `${g('year')}/${g('month')}/${g('day')}`;}catch(e){return '';}};
+ const dateVal=(v,today)=>{if(L!=='fa')return v||(today?new Date().toISOString().slice(0,10):'');
+   if(!v)return today?jalaliOf(new Date()):'';
+   return /^\d{4}-\d{2}-\d{2}$/.test(v)?jalaliOf(new Date(v+'T12:00:00')):v;};
+ const dateAttrs=L==='fa'?'type="text" inputmode="numeric"':'type="date"';
  const extraHtml=cfg.extra.map(([k,f,e,type])=>
-  field(L==='fa'?f:e,`<input class="jk-input" data-x="${k}" type="${type}" value="${esc((saved.extra||{})[k]||'')}">`)).join('');
+  field(L==='fa'?f:e,type==='date'
+   ?`<input class="jk-input" data-x="${k}" ${dateAttrs} value="${esc(dateVal((saved.extra||{})[k]))}">`
+   :`<input class="jk-input" data-x="${k}" type="${type}" value="${esc((saved.extra||{})[k]||'')}">`)).join('');
  const ui=shell(body,tool,CAT_B(),fa('فرم رو پر کن؛ پیش‌نمایش زنده‌ست و با چاپ، PDF می‌گیری.','Fill the form; the preview is live and Print gives you a PDF.'),
   railBtns([['edit','✎',fa('ویرایش','Edit')],['preview','👁',fa('پیش‌نمایش','Preview')]],'edit'),
   `<h3>${fa('قالب','Template')}</h3>${seg([['classic',fa('کلاسیک','Classic')],['modern',fa('مدرن','Modern')],['minimal',fa('مینیمال','Minimal')]],'classic')}
@@ -769,25 +781,29 @@ function docBuilder(body,tool){
    ${cfg.stamp?`<label class="jk-check"><input type="checkbox" data-f="stamp" checked> ${fa('مهر','Stamp')} «${L==='fa'?cfg.stamp[0]:cfg.stamp[1]}»</label>`:''}
    <button class="jk-btn block" data-print>🖨 ${fa('چاپ / PDF','Print / PDF')}</button>
    <button class="jk-btn block ghost" data-csv>CSV</button>`,
-  `<div class="jk-invoice" data-doc>
-    <div class="jk-inv-head"><div>
+  `<div class="jk-invoice" data-doc style="box-sizing:border-box;max-width:100%;overflow:hidden">
+    <div class="jk-inv-head" style="align-items:flex-start"><div style="flex:1 1 220px;min-width:0">
       <input class="jk-input big" data-from placeholder="${esc(L==='fa'?cfg.from[0]:cfg.from[1])}" value="${esc(saved.from||'Anjamino')}">
-      <input class="jk-input" data-from2 placeholder="${fa('نشانی و شناسه مالیاتی','Address & tax ID')}" value="${esc(saved.from2||'')}"></div>
-     <div class="jk-inv-title">${esc(L==='fa'?cfg.title[0]:cfg.title[1])}
-      <input class="jk-input" data-num value="${esc(saved.num||cfg.num)}"></div></div>
-    <div class="jk-grid2">
+      <input class="jk-input" data-from2 placeholder="${fa('نشانی و شناسه مالیاتی','Address & tax ID')}" value="${esc(saved.from2||'')}" style="margin-top:8px"></div>
+     <div class="jk-inv-title" style="flex:0 1 220px;min-width:0">${esc(L==='fa'?cfg.title[0]:cfg.title[1])}
+      <input class="jk-input" data-num dir="ltr" value="${esc(saved.num||cfg.num)}" style="margin-top:8px;font-size:16px"></div></div>
+    <div class="jk-grid2" style="grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr))">
      ${field(L==='fa'?cfg.to[0]:cfg.to[1],`<input class="jk-input" data-to value="${esc(saved.to||'')}">`)}
-     ${field(fa('تاریخ','Date'),`<input class="jk-input" data-date type="date" value="${esc(saved.date||new Date().toISOString().slice(0,10))}">`)}
+     ${field(fa('تاریخ','Date'),`<input class="jk-input" data-date ${dateAttrs} value="${esc(dateVal(saved.date,true))}">`)}
      ${extraHtml}</div>
-    <div class="jk-tablewrap"><table class="jk-table"><thead><tr>${headRow()}</tr></thead>
+    <div style="overflow-x:auto;max-width:100%"><table class="jk-table" style="table-layout:fixed;min-width:520px">
+     <colgroup>${cfg.cols==='expense'?'<col style="width:20%"><col style="width:20%"><col style="width:32%"><col style="width:20%"><col style="width:8%">'
+      :cfg.cols==='packing'?'<col style="width:30%"><col style="width:16%"><col style="width:14%"><col style="width:16%"><col style="width:16%"><col style="width:8%">'
+      :'<col style="width:34%"><col style="width:13%"><col style="width:24%"><col style="width:21%"><col style="width:8%">'}</colgroup>
+     <thead><tr>${headRow()}</tr></thead>
      <tbody data-items></tbody></table></div>
-    <button class="jk-btn ghost" data-add>+ ${fa('ردیف تازه','Add row')}</button>
+    <button class="jk-btn ghost" data-add style="margin-top:10px">+ ${fa('ردیف تازه','Add row')}</button>
     <div data-summary></div>
-    <div class="jk-totals">
-     ${cfg.totals.includes('disc')?`<label>${fa('تخفیف ٪','Discount %')} <input class="jk-input" data-t="disc" type="number" value="0"></label>`:''}
-     ${cfg.totals.includes('tax')?`<label>${fa('مالیات ٪','Tax %')} <input class="jk-input" data-t="tax" type="number" value="10"></label>`:''}
-     ${cfg.totals.includes('ship')?`<label>${fa('حمل','Shipping')} <input class="jk-input" data-t="ship" type="number" value="0"></label>`:''}
-     ${cfg.totals.includes('paid')?`<label>${fa('پرداخت‌شده','Amount paid')} <input class="jk-input" data-t="paid" type="number" value="0"></label>`:''}
+    <div class="jk-totals" style="width:min(360px,100%)">
+     ${cfg.totals.includes('disc')?`<label data-totrow>${fa('تخفیف ٪','Discount %')} <input class="jk-input" data-t="disc" type="number" dir="ltr" value="0" style="width:min(150px,52%);min-width:0"></label>`:''}
+     ${cfg.totals.includes('tax')?`<label data-totrow>${fa('مالیات ٪','Tax %')} <input class="jk-input" data-t="tax" type="number" dir="ltr" value="10" style="width:min(150px,52%);min-width:0"></label>`:''}
+     ${cfg.totals.includes('ship')?`<label data-totrow>${fa('حمل','Shipping')} <input class="jk-input" data-t="ship" type="number" dir="ltr" value="0" style="width:min(150px,52%);min-width:0"></label>`:''}
+     ${cfg.totals.includes('paid')?`<label data-totrow>${fa('پرداخت‌شده','Amount paid')} <input class="jk-input" data-t="paid" type="number" dir="ltr" value="0" style="width:min(150px,52%);min-width:0"></label>`:''}
      <div data-total></div></div>
     <textarea class="jk-area" data-notes rows="2" placeholder="${esc(L==='fa'?cfg.note[0]:cfg.note[1])}">${esc(saved.notes||'')}</textarea>
     ${cfg.stamp?`<div class="jk-stamp" data-stampel>${esc(L==='fa'?cfg.stamp[0]:cfg.stamp[1])}</div>`:''}
@@ -806,27 +822,48 @@ function docBuilder(body,tool){
   const total=(sub-disc+tax+tv('ship'))*(cfg.negative?-1:1);
   const due=total-tv('paid');
   return{sub,disc,tax,total,due,cur};}
+ const inStyle='width:100%;min-width:0;box-sizing:border-box';
+ const amtOf=it=>cfg.cols==='packing'?fmt(num(it.q)*num(it.w),2):fmt(num(it.q)*num(it.p),0);
+ let tab='edit';
+ function applyTab(){const preview=tab==='preview';
+  $$(body,'[data-doc] input,[data-doc] textarea').forEach(e=>{
+   e.readOnly=preview;e.style.borderColor=preview?'transparent':'';
+   e.style.background=preview?'transparent':'';});
+  $(body,'[data-add]').style.display=preview?'none':'';
+  $$(body,'[data-del]').forEach(e=>e.style.display=preview?'none':'');
+  $$(body,'[data-totrow]').forEach(e=>e.style.display=preview?'none':'');}
  function render(){
   $(body,'[data-items]').innerHTML=items.map((it,i)=>{
    if(cfg.cols==='expense')return `<tr>
-    <td><input class="jk-input" data-i="${i}" data-k="d" value="${esc(it.d||'')}"></td>
-    <td><input class="jk-input" data-i="${i}" data-k="c" value="${esc(it.c||'')}"></td>
-    <td><input class="jk-input" data-i="${i}" data-k="n" value="${esc(it.n||'')}"></td>
-    <td><input class="jk-input num" data-i="${i}" data-k="p" type="number" value="${it.p}"></td>
-    <td><button class="jk-btn ghost" data-del="${i}">✕</button></td></tr>`;
+    <td style="white-space:normal"><input class="jk-input" data-i="${i}" data-k="d" value="${esc(it.d||'')}" style="${inStyle}"></td>
+    <td style="white-space:normal"><input class="jk-input" data-i="${i}" data-k="c" value="${esc(it.c||'')}" style="${inStyle}"></td>
+    <td style="white-space:normal"><input class="jk-input" data-i="${i}" data-k="n" value="${esc(it.n||'')}" style="${inStyle}"></td>
+    <td><input class="jk-input num" data-i="${i}" data-k="p" type="number" dir="ltr" value="${it.p}" style="${inStyle}"></td>
+    <td><button class="jk-btn ghost" data-del="${i}" aria-label="${fa('حذف ردیف','Delete row')}">✕</button></td></tr>`;
    if(cfg.cols==='packing')return `<tr>
-    <td><input class="jk-input" data-i="${i}" data-k="d" value="${esc(it.d||'')}"></td>
-    <td><input class="jk-input" data-i="${i}" data-k="sku" value="${esc(it.sku||'')}"></td>
-    <td><input class="jk-input num" data-i="${i}" data-k="q" type="number" value="${it.q}"></td>
-    <td><input class="jk-input num" data-i="${i}" data-k="w" type="number" step="any" value="${it.w}"></td>
-    <td>${fmt(num(it.q)*num(it.w),2)}</td>
-    <td><button class="jk-btn ghost" data-del="${i}">✕</button></td></tr>`;
+    <td style="white-space:normal"><input class="jk-input" data-i="${i}" data-k="d" value="${esc(it.d||'')}" style="${inStyle}"></td>
+    <td><input class="jk-input" data-i="${i}" data-k="sku" dir="ltr" value="${esc(it.sku||'')}" style="${inStyle}"></td>
+    <td><input class="jk-input num" data-i="${i}" data-k="q" type="number" dir="ltr" value="${it.q}" style="${inStyle}"></td>
+    <td><input class="jk-input num" data-i="${i}" data-k="w" type="number" step="any" dir="ltr" value="${it.w}" style="${inStyle}"></td>
+    <td data-amt="${i}" style="white-space:normal;word-break:break-word"><bdi dir="ltr">${amtOf(it)}</bdi></td>
+    <td><button class="jk-btn ghost" data-del="${i}" aria-label="${fa('حذف ردیف','Delete row')}">✕</button></td></tr>`;
    return `<tr>
-    <td><input class="jk-input" data-i="${i}" data-k="d" value="${esc(it.d||'')}"></td>
-    <td><input class="jk-input num" data-i="${i}" data-k="q" type="number" step="any" value="${it.q}"></td>
-    <td><input class="jk-input num" data-i="${i}" data-k="p" type="number" value="${it.p}"></td>
-    <td>${fmt(num(it.q)*num(it.p),0)}</td>
-    <td><button class="jk-btn ghost" data-del="${i}">✕</button></td></tr>`;}).join('');
+    <td style="white-space:normal"><input class="jk-input" data-i="${i}" data-k="d" value="${esc(it.d||'')}" style="${inStyle}"></td>
+    <td><input class="jk-input num" data-i="${i}" data-k="q" type="number" step="any" dir="ltr" value="${it.q}" style="${inStyle}"></td>
+    <td><input class="jk-input num" data-i="${i}" data-k="p" type="number" dir="ltr" value="${it.p}" style="${inStyle}"></td>
+    <td data-amt="${i}" style="white-space:normal;word-break:break-word;font-variant-numeric:tabular-nums"><bdi dir="ltr">${amtOf(it)}</bdi></td>
+    <td><button class="jk-btn ghost" data-del="${i}" aria-label="${fa('حذف ردیف','Delete row')}">✕</button></td></tr>`;}).join('');
+  renderTotals();
+  /* Typing qty/price must not re-render the row (focus loss + clipped
+     price mid-edit); update the amount cell and totals in place. */
+  $$(body,'[data-i]').forEach(e=>e.oninput=()=>{
+   const i=+e.dataset.i;items[i][e.dataset.k]=e.type==='number'?num(e.value):e.value;
+   const c=$(body,`[data-amt="${i}"]`);
+   if(c)c.innerHTML=`<bdi dir="ltr">${amtOf(items[i])}</bdi>`;
+   renderTotals();});
+  $$(body,'[data-del]').forEach(e=>e.onclick=()=>{items.splice(+e.dataset.del,1);render();});
+  applyTab();}
+ function renderTotals(){
   const T=totals();
   if(cfg.cols==='expense'){
    const byCat={};items.forEach(it=>{byCat[it.c||'—']=(byCat[it.c||'—']||0)+num(it.p);});
@@ -849,18 +886,21 @@ function docBuilder(body,tool){
   const st=$(body,'[data-stampel]');const chk=$(body,'[data-f=stamp]');
   if(st&&chk)st.hidden=!chk.checked;
   ui.status((L==='fa'?cfg.title[0]:cfg.title[1])+' · '+(cfg.cols==='packing'
-   ?fmt(items.reduce((a,it)=>a+num(it.q),0),0)+' '+fa('قلم','items'):money(T.total,T.cur)));
-  $$(body,'[data-i]').forEach(e=>e.oninput=()=>{
-   items[+e.dataset.i][e.dataset.k]=e.type==='number'?num(e.value):e.value;
-   if(e.type==='number')render();});
-  $$(body,'[data-del]').forEach(e=>e.onclick=()=>{items.splice(+e.dataset.del,1);render();});}
+   ?fmt(items.reduce((a,it)=>a+num(it.q),0),0)+' '+fa('قلم','items'):money(T.total,T.cur)));}
  $(body,'[data-add]').onclick=()=>{items.push(cfg.cols==='expense'?{d:'',c:'',n:'',p:0}
   :cfg.cols==='packing'?{d:'',sku:'',q:1,w:0}:{d:'',q:1,p:0});render();};
- $$(body,'[data-t]').forEach(e=>e.oninput=render);
- bindInputs(body,render);
+ $$(body,'[data-t]').forEach(e=>e.oninput=renderTotals);
+ bindInputs(body,renderTotals);
  bindSeg(body,v=>{$(body,'[data-doc]').dataset.tpl=v;});
- bindRail(body,mode=>{$(body,'[data-add]').style.display=mode==='preview'?'none':'';});
- function print(){const w=window.open('','_blank');if(!w)return;
+ bindRail(body,mode=>{tab=mode;applyTab();});
+ function print(){const clone=$(body,'[data-doc]').cloneNode(true);
+  const src=$$(body,'[data-doc] input,[data-doc] textarea');
+  $$(clone,'input,textarea').forEach((e,i)=>{if(src[i]){e.setAttribute('value',src[i].value);
+    if(e.tagName==='TEXTAREA')e.textContent=src[i].value;}
+   e.removeAttribute('readonly');e.style.borderColor='transparent';e.style.background='transparent';});
+  $$(clone,'[data-add],[data-del],[data-totrow]').forEach(e=>e.remove());
+  const w=window.open('','_blank');
+  if(!w){ui.status('✕ '+fa('پنجره چاپ باز نشد؛ پیش‌نمایش رو ببین.','Print window blocked; use Preview.'));return;}
   w.document.write(`<html dir="${L==='fa'?'rtl':'ltr'}"><head><title>${esc(tool.title||'')}</title>
    <style>body{font-family:system-ui;padding:32px}table{width:100%;border-collapse:collapse}
    td,th{border-bottom:1px solid #ddd;padding:8px;text-align:start}
@@ -868,7 +908,7 @@ function docBuilder(body,tool){
    .jk-totals{margin-inline-start:auto;max-width:360px}.jk-totals div{display:flex;justify-content:space-between;padding:5px 0}
    .jk-inv-head{display:flex;justify-content:space-between}.jk-inv-title{font-size:26px;font-weight:900}
    .jk-stamp{border:4px solid #12804a;color:#12804a;display:inline-block;padding:4px 18px;transform:rotate(-12deg);font-weight:900}</style>
-   </head><body>${$(body,'[data-doc]').innerHTML}<script>print()<\/script></body></html>`);
+   </head><body>${clone.innerHTML}<script>print()<\/script></body></html>`);
   w.document.close();}
  $(body,'[data-print]').onclick=print;ui.onExport(print);
  $(body,'[data-csv]').onclick=()=>{
@@ -1399,10 +1439,10 @@ function captionFormatter(body,tool){
    <button class="jk-btn block" data-copytags>${fa('کپی فقط هشتگ‌ها','Copy hashtags only')}</button>
    <div data-stats></div>`,
   `${field(fa('متن کپشن','Caption text'),
-    `<textarea class="jk-area" data-f="text" rows="6">${fa('امروز یه چیز جدید یاد گرفتیم ✨','Something new today ✨')}</textarea>`)}
+    `<textarea class="jk-area" data-f="text" rows="6" dir="auto">${fa('امروز یه چیز جدید یاد گرفتیم ✨','Something new today ✨')}</textarea>`)}
    ${field(fa('دعوت به اقدام','Call to action'),txtIn('cta',fa('نظرتو توی کامنت بنویس 👇','Tell me in the comments 👇')))}
    ${field(fa('هشتگ‌ها (با فاصله یا کاما)','Hashtags (space or comma separated)'),
-    txtIn('tags','anjamino tools productivity'))}
+    `<input class="jk-input" data-f="tags" dir="auto" value="anjamino tools productivity">`)}
    <h3>${fa('پیش‌نمایش','Preview')}</h3><div class="jk-out" data-out></div>
    <div data-comment></div>`);
  function tags(){return String(vals(body).tags||'').split(/[\s,،]+/).filter(Boolean)
@@ -1414,13 +1454,16 @@ function captionFormatter(body,tool){
   else if(v.gap==='blank')out+='\n\n\n'+tg;
   else if(v.gap==='none')out+='\n'+tg;
   return{out,tg};}
+ /* Display-only: isolate each #tag so RTL bidi cannot move the # to the
+    end of a Persian tag or reverse the tag order. Copied text is raw. */
+ const isoTags=s=>esc(s).replace(/#[\p{L}\p{N}_]+/gu,m=>`<bdi>${m}</bdi>`);
  function draw(){const{out,tg}=build(),v=vals(body),c=countAll(out);
-  $(body,'[data-out]').textContent=out;
+  $(body,'[data-out]').innerHTML=isoTags(out);
   $(body,'[data-comment]').innerHTML=v.gap==='comment'
-   ?`<h3>${fa('کامنت اول','First comment')}</h3><div class="jk-out" style="min-height:0">${esc(tg)}</div>`:'';
+   ?`<h3>${fa('کامنت اول','First comment')}</h3><div class="jk-out" style="min-height:0">${isoTags(tg)}</div>`:'';
   $(body,'[data-stats]').innerHTML=cards([
-   [fa('نویسه کپشن','Caption chars'),fmt(c.chars,0)+' / 2,200'],
-   [fa('هشتگ','Hashtags'),fmt(tags().length,0)+' / 30',
+   [fa('نویسه کپشن','Caption chars'),fmt(c.chars,0)+' / '+fmt(2200,0)],
+   [fa('هشتگ','Hashtags'),fmt(tags().length,0)+' / '+fmt(30,0),
     tags().length>30?'⚠️ '+fa('بیش از سقف اینستاگرام','Over Instagram limit'):'']]);
   ui.status(fmt(c.chars,0)+' '+fa('نویسه','chars'));}
  bindInputs(body,draw);draw();
@@ -1472,7 +1515,7 @@ function hashtagFormatter(body,tool){
    <label class="jk-check"><input type="checkbox" data-f="sort"> ${fa('مرتب‌سازی الفبایی','Sort A–Z')}</label>
    <button class="jk-btn block primary" data-copy>${fa('کپی هشتگ‌ها','Copy hashtags')}</button>
    <div data-stats></div>`,
-  `<textarea class="jk-area" data-f="text" rows="6" placeholder="#photo #travel, nature #Photo">anjamino #tools, productivity #Anjamino عکس #تهران</textarea>
+  `<textarea class="jk-area" data-f="text" rows="6" dir="auto" placeholder="#photo #travel, nature #Photo">anjamino #tools, productivity #Anjamino عکس #تهران</textarea>
    <h3>${fa('خروجی','Output')}</h3><div class="jk-out" data-out dir="auto"></div>
    <div data-chips style="margin-top:10px"></div>`);
  function build(){const v=vals(body);
@@ -1488,9 +1531,10 @@ function hashtagFormatter(body,tool){
   const sep=v.sep==='newline'?'\n':v.sep==='comma'?', ':' ';
   return{out:cut.map(t=>'#'+t).join(sep),tags:cut,total,unique:tags.length};}
  function draw(){const r=build();
-  $(body,'[data-out]').textContent=r.out;
+  /* Isolate each #tag for display; copied output stays raw. */
+  $(body,'[data-out]').innerHTML=esc(r.out).replace(/#[\p{L}\p{N}_]+/gu,m=>`<bdi>${m}</bdi>`);
   $(body,'[data-chips]').innerHTML=r.tags.map(t=>
-   `<span class="jk-local" style="display:inline-block;margin:3px">#${esc(t)}</span>`).join('');
+   `<span class="jk-local" style="display:inline-block;margin:3px"><bdi>#${esc(t)}</bdi></span>`).join('');
   $(body,'[data-stats]').innerHTML=cards([
    [fa('هشتگ نهایی','Final hashtags'),fmt(r.tags.length,0)],
    [fa('تکراری حذف‌شده','Duplicates removed'),fmt(r.total-r.unique,0)],

@@ -1402,3 +1402,32 @@ input[type=range].range-bipolar::-moz-range-progress{background:transparent}
    (flex row follows direction: box at inline-start, label beside). */
 label:has(>input[type=checkbox]):not(.switch),
 label:has(>input[type=radio]){display:flex;overflow-wrap:anywhere}
+
+/* ===== Search palette on phone: the desktop palette, width only =====
+   Same .pal-box/head/list/foot as desktop; at the drawer breakpoint
+   (<=860px, where Ctrl+K and the sidebar search are unreachable) the
+   topbar gains the search entry point and the box spans the screen
+   width instead of the 605px desktop column. Height is capped to the
+   dynamic viewport so the on-screen keyboard shrinks the list, not
+   the input/footer. */
+#topbar .tb-search{display:none} /* id+class: beats #topbar .iconbtn grid */
+body.pal-open{overflow:hidden}
+.pal-head input[type=search]{-webkit-appearance:none;appearance:none}
+.pal-head input[type=search]::-webkit-search-cancel-button{cursor:pointer}
+.pal-row{touch-action:manipulation}
+.pal-row:active{background:var(--yellow);color:#2a2723}
+.pal-row:active small{color:#5a5344}
+@media(max-width:860px){
+ #topbar .tb-search{display:grid}
+ #palette{padding:max(10px,env(safe-area-inset-top)) 10px
+  max(10px,env(safe-area-inset-bottom))}
+ .pal-box{width:100%;max-height:calc(100dvh - 20px
+  - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  display:flex;flex-direction:column}
+ .pal-head,.pal-foot{flex:none}
+ .pal-head input{font-size:16px} /* <16px makes iOS zoom on focus */
+ .pal-list{flex:1 1 auto;min-height:0;max-height:none;
+  overflow-y:auto;overscroll-behavior:contain;
+  -webkit-overflow-scrolling:touch}
+ .pal-row{min-height:56px}
+}

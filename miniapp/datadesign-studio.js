@@ -68,10 +68,14 @@ function injectCss() {
 .dd-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0}
 .dd-row>.jk-btn{flex:1}
 .dd-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
-.dd-stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:10px;margin:10px 0}
+.dd-stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(118px,100%),1fr));gap:10px;margin:10px 0}
 .dd-stat{border:1px solid var(--edge,#2a272321);border-radius:var(--r,10px);
- background:var(--surface,#fdfcf9);padding:10px 12px}
-.dd-stat b{display:block;font-size:19px;font-weight:850;letter-spacing:-.02em}
+ background:var(--surface,#fdfcf9);padding:10px 12px;min-width:0;overflow-wrap:anywhere}
+.dd-stat b{display:block;font-size:19px;font-weight:850;letter-spacing:-.02em;overflow-wrap:anywhere}
+.jk-check{display:flex;flex-direction:row;gap:8px;align-items:center;justify-content:flex-start;
+ font-weight:650;margin:8px 0;cursor:pointer;text-align:start}
+.jk-check>input[type=checkbox]{flex:none;width:18px;height:18px;margin:0;
+ accent-color:var(--accent,#3554f5);cursor:pointer}
 .dd-stat span{color:var(--ink-3,#6e6a62);font-size:12px;font-weight:700}
 .dd-sw{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:10px}
 .dd-swatch{border:1px solid var(--edge,#2a272321);border-radius:var(--r,10px);overflow:hidden;
@@ -160,8 +164,8 @@ const seg = (k, items, val) => `<div class="jk-seg" data-segbox="${k}">${items.m
 const fld = (label, inner) =>
   `<label class="jk-field"><span>${esc(label)}</span>${inner}</label>`;
 const range = (k, label, min, max, val, step, unit) =>
-  `<label class="jk-field"><span>${esc(label)} <b data-valfor="${k}">${val}${unit || ''}</b></span>
-   <input type="range" data-k="${k}" data-unit="${unit || ''}" min="${min}" max="${max}" step="${step || 1}" value="${val}"></label>`;
+  `<label class="jk-field"><span>${esc(label)} <b data-valfor="${k}"><bdi dir="ltr">${val}${unit || ''}</bdi></b></span>
+   <input type="range" class="${min < 0 && max > 0 ? 'range-bipolar' : ''}" data-k="${k}" data-unit="${unit || ''}" min="${min}" max="${max}" step="${step || 1}" value="${val}"></label>`;
 const numIn = (k, label, val, step) => fld(label,
   `<input class="jk-input" type="number" data-k="${k}" value="${val}" step="${step || 'any'}">`);
 const textIn = (k, label, val, ph) => fld(label,
@@ -170,10 +174,11 @@ const selIn = (k, label, items, val) => fld(label,
   `<select class="jk-input" data-k="${k}">${items.map(([v, l]) =>
     `<option value="${esc(v)}" ${String(v) === String(val) ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`);
 const checkIn = (k, label, val) =>
-  `<label class="jk-check"><input type="checkbox" data-k="${k}" ${val ? 'checked' : ''}> ${esc(label)}</label>`;
+  `<label class="jk-check"><input type="checkbox" data-k="${k}" ${val ? 'checked' : ''}> <bdi>${esc(label)}</bdi></label>`;
 const colorIn = (k, label, val) => fld(label,
   `<span class="dd-pair"><input type="color" data-k="${k}" value="${val}">
-   <input class="jk-input mono" type="text" data-khex="${k}" value="${val}" dir="ltr" spellcheck="false"></span>`);
+   <input class="jk-input mono" type="text" data-khex="${k}" value="${val}" dir="ltr" spellcheck="false"
+    autocomplete="off" placeholder="#RRGGBB" aria-label="HEX"></span>`);
 const outBlock = (label) => `<h3>${esc(label || fa('خروجی', 'Output'))}</h3>
   <pre class="dd-code" data-code dir="ltr"></pre>
   <div class="dd-row"><button class="jk-btn" data-outcopy>⧉ ${fa('کپی', 'Copy')}</button>
@@ -191,7 +196,8 @@ function bindControls(root, st, update) {
       else if (el.type === 'range' || el.type === 'number') st[k] = num(el.value, st[k]);
       else st[k] = el.value;
       const badge = $(root, `[data-valfor="${k}"]`);
-      if (badge) badge.textContent = el.value + (el.dataset.unit || '');
+      if (badge) (badge.querySelector('bdi') || badge).textContent =
+        el.value + (el.dataset.unit || '');
       if (el.type === 'color') {
         const hx = $(root, `[data-khex="${k}"]`); if (hx) hx.value = el.value;
       }
@@ -201,12 +207,18 @@ function bindControls(root, st, update) {
     el.addEventListener('change', apply);
   });
   $$(root, '[data-khex]').forEach((el) => {
-    el.addEventListener('input', () => {
-      const v = normHex(el.value); if (!v) return;
+    const applyHex = (normalize) => {
+      const v = normHex(el.value);
+      el.setAttribute('aria-invalid', v ? 'false' : 'true');
+      el.style.borderColor = v ? '' : 'var(--danger,#d4291b)';
+      if (!v) return;
+      if (normalize) el.value = v;
       st[el.dataset.khex] = v;
       const c = $(root, `[data-k="${el.dataset.khex}"]`); if (c) c.value = v;
       update(el.dataset.khex);
-    });
+    };
+    el.addEventListener('input', () => applyHex(false));
+    el.addEventListener('change', () => applyHex(true));
   });
   $$(root, '[data-segk]').forEach((b) => {
     b.onclick = () => {
@@ -268,7 +280,7 @@ const statCards = (items) => `<div class="dd-stats">${items.map(([v, l]) =>
 
 /* ================= color engine ================= */
 function normHex(v) {
-  let s = String(v || '').trim().toLowerCase();
+  let s = latin(v).trim().toLowerCase();
   if (!s.startsWith('#')) s = '#' + s;
   if (/^#[0-9a-f]{3}$/.test(s)) s = '#' + [...s.slice(1)].map((c) => c + c).join('');
   return /^#[0-9a-f]{6}$/.test(s) ? s : null;
@@ -2005,17 +2017,19 @@ function contrastChecker(body, tool) {
           ${fa('این یک متن نمونه برای سنجش خوانایی و کنتراست است.',
             'This is sample text for checking readability and contrast.')}</p>
         <p style="font-size:12px;margin:8px 0 0">${fa('متن کوچک ۱۲ پیکسل', 'Small 12px text')}</p></div>`;
-      const row = (label, need) => `<div class="jk-card"><b>${esc(label)}</b>
-        <span dir="ltr">≥ ${need}:1</span><span class="${ratio >= need ? 'dd-ok' : 'dd-bad'}"
+      const row = (label, need) => `<div class="jk-card"><b><bdi>${esc(label)}</bdi></b>
+        <span><bdi dir="ltr">≥ ${need}:1</bdi></span><span class="${ratio >= need ? 'dd-ok' : 'dd-bad'}"
         style="margin-inline-start:auto">${ratio >= need ? '✓ ' + fa('قبول', 'Pass')
           : '✕ ' + fa('رد', 'Fail')}</span></div>`;
+      const large = fa('متن درشت (۱۸pt+ یا ۱۴pt بولد)', 'large text (18pt+, or 14pt bold)');
       refs.view.innerHTML = statCards([
-          [ratio.toFixed(2) + ':1', fa('نسبت کنتراست', 'contrast ratio')],
+          [L === 'fa' ? fmt(ratio, 2) + ' به ۱' : ratio.toFixed(2) + ':1',
+            fa('نسبت کنتراست', 'contrast ratio')],
           [fg, fa('متن', 'text')], [bg, fa('پس‌زمینه', 'background')]])
         + row('AA · ' + fa('متن معمولی', 'normal text'), 4.5)
-        + row('AA · ' + fa('متن درشت / رابط', 'large text / UI'), 3)
+        + row('AA · ' + large + ' / ' + fa('رابط کاربری', 'UI'), 3)
         + row('AAA · ' + fa('متن معمولی', 'normal text'), 7)
-        + row('AAA · ' + fa('متن درشت', 'large text'), 4.5);
+        + row('AAA · ' + large, 4.5);
       return { code: cssRule('.contrast-pair', { color: fg, background: bg })
           + '\n/* contrast: ' + ratio.toFixed(2) + ':1 */',
         name: 'anjamino-contrast.css',
@@ -2116,7 +2130,7 @@ function shadowGen(body, tool) {
       'Layered CSS box-shadows with live preview.'),
     state: st,
     controls: `<h3>${fa('سایه', 'Shadow')}</h3>
-      ${range('x', 'X', -60, 60, st.x, 1, 'px')}${range('y', 'Y', -60, 80, st.y, 1, 'px')}
+      ${range('x', 'X', -60, 60, st.x, 1, 'px')}${range('y', 'Y', -80, 80, st.y, 1, 'px')}
       ${range('blur', fa('محو', 'Blur'), 0, 120, st.blur, 1, 'px')}
       ${range('spread', fa('گسترش', 'Spread'), -40, 40, st.spread, 1, 'px')}
       ${colorIn('color', fa('رنگ سایه', 'Shadow color'), st.color)}

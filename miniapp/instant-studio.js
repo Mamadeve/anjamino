@@ -491,7 +491,7 @@ function convertTemp(args) {
 }
 
 function parseColor(input) {
-  const s = String(input).trim().toLowerCase();
+  const s = toLatinDigits(input).trim().toLowerCase();
   let m = s.match(/^#?([0-9a-f]{3}|[0-9a-f]{6})$/);
   if (m) {
     let hex = m[1];
@@ -544,7 +544,12 @@ function contrastInfo(args) {
   const [l1, l2] = [luminance(parseColor(parts[0])), luminance(parseColor(parts[1]))];
   const ratio = (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
   const verdict = ratio >= 7 ? 'عالیه (AAA)' : ratio >= 4.5 ? 'خوبه (AA)' : ratio >= 3 ? 'فقط برای متن بزرگ (AA Large)' : 'ضعیفه؛ خوانایی کمه';
-  return `نسبت کنتراست: ${fmtNum(ratio, 2)} به ۱\n${verdict}`;
+  const row = (label, need) => `${ratio >= need ? '✓' : '✕'} ${label} (حداقل ${fmtNum(need, 1)} به ۱)`;
+  return [`نسبت کنتراست: ${fmtNum(ratio, 2)} به ۱`, verdict,
+    row('AA · متن معمولی', 4.5),
+    row('AA · متن درشت (۱۸pt+ یا ۱۴pt بولد) / رابط کاربری', 3),
+    row('AAA · متن معمولی', 7),
+    row('AAA · متن درشت', 4.5)].join('\n');
 }
 
 const gcd = (a, b) => (b ? gcd(b, a % b) : Math.abs(a));
@@ -1553,8 +1558,8 @@ const INSTANT_TOOLS = [
   T('text.analyze', '📊 تحلیل متن', 'text', 'تحلیل شمارش کلمه نویسه جمله خواندن', 'متن رو بفرست', (i, a) => analyzeText(need(arg(i, a), 'متن رو بفرست رفیق.')), false),
   T('text.reverse_lines', '↩️ برعکس خط‌ها', 'text', 'برعکس خط', 'متن رو بفرست', (i, a) => lines(arg(i, a)).reverse().join('\n'), false),
   T('text.remove_empty', '🧹 حذف خط خالی', 'text', 'خط خالی', 'متن رو بفرست', (i, a) => lines(arg(i, a)).filter((l) => l.trim()).join('\n'), false),
-  T('text.trim', '✂️ حذف فاصله اضافه', 'text', 'فاصله trim', 'متن رو بفرست', (i, a) => lines(arg(i, a)).map((l) => l.trim().replace(/[ \t]{2,}/g, ' ')).join('\n').trim(), false),
-  T('text.strip_html', '🏷 حذف تگ HTML', 'text', 'html تگ', 'متن رو بفرست', (i, a) => htmlEntitiesDecode(String(arg(i, a)).replace(/<[^>]*>/g, ' ')).replace(/[ \t]{2,}/g, ' ').trim(), false),
+  T('text.trim', '✂️ حذف فاصله اضافه', 'text', 'فاصله trim', 'متن رو بفرست', (i, a) => lines(arg(i, a)).map((l) => l.trim().replace(/[ \t\u00a0]+/g, ' ')).join('\n').trim(), false),
+  T('text.strip_html', '🏷 حذف تگ HTML', 'text', 'html تگ', 'متن رو بفرست', (i, a) => htmlEntitiesDecode(String(arg(i, a)).replace(/<[^>]*>/g, ' ')).replace(/[ \t\u00a0]+/g, ' ').trim(), false),
   T('text.smart_quotes', '❝ گیومه هوشمند', 'text', 'گیومه کوتیشن', 'متن رو بفرست', (i, a) => String(arg(i, a)).replace(/"([^"]*)"/g, '«$1»').replace(/'([^']*)'/g, '‹$1›'), false),
   T('text.extract_numbers', '🔢 استخراج عددها', 'text', 'عدد استخراج', 'متن رو بفرست', (i, a) => uniqJoin(String(arg(i, a)).match(/[0-9۰-۹٠-٩]+(?:[.,٫٬][0-9۰-۹٠-٩]+)*/g) || [], 'عددی پیدا نشد.'), false),
   T('text.extract_phones', '📱 استخراج شماره تماس', 'text', 'شماره تلفن موبایل استخراج', 'متن رو بفرست', (i, a) => uniqJoin(toLatinDigits(arg(i, a)).match(/(?:\+98|0098|0)?9\d{9}\b|\b0\d{10}\b/g) || [], 'شماره‌ای پیدا نشد.'), false),
@@ -1578,9 +1583,11 @@ const INSTANT_TOOLS = [
     if (parts.length < 2) throw new Error('دو متن رو با یه خط --- از هم جدا کن رفیق.');
     return diffLines(parts[0], parts.slice(1).join('\n---\n'));
   }),
-  T('text.lorem', '📄 متن نمونه', 'text', 'لورم lorem نمونه', 'تعداد پاراگراف رو بنویس؛ مثلاً: ۲', (i, a) => {
-    const count = Math.min(10, Math.max(1, Math.trunc(parseNum(String(arg(i, a)).trim() || '1'))));
-    const fa = !/en/i.test(String(arg(i, a)));
+  T('text.lorem', '📄 متن نمونه', 'text', 'لورم lorem نمونه', 'تعداد پاراگراف رو بنویس؛ مثلاً: ۲ — برای انگلیسی: 2 en', (i, a) => {
+    const raw = String(arg(i, a));
+    const numM = toLatinDigits(raw).match(/\d+(?:\.\d+)?/);
+    const count = Math.min(10, Math.max(1, Math.trunc(numM ? Number(numM[0]) : 1)));
+    const fa = !/(\ben\b|english|انگلیسی)/i.test(raw);
     return Array.from({ length: count }, () => (fa ? LOREM_FA : LOREM_EN)).join('\n\n');
   }),
   ...Object.entries({ upper: '🔠 حروف بزرگ', lower: '🔡 حروف کوچک', title: '🔤 Title Case', sentence: '✍️ Sentence case', camel: '🐪 camelCase', pascal: '🐫 PascalCase', snake: '🐍 snake_case', kebab: '🍢 kebab-case', constant: '📌 CONSTANT_CASE', dot: '⚫ dot.case', path: '🛤 path/case' })
@@ -1653,18 +1660,22 @@ const INSTANT_TOOLS = [
     if (campaign) url.searchParams.set('utm_campaign', campaign);
     return url.toString();
   }),
-  T('dev.timestamp', '⏱ تبدیل Timestamp', 'dev', 'timestamp زمان یونیکس', 'عدد timestamp یا تاریخ رو بنویس', (i, a) => {
+  T('dev.timestamp', '⏱ تبدیل Timestamp', 'dev', 'timestamp زمان یونیکس', 'عدد timestamp یا تاریخ (شمسی/میلادی) رو بنویس', (i, a) => {
     const raw = String(arg(i, a)).trim();
-    if (/^[0-9۰-۹]+$/.test(raw)) {
+    if (/^[+-]?[0-9۰-۹٠-٩]+(?:\.[0-9۰-۹٠-٩]+)?$/.test(raw)) {
       let sec = parseNum(raw);
-      if (sec > 1e12) sec = Math.floor(sec / 1000);
+      if (Math.abs(sec) > 1e11) sec = Math.floor(sec / 1000); /* milliseconds */
       const date = new Date(sec * 1000);
+      if (Number.isNaN(date.getTime())) throw new Error('timestamp معتبر بنویس رفیق.');
       const j = gregorianToJalali(date.getUTCFullYear(), date.getUTCMonth() + 1, date.getUTCDate());
-      return `میلادی: ${date.toISOString()}\nشمسی: ${fmtJalali(j)}`;
+      return `Timestamp (ثانیه): ${faDigits(Math.floor(sec))}\nمیلادی: ${date.toISOString()}\nشمسی: ${fmtJalali(j)}`;
     }
-    const date = new Date(raw);
+    let date;
+    try { date = parseAnyDate(raw).date; }
+    catch { date = new Date(toLatinDigits(raw)); }
     if (Number.isNaN(date.getTime())) throw new Error('timestamp یا تاریخ معتبر بنویس رفیق.');
-    return `Timestamp: ${Math.floor(date.getTime() / 1000)}`;
+    const j = gregorianToJalali(date.getUTCFullYear(), date.getUTCMonth() + 1, date.getUTCDate());
+    return `Timestamp (ثانیه): ${faDigits(Math.floor(date.getTime() / 1000))}\nمیلادی: ${date.toISOString()}\nشمسی: ${fmtJalali(j)}`;
   }),
   T('dev.cron', '⏰ توضیح Cron', 'dev', 'cron کرون زمان‌بندی', 'عبارت کرون رو بنویس؛ مثلاً: 30 8 * * 6', (i, a) => cronExplain(arg(i, a))),
   T('dev.subnet', '🌐 محاسبه Subnet', 'dev', 'subnet cidr شبکه ip', 'CIDR رو بنویس؛ مثلاً: 192.168.1.0/24', (i, a) => subnetInfo(arg(i, a))),
@@ -1870,7 +1881,11 @@ INSTANT_TOOLS.push(
     let years = today.jy - birth.jy;
     let months = today.jm - birth.jm;
     let days = today.jd - birth.jd;
-    if (days < 0) { months--; days += 30; }
+    if (days < 0) {
+      months--;
+      const pm = today.jm === 1 ? { jy: today.jy - 1, jm: 12 } : { jy: today.jy, jm: today.jm - 1 };
+      days += pm.jm <= 6 ? 31 : pm.jm <= 11 ? 30 : (isLeapJalali(pm.jy) ? 30 : 29);
+    }
     if (months < 0) { years--; months += 12; }
     if (years < 0) throw new Error('تاریخ تولد توی آینده‌ست رفیق.');
     const totalDays = j2d(today.jy, today.jm, today.jd) - j2d(birth.jy, birth.jm, birth.jd);
@@ -2917,6 +2932,7 @@ const IS_SAMPLE = {
   'fin.ads': '۱۰۰۰۰ ۲۵۰ ۵۰۰۰۰۰', 'date.diff': '۱۴۰۳/۰۱/۰۱ ۱۴۰۳/۱۲/۲۹',
   'date.working_days': '۱۴۰۳/۰۱/۰۱ ۱۴۰۳/۰۱/۳۱', 'random.pick': 'علی | رضا | سارا | مریم',
   'social.hashtags': 'انجامینو ابزار تلگرام', 'dev.timestamp': '1735689600',
+  'text.lorem': '2 en',
   'dev.ip_convert': '192.168.1.1', 'dev.json_path': 'user.name | {"user":{"name":"علی"}}',
   'dev.sql_insert': 'users | name, age | علی, ۳۰', 'dev.gitignore': 'node python',
   'dev.curl_convert': 'fetch | curl https://api.site.ir -H "Accept: application/json"',
@@ -3438,7 +3454,13 @@ function isColor(tool, body, ctx) {
     : id === 'contrast-checker' ? `
       <div class="row">
         <label class="ctl">${isT().color} ۱<input type="color" data-c1 value="#0b4f5c"></label>
+        <label class="ctl" style="flex:2">HEX ۱
+          <input type="text" data-hex1 dir="ltr" value="#0B4F5C" autocomplete="off" spellcheck="false"></label>
+      </div>
+      <div class="row">
         <label class="ctl">${isT().color} ۲<input type="color" data-c2 value="#f7f0df"></label>
+        <label class="ctl" style="flex:2">HEX ۲
+          <input type="text" data-hex2 dir="ltr" value="#F7F0DF" autocomplete="off" spellcheck="false"></label>
       </div>`
     : `<div class="row">
         <label class="ctl">${isT().color}<input type="color" data-c1 value="#0b4f5c"></label>
@@ -3457,6 +3479,8 @@ function isColor(tool, body, ctx) {
   const c1 = ui.controls.querySelector('[data-c1]');
   const c2 = ui.controls.querySelector('[data-c2]');
   const hexIn = ui.controls.querySelector('[data-hex]');
+  const hex1 = ui.controls.querySelector('[data-hex1]');
+  const hex2 = ui.controls.querySelector('[data-hex2]');
   const angle = ui.controls.querySelector('[data-angle]');
   function run() {
     try {
@@ -3468,11 +3492,24 @@ function isColor(tool, body, ctx) {
           border-radius:var(--r);background:${css}"></div>`;
         ui.setResult(`background: ${css};`);
       } else if (id === 'contrast-checker') {
+        const colOf = (hexEl, picker) => {
+          try {
+            const hex = isHex(parseColor(hexEl.value));
+            hexEl.setAttribute('aria-invalid', 'false');
+            hexEl.style.borderColor = '';
+            return hex;
+          } catch {
+            hexEl.setAttribute('aria-invalid', 'true');
+            hexEl.style.borderColor = 'var(--danger,#c0392b)';
+            return picker.value.toUpperCase();
+          }
+        };
+        const fg = colOf(hex1, c1), bg = colOf(hex2, c2);
         ui.preview.innerHTML = `<div style="border:1px solid var(--edge);border-radius:var(--r);
-          padding:18px;background:${c2.value};color:${c1.value};font-weight:900;text-align:center">
+          padding:18px;background:${bg};color:${fg};font-weight:900;text-align:center">
           انجامینو · Anjamino Aa ۱۲۳</div>`;
         ui.setResult(String(INSTANT_BY_ID['design.contrast']
-          .run(`${c1.value} ${c2.value}`, `${c1.value} ${c2.value}`)));
+          .run(`${fg} ${bg}`, `${fg} ${bg}`)));
       } else if (id === 'palette-generator') {
         const [h, s, l] = isRgbToHsl(parseColor(hexIn.value || c1.value));
         const sets = {
@@ -3498,9 +3535,24 @@ function isColor(tool, body, ctx) {
   ui.runBtn.onclick = run;
   c1.addEventListener('input', () => {
     if (hexIn) hexIn.value = c1.value.toUpperCase();
+    if (hex1) hex1.value = c1.value.toUpperCase();
     run();
   });
-  if (c2) c2.addEventListener('input', run);
+  if (c2) c2.addEventListener('input', () => {
+    if (hex2) hex2.value = c2.value.toUpperCase();
+    run();
+  });
+  [[hex1, c1], [hex2, c2]].forEach(([hexEl, picker]) => {
+    if (!hexEl || !picker) return;
+    hexEl.addEventListener('input', () => {
+      try { picker.value = isHex(parseColor(hexEl.value)).toLowerCase(); } catch {}
+      run();
+    });
+    hexEl.addEventListener('change', () => {
+      try { hexEl.value = isHex(parseColor(hexEl.value)); } catch {}
+      run();
+    });
+  });
   if (angle) angle.addEventListener('input', run);
   if (hexIn) hexIn.addEventListener('input', () => {
     try { c1.value = isHex(parseColor(hexIn.value)).toLowerCase(); } catch {}

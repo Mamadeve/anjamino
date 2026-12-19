@@ -139,18 +139,36 @@ function jsonStudio(body,tool){
    <button class="jk-btn block" data-act2="minify">${fa('فشرده','Minify')}</button>
    <button class="jk-btn block" data-act2="sort">${fa('مرتب‌سازی کلیدها','Sort keys')}</button>
    <button class="jk-btn block ghost" data-sample>${t().sample}</button>`,
-  `<div class="jk-split"><textarea class="jk-area mono" data-in rows="16" dir="ltr" placeholder='{"hello":"world"}'></textarea>
-   <div class="jk-out mono" data-out dir="ltr"></div></div>`);
- let indent=2;
+  `<div data-area>${dropHtml('.json,application/json,text/plain',
+     fa('فایل JSON رو اینجا بنداز یا انتخاب کن','Drop a JSON file here or choose one'))}</div>
+   <div class="jk-split">
+    <label class="jk-field"><span>${fa('ورودی','Input')}</span>
+     <textarea class="jk-area mono" data-in rows="16" dir="ltr" spellcheck="false" placeholder='{"hello":"world"}' style="margin-top:0"></textarea></label>
+    <label class="jk-field"><span>${fa('خروجی','Output')}</span>
+     <div class="jk-out mono" data-out dir="ltr"></div></label></div>`);
+ let indent=2,valid=false;
  const inp=$(body,'[data-in]'),out=$(body,'[data-out]');
+ /* Compact dropzone: the full-height zone duplicated the split panes. */
+ const dz=$(body,'[data-drop]');
+ if(dz){dz.style.minHeight='0';dz.style.padding='14px 12px';dz.style.marginBottom='12px';
+  const ico=$(dz,'.jk-drop-ico');if(ico){ico.textContent='{}';ico.style.fontSize='22px';}}
+ const sync=()=>{const off=!valid;
+  $$(body,'[data-act2],[data-act=save],[data-act=export]').forEach(e=>{
+   e.disabled=off;e.style.opacity=off?'.45':'';
+   e.style.cursor=off?'not-allowed':'';});};
+ bindDrop(body,fs=>fs[0].text().then(tx=>{inp.value=tx;run();
+   ui.status(fs[0].name);}));
  function tree(v){if(v===null||typeof v!=='object')return `<span class="jk-val">${esc(JSON.stringify(v))}</span>`;
    const entries=Array.isArray(v)?v.map((x,i)=>[i,x]):Object.entries(v);
    return `<details open><summary>${Array.isArray(v)?`[${v.length}]`:`{${entries.length}}`}</summary><div class="jk-tree">${entries.map(([k,x])=>`<div><b>${esc(k)}</b>: ${tree(x)}</div>`).join('')}</div></details>`;}
  function schema(v){if(Array.isArray(v))return{type:'array',items:v.length?schema(v[0]):{}};
    if(v&&typeof v==='object')return{type:'object',properties:Object.fromEntries(Object.entries(v).map(([k,x])=>[k,schema(x)]))};
    return{type:v===null?'null':typeof v};}
- function run(){const txt=inp.value.trim();if(!txt){out.textContent='';ui.status(t().ready);return;}
-  try{const v=JSON.parse(txt);
+ function run(){const txt=inp.value.trim();
+  if(!txt){valid=false;sync();
+   out.innerHTML=`<span class="jk-hint">${fa('JSON رو بچسبون، فایل بنداز یا «نمونه» رو بزن؛ خروجی اینجا میاد.','Paste JSON, drop a file or tap Sample; output appears here.')}</span>`;
+   ui.status(t().ready);return;}
+  try{const v=JSON.parse(txt);valid=true;sync();
    if(tab==='tree')out.innerHTML=tree(v);
    else if(tab==='schema')out.textContent=JSON.stringify(schema(v),null,2);
    else if(tab==='convert'){const rows=Array.isArray(v)?v:[v];
@@ -158,8 +176,9 @@ function jsonStudio(body,tool){
      out.textContent=keys.length?toCSV([keys,...rows.map(r=>keys.map(k=>typeof r[k]==='object'?JSON.stringify(r[k]):r[k]??''))],',')
        :JSON.stringify(v,null,indent);}
    else out.textContent=JSON.stringify(v,null,indent);
-   ui.status(`✓ ${fa('معتبر','Valid')} · ${txt.length} ${fa('نویسه','chars')}`);
-  }catch(e){out.innerHTML=`<span class="jk-err">✕ ${esc(e.message)}</span>`;ui.status('✕ '+t().error);}}
+   ui.status(`✓ ${fa('معتبر','Valid')} · ${txt.length.toLocaleString(L==='fa'?'fa-IR':'en-US')} ${fa('نویسه','chars')}`);
+  }catch(e){valid=false;sync();
+   out.innerHTML=`<span class="jk-err">✕ ${esc(e.message)}</span>`;ui.status('✕ '+t().error);}}
  inp.oninput=run;
  $$(body,'[data-rail]').forEach(b=>b.onclick=()=>{$$(body,'[data-rail]').forEach(x=>x.classList.toggle('on',x===b));tab=b.dataset.rail;run();});
  bindSeg(body,v=>{indent=v==='tab'?'\t':+v;run();});
@@ -167,8 +186,11 @@ function jsonStudio(body,tool){
  $(body,'[data-act2=sort]').onclick=()=>{const sort=v=>Array.isArray(v)?v.map(sort):v&&typeof v==='object'?Object.fromEntries(Object.keys(v).sort().map(k=>[k,sort(v[k])])):v;
    try{inp.value=JSON.stringify(sort(JSON.parse(inp.value)),null,indent);run();}catch(e){run();}};
  $(body,'[data-sample]').onclick=()=>{inp.value='{"name":"Anjamino","tools":552,"local":true,"cats":["image","pdf","data"]}';run();};
- ui.onExport(()=>dlText(out.textContent,'anjamino.json','application/json'));
+ ui.onExport(()=>dlText(out.textContent,
+   tab==='convert'?'anjamino.csv':tab==='schema'?'anjamino-schema.json':'anjamino.json',
+   tab==='convert'?'text/csv;charset=utf-8':'application/json'));
  ui.onSave(()=>copy(out.textContent));
+ run();
 }
 
 /* ================= Markdown Editor ================= */

@@ -83,9 +83,9 @@ $$(w,'[data-seg]').forEach(b=>b.onclick=()=>{w.dataset.val=b.dataset.seg;
 $$(w,'[data-seg]').forEach(x=>x.classList.toggle('on',x===b));fn&&fn();});});}
 const field=(label,inner)=>`<label class="jk-field"><span>${esc(label)}</span>${inner}</label>`;
 const cards=list=>`<div class="jk-grid2">${list.map(([l,v,sub])=>
-`<div class="jk-card" style="flex-direction:column;align-items:flex-start;gap:2px">
+`<div class="jk-card" style="flex-direction:column;align-items:flex-start;gap:2px;min-width:0;overflow-wrap:anywhere">
 <small style="color:var(--ink-3);font-weight:700">${esc(l)}</small>
-<b style="font-size:19px;word-break:break-all" dir="auto">${esc(v)}</b>${sub?`<span class="jk-hint">${esc(sub)}</span>`:''}</div>`).join('')}</div>`;
+<b style="font-size:19px;word-break:break-all;min-width:0;overflow-wrap:anywhere" dir="auto">${esc(v)}</b>${sub?`<span class="jk-hint">${esc(sub)}</span>`:''}</div>`).join('')}</div>`;
 function bars(list){const mx=Math.max(...list.map(x=>Math.abs(x[1])),1e-9);
 return list.map(([l,v,disp])=>`<div style="margin:7px 0">
 <div style="display:flex;justify-content:space-between;font-weight:700;font-size:13px;gap:8px"><span dir="auto">${esc(l)}</span><b>${esc(disp)}</b></div>
@@ -98,12 +98,13 @@ const tableHtml=(head,rows,dir)=>`<div class="jk-tablewrap"${dir?` dir="${dir}"`
 {k,t:'check|select|seg|num|text|range|color|area',l:[fa,en],v,options:[[v,fa,en]],min,max,step,ph,dir,rows} */
 function optHtml(o){
 const lab=fa(o.l[0],o.l[1]);
-if(o.t==='check')return `<label class="jk-check"><input type="checkbox" data-o="${o.k}" ${o.v?'checked':''}> ${esc(lab)}</label>`;
+if(o.t==='check')return `<label class="jk-check"><input type="checkbox" data-o="${o.k}" ${o.v?'checked':''}> <bdi>${esc(lab)}</bdi></label>`;
 if(o.t==='select')return field(lab,`<select class="jk-input" data-o="${o.k}">${o.options.map(([v,a,b])=>
 `<option value="${esc(v)}" ${String(v)===String(o.v)?'selected':''}>${esc(fa(a,b))}</option>`).join('')}</select>`);
 if(o.t==='seg')return `<div class="jk-field"><span>${esc(lab)}</span>${segHtml(o.options.map(([v,a,b])=>[v,fa(a,b)]),o.v,o.k)}</div>`;
-if(o.t==='range')return `<label class="jk-field"><span>${esc(lab)} <b data-rv="${o.k}">${o.v}${o.unit||''}</b></span>
-<input type="range" data-o="${o.k}" min="${o.min}" max="${o.max}" step="${o.step||1}" value="${o.v}"></label>`;
+if(o.t==='range')return `<label class="jk-field"><span>${esc(lab)} <b data-rv="${o.k}"><bdi dir="ltr">${o.v}${o.unit||''}</bdi></b></span>
+<input type="range" class="${o.min<0&&o.max>0?'range-bipolar':''}" data-o="${o.k}" min="${o.min}" max="${o.max}" step="${o.step||1}" value="${o.v}"></label>`;
+if(o.t==='password')return field(lab,`<span style="display:flex;gap:6px"><input class="jk-input mono" data-o="${o.k}" type="password" dir="ltr" autocomplete="off" spellcheck="false" style="flex:1;min-width:0" value="${esc(o.v||'')}" placeholder="${esc(o.ph||'')}"><button type="button" class="jk-btn ghost" data-showpass aria-label="${fa('نمایش/پنهان‌کردن','Show/hide')}">👁</button></span>`);
 if(o.t==='color')return field(lab,`<input type="color" data-o="${o.k}" value="${esc(o.v)}">`);
 if(o.t==='area')return field(lab,`<textarea class="jk-area mono" data-o="${o.k}" rows="${o.rows||3}" dir="${o.dir||'ltr'}" placeholder="${esc(o.ph||'')}">${esc(o.v||'')}</textarea>`);
 return field(lab,`<input class="jk-input ${o.mono?'mono':''}" data-o="${o.k}" type="${o.t==='num'?'number':'text'}"
@@ -115,10 +116,14 @@ if(o.t==='seg'){const w=$(root,`[data-segwrap="${o.k}"]`);v[o.k]=w?w.dataset.val
 const e=$(root,`[data-o="${o.k}"]`);if(!e){v[o.k]=o.v;return;}
 v[o.k]=(o.t==='check'||e.type==='checkbox')?e.checked
    :(o.t==='num'||o.t==='range'||e.type==='range')?num(e.value,o.v):e.value;});return v;}
-function bindOpts(root,opts,fn){bindSegs(root,fn);
+function bindShowPass(root){$$(root,'[data-showpass]').forEach(b=>b.onclick=()=>{
+const inp=b.parentElement.querySelector('input');if(!inp)return;
+inp.type=inp.type==='password'?'text':'password';
+b.textContent=inp.type==='password'?'👁':'🙈';inp.focus();});}
+function bindOpts(root,opts,fn){bindSegs(root,fn);bindShowPass(root);
 $$(root,'[data-o]').forEach(e=>{let last;const h=()=>{if(e.type==='range'&&e.value===last)return;last=e.value;
 const rv=$(root,`[data-rv="${e.dataset.o}"]`);
-if(rv)rv.textContent=e.value+(((opts||[]).find(o=>o.k===e.dataset.o)||{}).unit||'');fn();};
+if(rv)(rv.querySelector('bdi')||rv).textContent=e.value+(((opts||[]).find(o=>o.k===e.dataset.o)||{}).unit||'');fn();};
 e.oninput=h;e.onchange=h;});}
 function actionBtns(extra){return `<h3>${fa('عملیات','Actions')}</h3>
 <button class="jk-btn block" data-a="copy">📋 ${fa('کپی نتیجه','Copy result')}</button>
@@ -168,7 +173,7 @@ else outEl.value=result;
 const st=$(body,'[data-stats]');if(st)st.innerHTML=r.stats||'';
 const pv=$(body,'[data-preview]');if(pv)pv.innerHTML=cfg.preview?cfg.preview(inp.value,result,o):(r.preview||'');
 const cnt=$(body,'[data-count]');if(cnt)cnt.textContent=result?fmtN([...result].length,0)+' '+fa('نویسه','chars'):'';
-ui.status(r.status||(fa('انجام شد','Done')+' · '+fmtN([...inp.value].length,0)+' → '+fmtN([...result].length,0)+' '+fa('نویسه','chars')));
+ui.status(r.status||(fa('انجام شد','Done')+' · '+fmtN([...inp.value].length,0)+fa(' ← ',' → ')+fmtN([...result].length,0)+' '+fa('نویسه','chars')));
 }catch(e){if(my!==seq)return;result='';
 if(cfg.htmlOut)outEl.innerHTML=`<span class="jk-err">✕ ${esc(e.message||e)}</span>`;else outEl.value='✕ '+(e.message||e);
 ui.status(fa('خطا: ','Error: ')+(e.message||e));}}
@@ -862,7 +867,8 @@ const chk=(k,a,b,v)=>({k,t:'check',l:[a,b],v:!!v});
 const segO=(k,a,b,v,options)=>({k,t:'seg',l:[a,b],v,options});
 const selO=(k,a,b,v,options)=>({k,t:'select',l:[a,b],v,options});
 const numO=(k,a,b,v,min,max)=>({k,t:'num',l:[a,b],v,min,max});
-const txtO=(k,a,b,v,ph)=>({k,t:'text',l:[a,b],v,ph});
+const txtO=(k,a,b,v,ph,dir)=>({k,t:'text',l:[a,b],v,ph,dir});
+const pwdO=(k,a,b,v,ph)=>({k,t:'password',l:[a,b],v,ph});
 const rngO=(k,a,b,v,min,max,step,unit)=>({k,t:'range',l:[a,b],v,min,max,step:step||1,unit:unit||''});
 const TIP_LINE=['هر خط یک مورد؛ نتیجه زنده‌ست و می‌تونی روش اعمالش کنی.','One item per line; the result is live and can be applied back.'];
 const TIP_EXTRACT=['متن رو بچسبون؛ همه موارد پیدا و فهرست می‌شن.','Paste text; every match is found and listed.'];
@@ -895,10 +901,11 @@ function loremGen(o){const words=o.lang==='fa'?LOREM_FA:LOREM_EN;
  const sent=()=>{const n=6+Math.floor(Math.random()*9);const w=[];
   for(let i=0;i<n;i++)w.push(pick());
   if(o.start&&!loremGen.done){w.splice(0,2,...(o.lang==='fa'?['لورم','ایپسوم']:['Lorem','ipsum']));loremGen.done=true;}
-  w[0]=w[0][0].toUpperCase()+w[0].slice(1);return w.join(' ')+(o.lang==='fa'?'۔':'.');};
+  w[0]=w[0][0].toUpperCase()+w[0].slice(1);return w.join(' ')+'.';};
  loremGen.done=false;const count=clamp(Math.round(o.count)||3,1,200);
  if(o.unit==='words'){const w=[];for(let i=0;i<count;i++)w.push(pick());
-  if(o.start)w.splice(0,2,...(o.lang==='fa'?['لورم','ایپسوم']:['Lorem','ipsum']));
+  if(o.start){const head=(o.lang==='fa'?['لورم','ایپسوم']:['Lorem','ipsum']).slice(0,Math.min(2,count));
+   w.splice(0,head.length,...head);}
   return w.join(' ');}
  if(o.unit==='sentences')return Array.from({length:count},sent).join(' ');
  return Array.from({length:count},()=>Array.from({length:3+Math.floor(Math.random()*4)},sent).join(' ')).join('\n\n');}
@@ -925,7 +932,7 @@ const TEXT_RENDER={
     chk('smart','نقل‌قول‌های خمیده به صاف','Smart quotes to straight',false)],
    apply:true,run:(s,o)=>{let ls=linesOf(s);
     if(o.trim)ls=ls.map(l=>l.trim());
-    if(o.collapse)ls=ls.map(l=>l.replace(/[ \t]{2,}/g,' '));
+    if(o.collapse)ls=ls.map(l=>l.replace(/[ \t\u00a0]+/g,' '));
     if(o.empty)ls=ls.filter(l=>l.trim());
     if(o.dedupe)ls=[...new Set(ls)];
     if(o.sort)ls.sort((x,y)=>x.localeCompare(y));
@@ -1892,7 +1899,7 @@ function jwtDecoderTool(body,tool){
   fa('توکن رو بچسبون؛ هدر و ادعاها خوانده می‌شن. توکن واقعی رو هیچ‌جا نفرست — اینجا فقط روی دستگاهه.',
      'Paste a token to read its header and claims. Never send real tokens anywhere — this stays on-device.'),
   '',`<h3>${fa('بررسی امضا (HMAC)','Verify signature (HMAC)')}</h3>
-   ${optHtml(txtO('secret','کلید مخفی','Secret','your-256-bit-secret'))}
+   ${optHtml(pwdO('secret','کلید مخفی','Secret','your-256-bit-secret'))}
    <div data-verify style="margin-top:8px"></div>${actionBtns()}`,
   `<div class="jk-toolbar"><b>JWT</b><span class="jk-spacer"></span>
     <button class="jk-btn ghost" data-a="sample">${fa('نمونه','Sample')}</button></div>
@@ -1931,7 +1938,7 @@ function jwtDecoderTool(body,tool){
   }catch(e){$(body,'[data-header]').value='';$(body,'[data-payload]').value='';
    $(body,'[data-claims]').innerHTML=`<p class="jk-err">✕ ${esc(e.message)}</p>`;
    ui.status(fa('خطا: ','Error: ')+e.message);}}
- inp.oninput=run;$(body,'[data-o=secret]').oninput=run;
+ inp.oninput=run;$(body,'[data-o=secret]').oninput=run;bindShowPass(body);
  $(body,'[data-a=sample]').onclick=()=>{inp.value=JWT_SAMPLE;run();};
  bindActions(body,tool,()=>result,'json');
  ui.onExport(()=>dlText(result,tool.id+'.json','application/json'));
@@ -1944,7 +1951,7 @@ function jwtGeneratorTool(body,tool){
   '',`<h3>${fa('امضا','Signing')}</h3>
    ${optHtml(selO('alg','الگوریتم','Algorithm','HS256',
      ['HS256','HS384','HS512','RS256','PS256','ES256','EdDSA','none'].map(a=>[a,a,a])))}
-   ${optHtml(txtO('secret','کلید مخفی (HS) یا کلید خصوصی PEM','Secret (HS) or private key PEM','your-256-bit-secret'))}
+   ${optHtml(pwdO('secret','کلید مخفی (HS) یا کلید خصوصی PEM','Secret (HS) or private key PEM','your-256-bit-secret'))}
    <button class="jk-btn primary block" data-a="sign">✍️ ${fa('امضا کن','Sign')}</button>
    ${actionBtns()}`,
   `<div class="jk-split">
@@ -1983,7 +1990,7 @@ function jwtGeneratorTool(body,tool){
    ui.status(fa('خطا: ','Error: ')+(e.message||e));}}
  $(body,'[data-a=sign]').onclick=sign;
  $$(body,'[data-header],[data-payload]').forEach(e=>e.oninput=sign);
- $(body,'[data-o=secret]').oninput=sign;$(body,'[data-o=alg]').onchange=sign;
+ $(body,'[data-o=secret]').oninput=sign;$(body,'[data-o=alg]').onchange=sign;bindShowPass(body);
  bindActions(body,tool,()=>result,'txt');
  ui.onExport(()=>dlText(result,tool.id+'.txt'));ui.onSave(()=>copy(result));sign();}
 
@@ -2310,7 +2317,7 @@ const DEV_RENDER={
  'jwt-decoder':jwtDecoderTool,
  'jwt-generator':jwtGeneratorTool,
  'base64':(b,t)=>workbench(b,t,{tip:TIP_ENC,sample:'Anjamino — local tools ✓',file:'*/*',
-   opts:[chk('urlsafe','URL-safe (- و _)','URL-safe (- and _)',false),
+   opts:[chk('urlsafe','URL-safe با \u2066-\u2069 و \u2066_\u2069','URL-safe (- and _)',false),
     chk('wrap','شکستن خط هر ۷۶ نویسه','Wrap at 76 chars',false),
     chk('dataurl','خروجی Data URL','Data URL output',false)],
    onFile:async(f,state,inp)=>{state.fileBytes=new Uint8Array(await f.arrayBuffer());
@@ -2329,7 +2336,7 @@ const DEV_RENDER={
       dl(new Blob([b64urlDec(s)]),'decoded.bin');}catch(e){}};},
    run:(s,o)=>{const clean=s.replace(/^data:[^,]*,/,'').trim();
     const bytes=o.urlsafe?b64urlDec(clean):b64decBytes(clean);
-    let text;try{text=dec.decode(bytes);}catch(e){text=fa('(داده باینری — از دانلود فایل استفاده کن)','(binary data — use Download as file)');}
+    let text;try{text=dec.decode(bytes);}catch(e){text=fa('داده باینریه — از دانلود فایل استفاده کن','(binary data — use Download as file)');}
     return{out:text,stats:cards([[fa('بایت','Bytes'),fmtN(bytes.length,0)]])};},swap:true}),
  'url-encoder':(b,t)=>workbench(b,t,{tip:TIP_ENC,sample:'anjamino tools?lang=fa&name=محمد',
    opts:[segO('mode','حالت','Mode','component',[['component','بخش URL','Component'],['uri','کل URL','Full URI'],['query','پارامترها','Query params']])],
@@ -2373,7 +2380,7 @@ const DEV_RENDER={
     txtO('alphabet','الفبای سفارشی (اختیاری)','Custom alphabet (optional)','')],
    run:o=>({out:Array.from({length:o.count},()=>nanoid(o.len,o.alphabet||undefined)).join('\n')})}),
  'timestamp-converter':(b,t)=>formbench(b,t,{tip:['بین Unix time و تاریخ تبدیل کن، با منطقه زمانی.','Convert Unix time and dates, with time zones.'],
-   opts:[txtO('value','مقدار (ثانیه، میلی‌ثانیه یا تاریخ ISO)','Value (sec, ms or ISO date)',''),
+   opts:[txtO('value','مقدار (ثانیه، میلی‌ثانیه یا تاریخ ISO)','Value (sec, ms or ISO date)','','1735689600','ltr'),
     segO('unit','واحد ورودی عددی','Numeric unit','auto',[['auto','خودکار','Auto'],['s','ثانیه','Seconds'],['ms','میلی‌ثانیه','Milliseconds']]),
     selO('tz','منطقه زمانی','Time zone','Asia/Tehran',
      ['Asia/Tehran','UTC','Europe/London','Europe/Berlin','America/New_York','Asia/Dubai','Asia/Tokyo'].map(z=>[z,z,z]))],
@@ -2385,7 +2392,7 @@ const DEV_RENDER={
     else if(/^-?\d+(\.\d+)?$/.test(latin(raw))){let n=parseFloat(latin(raw));
      if(o.unit==='ms'||(o.unit==='auto'&&Math.abs(n)>1e11))date=new Date(n);
      else date=new Date(n*1000);}
-    else{date=new Date(raw);if(isNaN(date))throw new Error(fa('تاریخ خوانا نیست','Unrecognized date'));}
+    else{date=new Date(latin(raw));if(isNaN(date))throw new Error(fa('تاریخ خوانا نیست','Unrecognized date'));}
     const inTz=new Intl.DateTimeFormat(L==='fa'?'fa-IR':'en-GB',
      {timeZone:o.tz,dateStyle:'full',timeStyle:'medium'}).format(date);
     const rel=Math.round((date-Date.now())/1000);

@@ -61,11 +61,14 @@ function bindSeg(root,fn){$$(root,'[data-seg]').forEach(b=>b.onclick=()=>{
 const field=(label,inner)=>`<label class="jk-field"><span>${esc(label)}</span>${inner}</label>`;
 function vals(body){const v={};$$(body,'[data-f]').forEach(e=>{
  v[e.dataset.f]=e.type==='checkbox'?e.checked:e.value;});return v;}
-function bindInputs(body,fn){$$(body,'[data-f]').forEach(e=>{e.oninput=fn;e.onchange=fn;});}
+function bindInputs(body,fn){$$(body,'[data-f]').forEach(e=>{
+ const h=()=>{if(e.type==='range'){const b=e.closest('label')?.querySelector('[data-range-val]');
+   if(b)b.textContent=e.value;}fn();};
+ e.oninput=h;e.onchange=h;});}
 const cards=list=>`<div class="jk-grid2">${list.map(([l,v,sub])=>
- `<div class="jk-card" style="flex-direction:column;align-items:flex-start;gap:2px">
+ `<div class="jk-card" style="flex-direction:column;align-items:flex-start;gap:2px;min-width:0;overflow-wrap:anywhere">
   <small style="color:var(--ink-3);font-weight:700">${esc(l)}</small>
-  <b style="font-size:20px" dir="auto">${esc(v)}</b>${sub?`<span class="jk-hint">${esc(sub)}</span>`:''}</div>`).join('')}</div>`;
+  <b style="font-size:20px;min-width:0;overflow-wrap:anywhere" dir="auto">${esc(v)}</b>${sub?`<span class="jk-hint">${esc(sub)}</span>`:''}</div>`).join('')}</div>`;
 function bars(list){const mx=Math.max(...list.map(x=>Math.abs(x[1])),1e-9);
  return list.map(([l,v,disp,col])=>`<div style="margin:8px 0">
   <div style="display:flex;justify-content:space-between;font-weight:700;font-size:13px"><span>${esc(l)}</span><b>${esc(disp)}</b></div>
@@ -82,13 +85,21 @@ const bigHtml=(label,value,sub)=>`<div style="text-align:center;padding:14px 0 6
 /* field spec: [key, faLabel, enLabel, default, type?, options?] */
 function fieldHtml([k,fl,el,def,type,opts]){
  const label=fa(fl,el);
- if(type==='check')return `<label class="jk-check"><input type="checkbox" data-f="${k}" ${def?'checked':''}> ${esc(label)}</label>`;
+ if(type==='check')return `<label class="jk-check"><input type="checkbox" data-f="${k}" ${def?'checked':''} style="width:18px;height:18px;flex:none;margin:0;accent-color:var(--accent,#3554f5);cursor:pointer"> <bdi>${esc(label)}</bdi></label>`;
  if(type==='select')return field(label,`<select class="jk-input" data-f="${k}">${
   opts.map(o=>{const[v,ol]=Array.isArray(o)?o:[o,o];
    return `<option value="${esc(v)}" ${String(v)===String(def)?'selected':''}>${esc(ol)}</option>`;}).join('')}</select>`);
  if(type==='area')return field(label,`<textarea class="jk-area" data-f="${k}" rows="4">${esc(def)}</textarea>`);
- if(type==='range')return field(label+' · '+def,
-  `<input type="range" data-f="${k}" min="${opts[0]}" max="${opts[1]}" step="${opts[2]||1}" value="${def}" style="width:100%">`);
+ if(type==='jalali'){/* fa: Jalali text input (Persian digits ok); en: native date.
+   def is a Jalali 'YYYY/MM/DD' string, '' = today. */
+  if(L==='fa')return field(label,`<input class="jk-input mono" data-f="${k}" type="text"
+   inputmode="numeric" dir="ltr" autocomplete="off" spellcheck="false"
+   placeholder="۱۳۸۵/۰۵/۱۰" value="${esc(def?faD(def):todayJalaliStr())}">`);
+  const d=def?parseAgeDate(def):null;
+  return field(label,`<input class="jk-input" data-f="${k}" type="date"
+   value="${d?isoDay(d.date):isoDay(new Date())}">`);}
+ if(type==='range')return `<label class="jk-field"><span>${esc(label)} · <bdi dir="ltr" data-range-val>${def}</bdi></span>
+  <input type="range" class="${opts[0]<0&&opts[1]>0?'range-bipolar':''}" data-f="${k}" min="${opts[0]}" max="${opts[1]}" step="${opts[2]||1}" value="${def}" style="width:100%"></label>`;
  const t=type||'number';
  return field(label,`<input class="jk-input" data-f="${k}" type="${t}" ${t==='number'?'step="any" inputmode="decimal"':''} value="${esc(def)}">`);}
 
@@ -187,6 +198,46 @@ const isoDay=d=>{const x=new Date(d.getTime()-d.getTimezoneOffset()*6e4);return 
 const locDate=d=>d.toLocaleDateString(L==='fa'?'fa-IR':'en-US',{weekday:'long',year:'numeric',month:'long',day:'numeric'});
 const locDT=d=>d.toLocaleString(L==='fa'?'fa-IR':'en-US');
 const todayPlus=n=>isoDay(new Date(Date.now()+n*864e5));
+const faD=s=>String(s).replace(/\d/g,d=>'۰۱۲۳۴۵۶۷۸۹'[d]);
+/* Jalali <-> Gregorian (jalaali algorithm, as in instant-studio) */
+const JAL_BREAKS=[-61,9,38,199,426,686,756,818,1111,1181,1210,1635,2060,2097,2192,2262,2324,2394,2456,3178];
+const jdiv=(a,b)=>Math.trunc(a/b),jmod=(a,b)=>a-jdiv(a,b)*b;
+function jalCal(jy){const bl=JAL_BREAKS.length,gy=jy+621;let leapJ=-14,jp=JAL_BREAKS[0],jump=0;
+ for(let i=1;i<bl;i++){const jm=JAL_BREAKS[i];jump=jm-jp;if(jy<jm)break;
+  leapJ+=jdiv(jump,33)*8+jdiv(jmod(jump,33),4);jp=jm;}
+ let n=jy-jp;leapJ+=jdiv(n,33)*8+jdiv(jmod(n,33)+3,4);
+ if(jmod(jump,33)===4&&jump-n===4)leapJ+=1;
+ const leapG=jdiv(gy,4)-jdiv((jdiv(gy,100)+1)*3,4)-150,march=20+leapJ-leapG;
+ if(jump-n<6)n=n-jump+jdiv(jump+4,33)*33;
+ let leap=jmod(jmod(n+1,33)-1,4);if(leap===-1)leap=4;
+ return{leap,gy,march};}
+const g2d=(gy,gm,gd)=>{let d=jdiv((gy+jdiv(gm-8,6)+100100)*1461,4)
+ +jdiv(153*jmod(gm+9,12)+2,5)+gd-34840408;
+ return d-jdiv(jdiv(gy+100100+jdiv(gm-8,6),100)*3,4)+752;};
+const d2g=jdn=>{let j=4*jdn+139361631;j+=jdiv(jdiv(4*jdn+183187720,146097)*3,4)*4-3908;
+ const i=jdiv(jmod(j,1461),4)*5+308,gd=jdiv(jmod(i,153),5)+1,gm=jmod(jdiv(i,153),12)+1;
+ return{gy:jdiv(j,1461)-100100+jdiv(8-gm,6),gm,gd};};
+const j2d=(jy,jm,jd)=>{const r=jalCal(jy);
+ return g2d(r.gy,3,r.march)+(jm-1)*31-jdiv(jm,7)*(jm-7)+jd-1;};
+const d2j=jdn=>{const gy=d2g(jdn).gy;let jy=gy-621;const r=jalCal(jy);
+ const jdn1f=g2d(gy,3,r.march);let k=jdn-jdn1f;
+ if(k>=0){if(k<=185)return{jy,jm:1+jdiv(k,31),jd:jmod(k,31)+1};k-=186;}
+ else{jy-=1;k+=179;if(r.leap===1)k+=1;}
+ return{jy,jm:7+jdiv(k,30),jd:jmod(k,30)+1};};
+const jalaliMonthDays=(jy,jm)=>jm<=6?31:jm<=11?30:(jalCal(jy).leap===0?30:29);
+const jalaliPartsOf=d=>d2j(g2d(d.getFullYear(),d.getMonth()+1,d.getDate()));
+const jalaliStr=p=>p.jy+'/'+pad2(p.jm)+'/'+pad2(p.jd);
+function todayJalaliStr(){return faD(jalaliStr(jalaliPartsOf(new Date())));}
+/* Parse a birth/as-of date: Jalali (year < 1700, Persian digits ok) or
+   Gregorian ISO. Returns {date, jy, jm, jd} or null. */
+function parseAgeDate(v){const p=latin(v).trim().split(/[/\-.\s]+/).filter(Boolean).map(Number);
+ if(p.length!==3||p.some(x=>!Number.isInteger(x)))return null;
+ const[y,m,d]=p;
+ if(y>1700){const date=new Date(y,m-1,d);
+  if(date.getFullYear()!==y||date.getMonth()!==m-1||date.getDate()!==d)return null;
+  return{date,...jalaliPartsOf(date)};}
+ if(y<1000||m<1||m>12||d<1||d>jalaliMonthDays(y,m))return null;
+ const g=d2g(j2d(y,m,d));return{date:new Date(g.gy,g.gm-1,g.gd),jy:y,jm:m,jd:d};}
 function relTime(d){const s=Math.round((d-Date.now())/1e3),a=Math.abs(s);
  const units=[[31536e3,fa('سال','year')],[2592e3,fa('ماه','month')],[604800,fa('هفته','week')],
   [86400,fa('روز','day')],[3600,fa('ساعت','hour')],[60,fa('دقیقه','minute')],[1,fa('ثانیه','second')]];
@@ -485,28 +536,28 @@ function unixTool(body,tool){
  let mode='now';
  function drawFields(){
   $(body,'[data-fields]').innerHTML=mode==='toDate'
-   ?`<div class="jk-grid2">${field('Timestamp',`<input class="jk-input" data-f="ts" type="number" step="any" value="${Math.floor(Date.now()/1e3)}">`)}
+   ?`<div class="jk-grid2">${field('Timestamp',`<input class="jk-input mono" data-f="ts" type="text" inputmode="numeric" dir="ltr" autocomplete="off" spellcheck="false" value="${Math.floor(Date.now()/1e3)}">`)}
      ${field(fa('واحد','Unit'),`<select class="jk-input" data-f="unit">
       <option value="s">${fa('ثانیه','Seconds')}</option><option value="ms">${fa('میلی‌ثانیه','Milliseconds')}</option></select>`)}</div>`
    :mode==='toTs'?`<div class="jk-grid2">${field(fa('تاریخ و ساعت','Date & time'),
      `<input class="jk-input" data-f="when" type="datetime-local" value="${new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,16)}">`)}</div>`:'';
   bindInputs(body,run);}
  function outFor(d){
-  return cards([[fa('ثانیه','Seconds'),fmt0(Math.floor(d.getTime()/1e3))],
-   [fa('میلی‌ثانیه','Milliseconds'),fmt0(d.getTime())],
+  return cards([[fa('ثانیه','Seconds'),String(Math.floor(d.getTime()/1e3))],
+   [fa('میلی‌ثانیه','Milliseconds'),String(d.getTime())],
    ['ISO 8601',d.toISOString()],[fa('محلی','Local'),locDT(d)],
    ['UTC',d.toUTCString()],[fa('نسبی','Relative'),relTime(d)]]);}
  function run(){
   const now=new Date();
   $(body,'[data-live]').innerHTML=bigHtml(fa('timestamp فعلی (ثانیه)','Current timestamp (seconds)'),
-   fmt0(Math.floor(now.getTime()/1e3)),locDT(now)+' · '+now.toISOString());
+   String(Math.floor(now.getTime()/1e3)),locDT(now)+' · '+now.toISOString());
   if(mode==='toDate'){const v=vals(body);
    const d=new Date(num(v.ts)*(v.unit==='ms'?1:1000));
    $(body,'[data-out]').innerHTML=isNaN(d)?`<p class="jk-err">✕</p>`:outFor(d);}
   else if(mode==='toTs'){const d=dateVal(vals(body).when,now);
    $(body,'[data-out]').innerHTML=outFor(d);}
   else $(body,'[data-out]').innerHTML=outFor(now);
-  ui.status(fmt0(Math.floor(now.getTime()/1e3)));}
+  ui.status(String(Math.floor(now.getTime()/1e3)));}
  bindRail(body,m=>{mode=m;drawFields();run();});
  $(body,'[data-copy]').onclick=()=>copy(String(Math.floor(Date.now()/1e3)));
  $(body,'[data-now]').onclick=()=>{drawFields();run();};
@@ -935,18 +986,30 @@ const CFG={
     [fa('ساعت کاری (۸س)','Work hours (8h)'),fmt0(work*8)]],
    bars:[[fa('کاری','Working'),work,fmt0(work),'#12804a'],[fa('آخر هفته','Weekend'),weekend,fmt0(weekend),'#e39a2d'],
     [fa('تعطیل','Holiday'),holCount,fmt0(holCount),'#d4291b']]};}},
-'age-calculator':{tip:['سن دقیق سال و ماه و روز، تا تولد بعدی و کل روزها.','Exact age in years, months and days, next birthday and total days.'],
- fields:[['birth','تاریخ تولد','Date of birth','2000-01-15','date'],
-  ['at','در تاریخ','As of',todayPlus(0),'date']],
- compute(v){const b=dateVal(v.birth,new Date()),at=dateVal(v.at,new Date());
-  let y=at.getFullYear()-b.getFullYear(),m=at.getMonth()-b.getMonth(),d=at.getDate()-b.getDate();
-  if(d<0){m--;d+=new Date(at.getFullYear(),at.getMonth(),0).getDate();}
-  if(m<0){y--;m+=12;}
-  const totalDays=Math.floor((at-b)/864e5);
-  let next=new Date(at.getFullYear(),b.getMonth(),b.getDate());
-  if(next<=at)next=new Date(at.getFullYear()+1,b.getMonth(),b.getDate());
+'age-calculator':{tip:['تاریخ تولد شمسی رو بنویس؛ سن دقیق سال و ماه و روز، تا تولد بعدی و کل روزها.','Exact age in years, months and days, next birthday and total days.'],
+ fields:[['birth','تاریخ تولد (شمسی)','Date of birth','1378/10/25','jalali'],
+  ['at','در تاریخ (شمسی)','As of','','jalali']],
+ compute(v){const B=parseAgeDate(v.birth),A=parseAgeDate(v.at);
+  if(!B||!A)throw new Error(fa('تاریخ شمسی رو این‌جوری بنویس: ۱۳۸۵/۰۵/۱۰','Enter a valid date'));
+  const b=B.date,at=A.date;
+  if(at<b)throw new Error(fa('تاریخ تولد توی آینده‌ست','Date of birth is in the future'));
+  let y,m,d,next;
+  if(L==='fa'){y=A.jy-B.jy;m=A.jm-B.jm;d=A.jd-B.jd;
+   if(d<0){m--;const pm=A.jm===1?{jy:A.jy-1,jm:12}:{jy:A.jy,jm:A.jm-1};
+    d+=jalaliMonthDays(pm.jy,pm.jm);}
+   if(m<0){y--;m+=12;}
+   const njy=(A.jm>B.jm||(A.jm===B.jm&&A.jd>=B.jd))?A.jy+1:A.jy;
+   const njd=Math.min(B.jd,jalaliMonthDays(njy,B.jm));
+   const g=d2g(j2d(njy,B.jm,njd));next=new Date(g.gy,g.gm-1,g.gd);}
+  else{y=at.getFullYear()-b.getFullYear();m=at.getMonth()-b.getMonth();d=at.getDate()-b.getDate();
+   if(d<0){m--;d+=new Date(at.getFullYear(),at.getMonth(),0).getDate();}
+   if(m<0){y--;m+=12;}
+   next=new Date(at.getFullYear(),b.getMonth(),b.getDate());
+   if(next<=at)next=new Date(at.getFullYear()+1,b.getMonth(),b.getDate());}
+  const totalDays=Math.round((at-b)/864e5);
   return{big:[fa('سن','Age'),fmt0(y)+' '+fa('سال','years')+' · '+fmt0(m)+' '+fa('ماه','months')+' · '+fmt0(d)+' '+fa('روز','days')],
-   cards:[[fa('کل روزها','Total days'),fmt0(totalDays)],
+   cards:[[fa('تولد','Born'),L==='fa'?faD(jalaliStr(B))+' · '+isoDay(b):isoDay(b)],
+    [fa('کل روزها','Total days'),fmt0(totalDays)],
     [fa('کل ماه‌ها','Total months'),fmt0(y*12+m)],
     [fa('تولد بعدی','Next birthday'),locDate(next)],
     [fa('روز تا تولد','Days to birthday'),fmt0(Math.ceil((next-at)/864e5))],

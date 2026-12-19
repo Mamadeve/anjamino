@@ -684,7 +684,8 @@ function renderSidebar() {
       <div><strong>${t().brand}</strong><small>${t().tag}</small></div>
       <button type="button" class="sb-collapse" id="sbCollapse" aria-label="sidebar"
         aria-expanded="${settings.sidebar}">${settings.sidebar ? '⇤' : '⇥'}</button></div>
-    <button class="sb-search" id="sbSearch">🔍<span>${t().searchAll}</span><kbd>Ctrl K</kbd></button>
+    <button type="button" class="sb-search" id="sbSearch" aria-haspopup="dialog"
+      aria-label="${esc(t().searchAll)}">🔍<span>${t().searchAll}</span><kbd>Ctrl K</kbd></button>
     <nav class="sb-nav">
       <button class="sb-link${active('home')}" data-nav="#/">🏠<span class="sb-label">${t().home}</span></button>
       <button class="sb-link${active('tools')}" data-nav="#/tools">🧰<span class="sb-label">${t().allTools}</span></button>
@@ -751,6 +752,7 @@ const TB_ICON = {
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
   moon: '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>',
   gear: '<path d="M10.3 4.1a1.7 1.7 0 0 1 3.4 0l.3 1.7 1.6-.7a1.7 1.7 0 0 1 2.4 2.4l-.7 1.6 1.7.3a1.7 1.7 0 0 1 0 3.4l-1.7.3.7 1.6a1.7 1.7 0 0 1-2.4 2.4l-1.6-.7-.3 1.7a1.7 1.7 0 0 1-3.4 0l-.3-1.7-1.6.7a1.7 1.7 0 0 1-2.4-2.4l.7-1.6-1.7-.3a1.7 1.7 0 0 1 0-3.4l1.7-.3-.7-1.6a1.7 1.7 0 0 1 2.4-2.4l1.6.7z"/><circle cx="12" cy="12" r="3"/>',
+  search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/>',
 };
 const tbIcon = (n) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
   stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${TB_ICON[n]}</svg>`;
@@ -760,6 +762,8 @@ function renderTopbar() {
       aria-controls="sidebar" aria-expanded="${$('sidebar').classList.contains('open')}">${tbIcon('menu')}</button>
     <nav class="crumb">${crumbHtml()}<span class="hint"><kbd>Ctrl K</kbd></span></nav>
     <div class="tb-right">
+      <button type="button" class="iconbtn tb-search" id="tbSearch"
+        aria-label="${esc(t().searchAll)}" aria-haspopup="dialog">${tbIcon('search')}</button>
       <button class="langbtn" id="langToggle">${lang === 'fa' ? 'EN' : 'فا'}</button>
       <span class="local-pill">${t().local}</span>
       <button class="iconbtn" id="themeToggle" aria-label="theme">${tbIcon(
@@ -767,6 +771,10 @@ function renderTopbar() {
       <button class="iconbtn" id="gearBtn" aria-label="settings">${tbIcon('gear')}</button>
     </div>`;
   $('burger').onclick = toggleDrawer;
+  /* Phones have no Ctrl+K and the sidebar search sits in the closed
+     drawer, so the topbar carries the same palette's entry point
+     (CSS shows it only at the drawer breakpoint). */
+  $('tbSearch').onclick = openPalette;
   $('langToggle').onclick = () => {
     lang = lang === 'fa' ? 'en' : 'fa';
     try { localStorage.setItem(nsKey('lang'), lang); } catch {}
@@ -797,13 +805,30 @@ let palIndex = 0; let palResults = [];
    title word, beats id segment, beats description word; a bare
    substring inside another word scores nothing. */
 function palSearch(q) {
-  q = q.trim().toLowerCase();
-  if (!q) return TOP_TOOLS.map(byId).filter(Boolean);
+  /* Fold Arabic-script variants (ي/ك/ة, ZWNJ, diacritics, tatweel) so a
+     Persian query typed on any keyboard still matches the catalog. */
+  const norm = (s) => String(s || '').toLowerCase()
+    .replace(/[يى]/g, 'ی').replace(/ك/g, 'ک').replace(/ة/g, 'ه')
+    .replace(/[\u064B-\u0652\u0640]/g, '').replace(/\u200C/g, ' ');
+  q = norm(q).trim();
+  if (!q) {
+    /* Empty query: recents, then favorites, then top tools (deduped,
+       same 20-row list on desktop and phone). */
+    const seen = new Set(); const out = [];
+    for (const id of [...recents, ...favs, ...TOP_TOOLS]) {
+      if (seen.has(id)) continue;
+      seen.add(id);
+      const tool = byId(id);
+      if (tool) out.push(tool);
+      if (out.length >= TOP_TOOLS.length) break;
+    }
+    return out;
+  }
   const terms = q.split(/\s+/).filter(Boolean);
-  const wordsOf = (text) => String(text || '').toLowerCase()
+  const wordsOf = (text) => norm(text)
     .split(/[^a-z0-9\u0600-\u06FF]+/).filter(Boolean);
   const scored = catalog.tools.map((tool) => {
-    const title = tool.title.toLowerCase();
+    const title = norm(tool.title);
     const titleWords = wordsOf(tool.title);
     const idWords = tool.id.split('-');
     const descWords = wordsOf(tool.desc);
@@ -851,49 +876,125 @@ function toolIcon(tool) {
   const cat = toolCat(tool);
   return cat ? cat.icon : '🧰';
 }
-function openPalette() {
+/* One palette for desktop and phone: same markup/styles/behavior,
+   only the width adapts (styles.css). Mobile was dead for two reasons:
+   the only entry points were Ctrl+K and a search button inside the
+   closed drawer, and each row's mouseenter handler redrew the list --
+   on touch, the synthesized mouseenter fires before click and the
+   redraw destroyed the tapped row, so the click never landed. Rows
+   are now delegated and hover/arrows only toggle the active class. */
+let palReturnFocus = null;
+function openPalette(opener) {
   if (!AUTHORIZED) return;
   const pal = $('palette');
+  if (!pal.hidden) { const i = $('palInput'); if (i) i.focus(); return; }
+  /* onclick handlers pass the event; Ctrl+K / paste pass nothing. */
+  palReturnFocus = (opener && opener.currentTarget) ||
+    (opener && opener.nodeType === 1 ? opener : null) ||
+    (document.activeElement && document.activeElement !== document.body
+      ? document.activeElement : null);
+  closeDrawer();
+  palIndex = 0;
   pal.hidden = false;
+  document.body.classList.add('pal-open');
   pal.innerHTML = `<div class="pal-box">
-    <div class="pal-head">🔍<input id="palInput" role="combobox" aria-expanded="true"
-      placeholder="${esc(t().palPh)}" autocomplete="off"><kbd>Esc</kbd></div>
-    <div class="pal-list" id="palList"></div>
+    <div class="pal-head"><span aria-hidden="true">🔍</span><input id="palInput"
+      type="search" inputmode="search" enterkeyhint="search" role="combobox"
+      aria-expanded="true" aria-controls="palList" aria-label="${esc(t().searchAll)}"
+      placeholder="${esc(t().palPh)}" autocomplete="off" autocapitalize="off"
+      autocorrect="off" spellcheck="false"><kbd>Esc</kbd></div>
+    <div class="pal-list" id="palList" role="listbox" aria-label="${esc(t().searchAll)}"></div>
     <div class="pal-foot"><span>↑ ↓</span><span>Enter ↵</span>
       <span style="margin-inline-start:auto"><span class="dot"></span>
       ${faNum(catalog.tools.length)} ${t().palFoot}</span></div></div>`;
   const input = $('palInput');
+  const list = $('palList');
+  const choose = (tool) => {
+    if (!tool) return;
+    closePalette(false); nav('#/tool/' + tool.id);
+  };
+  /* Move the highlight without touching the DOM nodes themselves, so
+     a tap/click already in flight on a row still completes. */
+  const setActive = (i, scroll) => {
+    if (!palResults.length) return;
+    palIndex = ((i % palResults.length) + palResults.length) % palResults.length;
+    list.querySelectorAll('.pal-row').forEach((row, j) => {
+      row.classList.toggle('active', j === palIndex);
+      row.setAttribute('aria-selected', String(j === palIndex));
+    });
+    input.setAttribute('aria-activedescendant', 'pal-opt-' + palIndex);
+    if (scroll) {
+      const row = list.children[palIndex];
+      if (row) row.scrollIntoView({ block: 'nearest' });
+    }
+  };
   const draw = () => {
     palResults = palSearch(input.value);
     palIndex = Math.min(palIndex, Math.max(0, palResults.length - 1));
-    $('palList').innerHTML = palResults.map((tool, i) => {
+    list.innerHTML = palResults.map((tool, i) => {
       const cat = toolCat(tool);
-      return `<button class="pal-row ${i === palIndex ? 'active' : ''}" data-id="${tool.id}"
+      return `<button type="button" role="option" id="pal-opt-${i}"
+        aria-selected="${i === palIndex}"
+        class="pal-row ${i === palIndex ? 'active' : ''}" data-id="${tool.id}"
         style="--cat:${cat.color}"><span class="sb-ico" aria-hidden="true">${toolIcon(tool)}</span>
         <span class="pal-text"><b>${bdi(tool.title)}</b><small>${esc(catLabel(cat))} · ${bdi(tool.desc || '')}</small></span></button>`;
     }).join('') || `<p class="empty">${t().empty}</p>`;
-    $('palList').querySelectorAll('.pal-row').forEach((row, i) => {
-      row.onclick = () => { closePalette(); nav('#/tool/' + row.dataset.id); };
-      row.onmouseenter = () => { palIndex = i; draw(); };
-    });
+    if (palResults.length)
+      input.setAttribute('aria-activedescendant', 'pal-opt-' + palIndex);
+    else input.removeAttribute('aria-activedescendant');
+    list.scrollTop = 0;
+  };
+  /* Delegated once per open: survives live-result redraws, and a tap
+     resolves through closest() even on the icon/text inside the row. */
+  list.onclick = (e) => {
+    const row = e.target.closest && e.target.closest('.pal-row');
+    if (row) choose(byId(row.dataset.id));
+  };
+  list.onpointerover = (e) => {
+    if (e.pointerType !== 'mouse') return; /* touch: never pre-empt the tap */
+    const row = e.target.closest && e.target.closest('.pal-row');
+    if (row) setActive([...list.children].indexOf(row), false);
   };
   input.oninput = () => { palIndex = 0; draw(); };
   input.onkeydown = (e) => {
-    if (e.key === 'ArrowDown') { e.preventDefault(); palIndex++; draw(); }
-    else if (e.key === 'ArrowUp') { e.preventDefault(); palIndex = Math.max(0, palIndex - 1); draw(); }
-    else if (e.key === 'Enter' && palResults[palIndex]) {
-      closePalette(); nav('#/tool/' + palResults[palIndex].id);
-    } else if (e.key === 'Escape') closePalette();
+    if (e.isComposing || e.keyCode === 229) return; /* IME candidate keys */
+    if (e.key === 'ArrowDown') { e.preventDefault(); setActive(palIndex + 1, true); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); setActive(palIndex - 1, true); }
+    else if (e.key === 'PageDown') { e.preventDefault(); setActive(palIndex + 8, true); }
+    else if (e.key === 'PageUp') { e.preventDefault(); setActive(palIndex - 8, true); }
+    else if (e.key === 'Enter') { e.preventDefault(); choose(palResults[palIndex]); }
+    else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closePalette(); }
   };
   pal.onclick = (e) => { if (e.target === pal) closePalette(); };
-  draw(); input.focus();
+  draw();
+  /* Synchronous focus inside the tap/click handler, so the phone
+     keyboard opens with the palette instead of needing a second tap. */
+  try { input.focus({ preventScroll: true }); } catch { input.focus(); }
 }
-function closePalette() { $('palette').hidden = true; $('palette').innerHTML = ''; }
+function closePalette(restoreFocus = true) {
+  const pal = $('palette');
+  if (pal.hidden) return;
+  pal.hidden = true; pal.innerHTML = '';
+  document.body.classList.remove('pal-open');
+  let back = palReturnFocus; palReturnFocus = null;
+  /* Opened from the drawer search on a phone: the drawer is closed by
+     now, so hand focus to the topbar search button instead. */
+  if (back && back.closest && back.closest('#sidebar') &&
+      !$('sidebar').classList.contains('open') &&
+      window.matchMedia('(max-width:860px)').matches)
+    back = $('tbSearch');
+  if (restoreFocus && back && back.isConnected) {
+    try { back.focus({ preventScroll: true }); } catch { back.focus(); }
+  }
+}
 document.addEventListener('keydown', (e) => {
-  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+  if ((e.ctrlKey || e.metaKey) && (e.key || '').toLowerCase() === 'k') {
     e.preventDefault(); openPalette();
   } else if (e.key === 'Escape') { closePalette(); closeDrawer(); }
 });
+/* Back/forward or a deep link while the palette is up: don't leave it
+   floating over the new route. */
+window.addEventListener('hashchange', () => closePalette(false));
 $('scrim').onclick = closeDrawer;
 
 /* ---------- cards ---------- */
