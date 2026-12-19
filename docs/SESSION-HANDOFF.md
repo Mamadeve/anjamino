@@ -383,3 +383,23 @@ ps aux | grep "[r]unner.py"; bash worker/ensure-worker.sh
 - Worker claim failed: lib/catalog in manifest list but source never uploaded, and runner load_sources() omitted it (lib/ui imports it).
 - Fix: deployed lib/catalog source (expected rev28 -> rev29, migrate empty, webhook in sync) + runner modules now [schema, lib/catalog, lib/ui, endpoints/worker]; worker restarted, claim polls clean (empty queue).
 - Lesson: new gateway module must be in changed_sources AND runner load_sources if ui/worker chain imports it.
+
+## Copy-exact wave 4 — Text/Developer/Data/Design/Utilities bespoke (2026-12-19)
+- textdev-studio.js: Text 61/61 + Developer 91/91 bespoke jellykit anatomy
+  (top/tip/workspace+rail/right panel/status), fa/en, on-device engines
+  (markdown/LaTeX preview, counters, line/extract/case/fancy, diff,
+  formatters/converters, hash/JWT/UUID, regex/cron/subnet/chmod/semver,
+  curl/mock/references, playgrounds sandboxed, HTTP client CORS-bound).
+  Limits: LaTeX no TeX compile, YAML subset, SQL dialect cosmetic.
+- datadesign-studio.js: Data 25/25 + Design 33/33 (CSV/JSON studios,
+  chart SVG/PNG, statistics; color/palette/gradient/contrast/CSS
+  generators/SVG/font inspector, live preview copy/download).
+- utilities-studio.js: remaining Utilities 65 (14 already bespoke +
+  qr-generator now bespoke here = 79/79 Utilities bespoke total):
+  scientific calculators (safe parser), converters, finance/date/random,
+  BMI/calorie/fuel/electricity/pace, QR 8 types.
+- Wired index.html + app.js editor/badge routing before copy/instant.
+  Tests: node --check all miniapp JS; child jsdom/DOM audits fa+en all
+  275 ids render (152+58+65), interaction passes; HTTP 200 assets.
+  miniapp-dist.zip rebuilt 25 files. Cloudflare deploy = parent browser
+  step; Mohammad live visual verdict pending — do not claim parity yet.
