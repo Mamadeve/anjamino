@@ -464,3 +464,9 @@ ps aux | grep "[r]unner.py"; bash worker/ensure-worker.sh
   not in dist zip; classic UI active. Owner will integrate differently later.
 
 - Liquid Glass lite: authentic refraction only topbar/open drawer/palette/toast + CSS sheen primary/switch/slider; classic UI otherwise; parked original kept. Deploy = parent browser step.
+
+## Public Mini App test (2026-12-19)
+- Mini App temporarily PUBLIC: PUBLIC_ACCESS=true in miniapp/app.js, guest per-browser account outside Telegram, Telegram account inside. Flip to false to restore lock. Bot @mamadeve membership gate UNCHANGED.
+- Gateway rev31: /tools shadow fix, instant empty-result prompt, /uuid@/password group form. Webhook in sync, migrate empty.
+- Audit fixes: slider --fill sync + 28px hit area, dark contrast, drawer close animation/scrim, switch focus/labels, fa letter-spacing, color-scheme, tg colorScheme/disableVerticalSwipes/BackButton-once, #related scroll, TOTP QR lowercase qrcode + files dep, _headers studio-map/glass, router decode guard.
+- Remaining audit backlog: dispose on route change (camera/timers), studio draft namespace/erase-all, vendor promise cache clear, await-state collisions, param index guards, search/favorites 4096 length, inline empty results, catalog kind misroutes (7), qr.generate search missing.
