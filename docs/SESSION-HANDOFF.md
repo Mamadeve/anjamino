@@ -424,3 +424,8 @@ ps aux | grep "[r]unner.py"; bash worker/ensure-worker.sh
 - 2026-12-19 card/RTL-menu repair: Liquid pill-button rule made button.card oval; cards now 23px iOS radius both themes mobile, drawer/submenu direction-aware smooth spring (no overshoot). miniapp-dist.zip rebuilt 25 files; Cloudflare deploy = parent step.
 
 - Liquid Glass v2 + lazy studios + compact catalog (2026-12-19): deeper glass/springs/wallpaper, studios lazy-load via studio-map.js (upfront JS -1.23MB), catalog 206KB->89KB, _headers cache, build-dist.sh.
+
+## Liquid Glass v3 — real refraction (2026-12-19)
+- Owner: v2 too artificial, wants real glass. `miniapp/glass.js`: per-size lens displacement map (neutral centre, rim bend) + SVG feDisplacementMap backdrop-filter with chromatic channel split (R/G/B scales 1.09/1.0/0.91), pointer specular. Chromium only (incl. Telegram Android WebView); Safari/other keep blur fallback. Cards capped 18 + IntersectionObserver, half-res maps, filter cache bound 48.
+- CSS: clearer fill (less milky), chromatic rim, calmer wallpaper.
+- Deploy bundle rebuilt; Cloudflare upload is parent browser step. Live visual check on phone needed — if WebView ignores url() backdrop, it silently stays blur.
