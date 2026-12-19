@@ -945,17 +945,18 @@ function docBuilder(body,tool){
     if(e.tagName==='TEXTAREA')e.textContent=src[i].value;}
    e.removeAttribute('readonly');e.style.borderColor='transparent';e.style.background='transparent';});
   $$(clone,'[data-add],[data-del],[data-totrow]').forEach(e=>e.remove());
-  const w=window.open('','_blank');
-  if(!w){ui.status('✕ '+fa('پنجره چاپ باز نشد؛ پیش‌نمایش رو ببین.','Print window blocked; use Preview.'));return;}
-  w.document.write(`<html dir="${L==='fa'?'rtl':'ltr'}"><head><title>${esc(tool.title||'')}</title>
+  const html=`<html dir="${L==='fa'?'rtl':'ltr'}"><head><meta charset="utf-8"><title>${esc(tool.title||'')}</title>
    <style>body{font-family:system-ui;padding:32px}table{width:100%;border-collapse:collapse}
    td,th{border-bottom:1px solid #ddd;padding:8px;text-align:start}
    input,textarea,button{border:0;font:inherit;background:none;width:100%}
    .jk-totals{margin-inline-start:auto;max-width:360px}.jk-totals div{display:flex;justify-content:space-between;padding:5px 0}
    .jk-inv-head{display:flex;justify-content:space-between}.jk-inv-title{font-size:26px;font-weight:900}
    .jk-stamp{border:4px solid #12804a;color:#12804a;display:inline-block;padding:4px 18px;transform:rotate(-12deg);font-weight:900}</style>
-   </head><body>${clone.innerHTML}<script>print()<\/script></body></html>`);
-  w.document.close();}
+   </head><body>${clone.innerHTML}</body></html>`;
+  if(CTX&&CTX.tg){dlText(html,'anjamino-'+tool.id+'.html','text/html;charset=utf-8');return;}
+  const w=window.open('','_blank');
+  if(!w){dlText(html,'anjamino-'+tool.id+'.html','text/html;charset=utf-8');return;}
+  w.document.write(html+'<script>print()<\/script>');w.document.close();}
  $(body,'[data-print]').onclick=print;ui.onExport(print);
  $(body,'[data-csv]').onclick=()=>{
   const rows=items.map(it=>Object.values(it).map(x=>`"${String(x).replace(/"/g,'""')}"`).join(','));
@@ -1224,14 +1225,17 @@ ${fa('اصلاحات','Revisions')}, 2.25</textarea>`)}
   dlText('\ufeffdescription,hours,amount\n'+rows.map(r=>`"${r.d.replace(/"/g,'""')}",${r.h},${r.h*rate}`).join('\n'),
    'anjamino-timesheet.csv','text/csv;charset=utf-8');};
  $(body,'[data-print]').onclick=()=>{const{rows,hours,total}=draw(),v=vals(body);
-  const w=window.open('','_blank');if(!w)return;
-  w.document.write(`<html dir="${L==='fa'?'rtl':'ltr'}"><head><title>Invoice</title>
+  const html=`<html dir="${L==='fa'?'rtl':'ltr'}"><head><meta charset="utf-8"><title>Invoice</title>
    <style>body{font-family:system-ui;padding:32px}table{width:100%;border-collapse:collapse}td,th{border-bottom:1px solid #ddd;padding:8px;text-align:start}</style></head>
    <body><h1>${fa('فاکتور خدمات','Service invoice')}</h1><p>${esc(v.client||'')}</p>
    <table><tr><th>${fa('شرح','Description')}</th><th>${fa('ساعت','Hours')}</th><th>${fa('مبلغ','Amount')}</th></tr>
    ${rows.map(r=>`<tr><td>${esc(r.d)}</td><td>${r.h}</td><td>${money(r.h*num(v.rate))}</td></tr>`).join('')}</table>
    <h2>${fa('جمع کل','Total')}: ${money(total)} (${fmt(hours,2)} h)</h2>
-   <script>print()<\/script></body></html>`);w.document.close();};
+   </body></html>`;
+  if(CTX&&CTX.tg){dlText(html,'anjamino-invoice.html','text/html;charset=utf-8');return;}
+  const w=window.open('','_blank');
+  if(!w){dlText(html,'anjamino-invoice.html','text/html;charset=utf-8');return;}
+  w.document.write(html+'<script>print()<\/script>');w.document.close();};
  ui.onExport(()=>$(body,'[data-print]').click());
  ui.onSave(()=>{const{hours,total}=draw();copy(fmt(hours,2)+' h · '+money(total));});
 }

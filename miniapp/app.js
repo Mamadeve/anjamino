@@ -387,15 +387,34 @@ document.addEventListener('click', (e) => {
   if (!a) return;
   const href = a.getAttribute('href') || '';
   const name = a.getAttribute('download') || '';
+  const isDownload = name || a.hasAttribute('download');
+  if (!isDownload) return;
+  const deliver = (blob, fname) => {
+    lastOutputByTool.set(currentToolId(),
+      { blob, name: fname, at: Date.now() });
+    /* Telegram WebView silently ignores blob:/data: anchor downloads,
+       so every studio's Export/Save/Download looked dead inside the
+       Mini App (PDF Studio first reported). Route the output to the
+       bot chat through the bridge instead — except secure-local
+       tools, whose secret must never leave the device. */
+    const tool = routeState && routeState.tool;
+    if (!tg || !bridgeAvailable() || !tool ||
+        tool.surface === 'secure-local') return;
+    e.preventDefault();
+    e.stopPropagation();
+    toast(t().sendingBot);
+    uploadBlobToBot(tool, blob, fname)
+      .then(() => { toast(t().sentBotFile); fetchBridgeState(true); })
+      .catch((err) => toast(bridgeErrText(err)));
+  };
   if (href.startsWith('blob:')) {
     const blob = blobUrlMap.get(href);
-    if (blob && (name || a.hasAttribute('download')))
-      lastOutputByTool.set(currentToolId(),
-        { blob, name: name || 'anjamino-output', at: Date.now() });
-  } else if (href.startsWith('data:') && name && href.length < 32 * 1024 * 1024) {
-    fetch(href).then((r) => r.blob()).then((blob) => {
-      lastOutputByTool.set(currentToolId(), { blob, name, at: Date.now() });
-    }).catch(() => {});
+    if (blob) deliver(blob, name || 'anjamino-output');
+  } else if (href.startsWith('data:') && name &&
+             href.length < 32 * 1024 * 1024) {
+    if (tg && bridgeAvailable()) { e.preventDefault(); e.stopPropagation(); }
+    fetch(href).then((r) => r.blob())
+      .then((blob) => deliver(blob, name)).catch(() => {});
   }
 }, true);
 

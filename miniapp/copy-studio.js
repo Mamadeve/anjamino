@@ -604,10 +604,12 @@ function invoiceGen(body,tool){
        if(e.tagName==='TEXTAREA')e.textContent=src[i].value;}
      e.removeAttribute('readonly');});
    $$(clone,'[data-add],[data-del],[data-totrow]').forEach(e=>e.remove());
+   const html=`<html dir="${L==='fa'?'rtl':'ltr'}"><head><meta charset="utf-8"><title>Invoice</title><style>body{font-family:system-ui;padding:32px}table{width:100%;border-collapse:collapse}td,th{border-bottom:1px solid #ddd;padding:8px}input,textarea,button{border:0;font:inherit;background:none}</style></head><body>${clone.innerHTML}</body></html>`;
+   /* Telegram WebView blocks window.open/print: send HTML to bot chat. */
+   if(CTX&&CTX.tg){dlText(html,'anjamino-invoice.html','text/html;charset=utf-8');return;}
    const w=window.open('','_blank');
-   if(!w){ui.status('✕ '+fa('پنجره چاپ باز نشد؛ پیش‌نمایش رو ببین.','Print window blocked; use Preview.'));return;}
-   w.document.write(`<html dir="${L==='fa'?'rtl':'ltr'}"><head><title>Invoice</title><style>body{font-family:system-ui;padding:32px}table{width:100%;border-collapse:collapse}td,th{border-bottom:1px solid #ddd;padding:8px}input,textarea,button{border:0;font:inherit;background:none}</style></head><body>${clone.innerHTML}<script>print()<\/script></body></html>`);
-   w.document.close();};
+   if(!w){dlText(html,'anjamino-invoice.html','text/html;charset=utf-8');return;}
+   w.document.write(html+'<script>print()<\/script>');w.document.close();};
  $(body,'[data-print]').onclick=print;ui.onExport(print);
  ui.onSave(()=>{localStorage.setItem('anjamino:invoice',JSON.stringify(
    {from:$(body,'[data-from]').value,from2:$(body,'[data-from2]').value,
@@ -792,7 +794,9 @@ async function pdfEditor(body,tool){
      const[c]=await out.copyPages(doc,[sel]);out.addPage(c);
      dl(new Blob([await out.save()],{type:'application/pdf'}),name.replace(/\.pdf$/i,'')+'-page'+(sel+1)+'.pdf');
      throw new Error('extracted');}}).catch(e=>{if(e.message!=='extracted')ui.status('✕ '+e.message);}));
- async function exportPdf(){if(!bytes){ui.status('✕ '+fa('اول PDF رو انتخاب کن','Pick a PDF first'));return;}await libs();
+ async function exportPdf(){if(!bytes){ui.status('✕ '+fa('اول PDF رو انتخاب کن','Pick a PDF first'));return;}
+  try{await loadScript('vendor/pdf-lib.min.js');}catch(e){ui.status('✕ '+fa('کتابخانه PDF لود نشد؛ دوباره بزن.','PDF library failed to load; tap again.'));return;}
+  try{
    const {PDFDocument,rgb,StandardFonts,degrees}=PDFLib;
    const doc=await PDFDocument.load(bytes.slice());
    const font=await doc.embedFont(StandardFonts.HelveticaBold);
@@ -805,7 +809,7 @@ async function pdfEditor(body,tool){
      if(wm)pg.drawText(wm.replace(/[^\x20-\x7E]/g,'?'),{x:w/4,y:h/2,size:wmSize,font,
        color:rgb(.5,.5,.5),opacity:wmOpacity/100,rotate:degrees(wmAngle)});});
    dl(new Blob([await doc.save()],{type:'application/pdf'}),name.replace(/\.pdf$/i,'')+'-anjamino.pdf');
-   ui.status(t().done+' ✓');}
+   ui.status(t().done+' ✓');}catch(e){ui.status('✕ '+fa('خروجی PDF نشد: ','PDF export failed: ')+((e&&e.message)||e));}}
  ui.onExport(exportPdf);ui.onSave(exportPdf);refreshOps();
 }
 
