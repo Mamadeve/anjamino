@@ -331,3 +331,40 @@ ps aux | grep "[r]unner.py"; bash worker/ensure-worker.sh
 - miniapp-dist.zip rebuilt (17 files, 1.7MB). Cloudflare Pages deploy of
   the gate fix = parent browser step; until then production still locks
   Desktop inline launches.
+
+## Image editor rebuild — jellykit Image Cropper anatomy (2026-12-19)
+- Owner sent side-by-side screenshots: original Image Cropper vs ours
+  (dropzone + quality only, no preview). Rebuilt photoEditor in
+  miniapp/image-studio.js as a full editor shell matching the original:
+  top bar (category icon, Images/tool title, star favorite wired to ctx,
+  Related anchor, undo/redo, Save, Export, mint Local pill), blue tip
+  banner (dismissible), left vertical tool rail (select, crop, adjust,
+  effects, text, rect, circle, arrow, line, pen, eraser, grid, layers,
+  bg; active = lavender), center dark canvas stage with image preview,
+  white crop box + 8 handles (L corners, edge bars) + thirds grid +
+  dimmed outside, zoom pill bottom-center (− 25/50/100/200% + fit + %),
+  right panel for crop exactly like original (Aspect ratio chips
+  Free/Original/1:1/4:3/3:2/16:9/4:5/9:16, Rotate & flip icon buttons,
+  Straighten slider, Perspective Vertical/Horizontal sliders, Reset/Done,
+  hint) + compact export format/quality row, status bar
+  (dims → crop dims · size · zoom% | runs locally).
+- Working: crop drag/move/aspect-lock, rotate/flip, straighten +
+  perspective (skew approx) baked on Done/Export, adjust sliders,
+  effects grid, text click-to-place, shapes/pen/eraser on annotation
+  layer, grid guides + tiles ZIP, layers toggle/clear/flatten, bg
+  padding, resize, undo/redo (Ctrl+Z/Y), space/select pan, ctrl-wheel
+  zoom, Save = localStorage project + restore chip, Export PNG/JPG/WebP.
+- Reused for photo-editor, image-crop, rotate, flip, transform,
+  batch-rotate/crop, image-filters/effects, add-text-to-image and all
+  FX preset ids (open in effects with preset applied). app.js viewTool
+  renders editorIds bare (no generic toolhead/panel; related/popular +
+  bot CTA below), ctx gained isFav/toggleFav. fa RTL / en LTR; mobile:
+  rail becomes horizontal strip, panel below stage.
+- Tests: node --check all miniapp JS; jsdom harness (canvas stubs):
+  editor renders top/tip/rail(14)/chips/sliders/zoom/status, file load
+  1085×1449 fit 38%, 1:1 aspect -> 1085×1085, all 10 panels render,
+  rotate/Done/undo/redo/zoom100/star/export download OK; audit all 100
+  image ids render non-empty fa, 0 fail; HTTP 200 all assets.
+  No headless browser on VM: live visual check by Mohammad after deploy.
+- miniapp-dist.zip rebuilt (17 files, 1.7MB). Cloudflare Pages deploy =
+  parent browser step.

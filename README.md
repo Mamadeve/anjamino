@@ -113,3 +113,11 @@ COVERAGE.md, fa/en RTL, 419/552 tool ids on-phone (image 88, PDF 63, instant tex
 It rebuilds jellykit.site/tools faithfully as the bot's Mini App:
 Persian/English, on-phone processing, one shared catalog manifest mapping
 bot buttons and Mini App tools. Session continuation: docs/SESSION-HANDOFF.md.
+
+Image editor (2026-12-19): photo-editor / image-crop and sibling image
+tools now open a full jellykit-style editor — top bar with Save/Export/
+Local, blue tip banner, left tool rail, dark canvas with crop handles +
+thirds grid, zoom bar, right panel (aspect chips, rotate/flip,
+straighten, perspective, Reset/Done) and status bar; crop/adjust/
+effects/text/shapes/pen/eraser/grid/layers/background all work on-device,
+fa RTL / en LTR.

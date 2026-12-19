@@ -169,6 +169,8 @@ function toolCtx(tool) {
     sendToChat: (a, b) => (typeof a === 'string' && b === undefined)
       ? sendToChat(tool, a) : sendToChat(a || tool, b),
     handoff: getHandoff(tool),
+    isFav: () => favs.includes(tool.id),
+    toggleFav: () => toggleFav(tool.id),
   };
 }
 
@@ -1097,6 +1099,21 @@ function viewTool(tool) {
   const [cls, label] = badge(tool);
   const related = catTools(cat).filter((x) => x.id !== tool.id).slice(0, 8);
   const popular = TOP_TOOLS.map(byId).filter((x) => x && x.id !== tool.id).slice(0, 8);
+  const isEditor = window.ImageStudio && ImageStudio.editorIds && ImageStudio.editorIds.has(tool.id);
+  if (isEditor) {
+    $('view').innerHTML = `
+    ${handoffHtml(tool)}
+    <section id="toolBody" class="editor-host"></section>
+    ${botCtaHtml(tool, false)}
+    <div id="related">${section(t().related, gridHtml(related))}</div>
+    ${section(t().popular, gridHtml(popular))}`;
+    const ebody = $('toolBody');
+    ImageStudio.render(tool, ebody, lang, toolCtx(tool));
+    bindBotButtons($('view'), tool);
+    bindCards($('view'));
+    window.scrollTo(0, 0);
+    return;
+  }
   $('view').innerHTML = `
     <div class="toolhead">
       <span class="sb-ico" style="--cat:${cat.color};width:38px;height:38px;flex-basis:38px;font-size:19px">${cat.icon}</span>
