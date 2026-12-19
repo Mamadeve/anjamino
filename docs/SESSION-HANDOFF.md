@@ -509,8 +509,7 @@ ps aux | grep "[r]unner.py"; bash worker/ensure-worker.sh
 - Approved update text (owner, middle tone) is in `broadcast_update`
   caption; banner photo + buttons, then sticker (and GIF if stored) after,
   message_ids (incl. sticker/gif) stored in broadcast markers.
-- BLOCKER: the one sticker was posted BEFORE channel_post existed, so its
-  update was dropped; asset_status has_sticker=false. Owner must repost/
-  forward that sticker in the channel once; then run broadcast_update with
-  broadcast_id `update-2026-12-19b` (8 users, dry-run verified). Do not
-  broadcast before sticker capture — owner wants sticker after the message.
+- DONE 2026-12-19: owner reposted sticker, asset_status has_sticker=true
+  (library 1 sticker, no GIF). broadcast_update id `update-2026-12-19b`
+  sent to all 8 users (sent 8, failed 0, skipped 0), sticker after banner;
+  message_ids incl. sticker stored (broadcast_status marked 8, no-id 0).
