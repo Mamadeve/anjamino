@@ -550,3 +550,20 @@ ps aux | grep "[r]unner.py"; bash worker/ensure-worker.sh
 - Zip rebuilt; Cloudflare deploy = parent browser step; phone live test pending (native download prompt).
 
 - 2026-12-19 PDF audit: detached-anchor downloads fixed in all studios (Telegram export/save), Persian watermark canvas-rasterized + live preview, stamp tools pick→preview→Apply, images-to-pdf fit clip, savePdf status, organizer odd/even non-destructive, native download gated inTelegram+8.0.
+
+## MTProto large-file path (2026-12-19, gateway rev46)
+- Owner approved connecting MTProto. Existing locked api_id/api_hash config
+  found and reused (never echoed); Anjamino keeps separate session
+  (`worker/.mtproto-session*`) and bot-token file (`worker/.bot-token`),
+  both gitignored. Telethon 1.46 installed in worker venv.
+- Runner: input >20MB (≤2GB) or file_id-less output re-entry downloads via
+  MTProto chat/message id with progress; output >50MB (≤2GB) uploads via
+  MTProto send_file + gateway `register_output` (continue-tools reuse via
+  source_message_id). Small files keep chunked Bot API path.
+- Gateway rev46 live: claim meta carries chat_id, register_output action,
+  download_chunk USE_MTPROTO error. Migrate empty, webhook pending 0.
+- BLOCKER: `worker/.bot-token` (Anjamino bot token) not present — api
+  credentials alone cannot log in as @AnjaminoToolsBot. Job 35
+  (video.compress, large file) claimed and failed with Persian guard
+  message. Secure-capture the bot token into that locked file, restart
+  worker, then Mohammad resends / job requeued for live >20MB test.

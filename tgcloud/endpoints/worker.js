@@ -358,7 +358,7 @@ export default async function (input) {
     const input2Row = job.input2_id
       ? await db.select().from(inputs).where(eq(inputs.id, job.input2_id)).get().catch(() => null) : null;
     const meta = (r) => r ? {
-        kind: r.kind, file_id: r.file_id, file_name: r.file_name,
+        kind: r.kind, chat_id: r.chat_id, file_id: r.file_id, file_name: r.file_name,
         file_size: r.file_size, mime_type: r.mime_type,
         source_message_id: r.source_message_id, text_value: r.text_value,
       } : null;
@@ -392,7 +392,7 @@ export default async function (input) {
     const inputRow = await db.select().from(inputs).where(eq(inputs.id, whichId)).get();
     if (!inputRow?.file_id) throw new EndpointError('no file', { code: 'NO_FILE' });
     if (inputRow.file_size && inputRow.file_size > DOWNLOAD_LIMIT) {
-      throw new EndpointError('فعلاً فایل‌های بالای ۲۰ مگ از این مسیر نمیان؛ مسیر فایل بزرگ به‌زودی وصل می‌شه.', { code: 'TOO_BIG' });
+      throw new EndpointError('فایل بزرگ از مسیر MTProto میاد رفیق.', { code: 'USE_MTPROTO' });
     }
     const offset = Math.max(0, Number(input.offset) || 0);
     const bytes = await api.getFileContent(inputRow.file_id);
@@ -462,6 +462,35 @@ export default async function (input) {
     }
     await db.delete(uploadChunks).where(eq(uploadChunks.job_id, job.id)).run();
     return { ok: true, message_id: sent?.message_id || null };
+  }
+
+  if (action === 'register_output') {
+    // MTProto upload (>50MB) already delivered by the worker; register the
+    // output as a first-class input so continue-tools reuse it via its
+    // source message (MTProto download), even without a Bot API file_id.
+    const job = await getJob(input.job_id);
+    if (job.status === 'cancelled') return { ok: true, cancelled: true };
+    const name = String(input.name || 'anjamino-output').slice(0, 200);
+    const size = Number(input.size) || 0;
+    const kind = outputKind(name, input.mime_type || null);
+    let outInputId = null;
+    try {
+      const [outRow] = await db.insert(inputs).values({
+        owner_telegram_id: job.owner_telegram_id, chat_id: job.chat_id,
+        kind, file_id: null, file_name: name, file_size: size || null,
+        mime_type: input.mime_type || null,
+        source_message_id: Number(input.message_id) || null,
+      }).returning().run();
+      outInputId = outRow.id;
+    } catch { /* output setting below still records it */ }
+    const outKey = `output:${job.id}`;
+    await db.delete(settings).where(eq(settings.key, outKey)).run().catch(() => {});
+    await db.insert(settings).values({ key: outKey, value: JSON.stringify({
+      file_id: null, input_id: outInputId, file_name: name,
+      mime_type: input.mime_type || null, file_size: size, kind,
+      source_message_id: Number(input.message_id) || null,
+    }) }).run().catch(() => {});
+    return { ok: true, input_id: outInputId };
   }
 
   if (action === 'complete') {

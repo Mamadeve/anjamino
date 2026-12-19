@@ -10,3 +10,6 @@ ANJAMINO-BRIEF.*
 docs/PROJECT-TREE.txt
 worker/data/
 miniapp-dist.zip
+worker/.bot-token
+worker/.mtproto-credentials.json
+worker/.mtproto-session*
