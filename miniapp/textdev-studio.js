@@ -232,10 +232,10 @@ const paras=String(s).trim()?String(s).trim().split(/\n\s*\n/).filter(x=>x.trim(
 const sents=(String(s).match(/[^.!?…؟\n]+[.!?…؟]+/g)||[]).length||(words.length?1:0);
 const chars=[...s].length,noSpace=[...s.replace(/\s/g,'')].length;
 const syll=words.reduce((a,w)=>a+Math.max(1,(w.toLowerCase().match(/[aeiouyà-ÿ]+/g)||[]).length),0);
-const flesch=words.length&&sents?206.835-1.015*(words.length/sents)-84.6*(syll/words.length):0;
+const flesch=words.length&&sents?clamp(206.835-1.015*(words.length/sents)-84.6*(syll/words.length),0,100):0;
 const freq=new Map();words.forEach(w=>{const k=w.toLowerCase();freq.set(k,(freq.get(k)||0)+1);});
 return{words:words.length,unique:freq.size,chars,noSpace,bytes:enc.encode(s).length,
-lines:s?ls.length:0,blank:ls.filter(l=>!l.trim()).length,
+lines:s?ls.length:0,blank:s?ls.filter(l=>!l.trim()).length:0,
 longest:ls.reduce((a,l)=>Math.max(a,[...l].length),0),
 paras,sents,avgSent:sents?words.length/sents:0,avgWord:words.length?noSpace/words.length:0,
 readMin:words.length/(wpm||200),speakMin:words.length/(spm||130),flesch,
@@ -766,7 +766,11 @@ function counterTool(body,tool,focus){
    speak:[fa('زمان گفتن','Speaking time'),durTxt(st.speakMin)],
    flesch:[fa('خوانایی (Flesch)','Readability (Flesch)'),fmtN(st.flesch,0)]};
   const order=focus.concat(Object.keys(all).filter(k=>!focus.includes(k)));
-  $(body,'[data-cards]').innerHTML=cards(order.map(k=>all[k]));
+  const cardsEl=$(body,'[data-cards]');cardsEl.innerHTML=cards(order.map(k=>all[k]));
+  const grid=cardsEl.querySelector('.jk-grid2');
+  if(grid){grid.style.gridTemplateColumns='repeat(2,minmax(0,1fr))';
+   grid.querySelectorAll('.jk-card').forEach(c=>{c.style.minWidth='0';c.style.width='auto';
+    const lab=c.querySelector('small');if(lab)lab.style.overflowWrap='anywhere';});}
   const top=st.freq.slice(0,8);
   $(body,'[data-freq]').innerHTML=top.length&&st.words>3?
    `<h3 style="font-size:13px;color:var(--ink-3)">${fa('پرکاربردترین کلمه‌ها','Most frequent words')}</h3>`+

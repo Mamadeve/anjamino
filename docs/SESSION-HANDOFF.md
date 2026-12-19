@@ -470,3 +470,6 @@ ps aux | grep "[r]unner.py"; bash worker/ensure-worker.sh
 - Gateway rev31: /tools shadow fix, instant empty-result prompt, /uuid@/password group form. Webhook in sync, migrate empty.
 - Audit fixes: slider --fill sync + 28px hit area, dark contrast, drawer close animation/scrim, switch focus/labels, fa letter-spacing, color-scheme, tg colorScheme/disableVerticalSwipes/BackButton-once, #related scroll, TOTP QR lowercase qrcode + files dep, _headers studio-map/glass, router decode guard.
 - Remaining audit backlog: dispose on route change (camera/timers), studio draft namespace/erase-all, vendor promise cache clear, await-state collisions, param index guards, search/favorites 4096 length, inline empty results, catalog kind misroutes (7), qr.generate search missing.
+
+## Cloud-test bug wave (2026-12-19)
+- Fixed: bidi punctuation (bdi isolate), faster fades, sidebar bottom clip, settings width/switch/account, slider fill/RTL/disabled, related merged grid, QR search relevance/icons, footer/EN-search wrap, scroll-top instant, compressor empty compare/broken imgs/aspect-lock pill, QR wifi icon/dropdown/hex/checkbox/caption, word-counter Flesch clamp/empty counts/stat width. Zip rebuilt 26 files; Cloudflare deploy = parent browser step; visual retest pending.

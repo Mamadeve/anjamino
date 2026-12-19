@@ -100,6 +100,10 @@ const nsKey = (k) => NS + k;
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g,
   (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+/* Catalog titles/descriptions are Latin text inside an RTL shell: isolate
+   each run so trailing punctuation (., (), %) stays with its own text
+   instead of jumping to the wrong end of the line. */
+const bdi = (s) => `<bdi>${esc(s)}</bdi>`;
 
 /* ---------- bot connection (@AnjaminoToolsBot) ---------- */
 const BOT_USERNAME = 'AnjaminoToolsBot';
@@ -589,7 +593,18 @@ function studioSkeletonHtml(tool) {
 let routeState = { name: 'home' };
 let openCatSlug = null; /* session var: at most one submenu open */
 let lastAutoCatKey = '';
-function nav(hash) { location.hash = hash; closeDrawer(); }
+/* html{scroll-behavior:smooth} would animate scrollTo(0,0) on every
+   navigation, so a tool opened from the bottom of a page (word counter
+   from a related card) visibly glides instead of landing at the top. */
+function scrollTopInstant() {
+  try { window.scrollTo({ top: 0, left: 0, behavior: 'instant' }); }
+  catch { window.scrollTo(0, 0); }
+}
+function nav(hash) {
+  closeDrawer();
+  if (location.hash === hash) { scrollTopInstant(); return; }
+  location.hash = hash;
+}
 function closeDrawer() {
   $('sidebar').classList.remove('open'); $('scrim').hidden = true;
   document.body.classList.remove('drawer-open');
@@ -612,9 +627,9 @@ function renderSidebar() {
     const sub = (cat.featured || []).map((id) => {
       const tool = byId(id); if (!tool) return '';
       return `<a class="${routeState.tool && routeState.tool.id === id ? 'active' : ''}"
-        href="#/tool/${id}">${esc(tool.title)}</a>`;
+        href="#/tool/${id}">${bdi(tool.title)}</a>`;
     }).join('') + `<a class="sb-all" href="#/cat/${cat.slug}">${
-      lang === 'fa' ? `همه ${faNum(tools.length)} ابزار` : `All ${faNum(tools.length)} tools`} ›</a>`;
+      lang === 'fa' ? `همه ${faNum(tools.length)} ابزار` : `All ${faNum(tools.length)} tools`}</a>`;
     return `<div class="sb-cat ${open ? 'open' : ''}" data-catwrap="${cat.slug}">
       <button type="button" class="sb-link${active('cat', cat.slug)}" data-cat="${cat.slug}"
         aria-expanded="${open}" aria-controls="sb-sub-${cat.slug}"
@@ -684,7 +699,7 @@ function crumbHtml() {
   if (r.name === 'tool') {
     const cat = toolCat(r.tool);
     return `<a href="#/cat/${cat.slug}">${cat.icon} ${esc(catLabel(cat))}</a>
-      <span class="sep">/</span><span>${esc(r.tool.title)}</span>`;
+      <span class="sep">/</span><span>${bdi(r.tool.title)}</span>`;
   }
   const names = { settings: t().settings, favorites: t().favorites,
     recent: t().recent, about: t().about };
@@ -727,20 +742,65 @@ function renderFooter() {
 
 /* ---------- command palette (Ctrl+K) ---------- */
 let palIndex = 0; let palResults = [];
+/* Word-boundary relevance: a plain substring match made "qr" return
+   Percentile Calculator (its description mentions IQR) and every tool
+   whose blurb merely contains the letters. Exact title/id word beats
+   title word, beats id segment, beats description word; a bare
+   substring inside another word scores nothing. */
 function palSearch(q) {
   q = q.trim().toLowerCase();
-  const pool = q ? catalog.tools : TOP_TOOLS.map(byId).filter(Boolean);
-  const scored = pool.map((tool) => {
-    const hay = `${tool.title} ${tool.id} ${tool.category} ${tool.categoryFa} ${tool.desc || ''}`.toLowerCase();
+  if (!q) return TOP_TOOLS.map(byId).filter(Boolean);
+  const terms = q.split(/\s+/).filter(Boolean);
+  const wordsOf = (text) => String(text || '').toLowerCase()
+    .split(/[^a-z0-9\u0600-\u06FF]+/).filter(Boolean);
+  const scored = catalog.tools.map((tool) => {
+    const title = tool.title.toLowerCase();
+    const titleWords = wordsOf(tool.title);
+    const idWords = tool.id.split('-');
+    const descWords = wordsOf(tool.desc);
+    const catWords = wordsOf(`${tool.category} ${tool.categoryFa}`);
     let score = 0;
-    if (!q) score = 1;
-    else if (tool.title.toLowerCase().startsWith(q)) score = 5;
-    else if (tool.title.toLowerCase().includes(q)) score = 4;
-    else if (tool.id.includes(q)) score = 3;
-    else if (hay.includes(q)) score = 2;
+    for (const term of terms) {
+      let best = 0;
+      if (title === term || tool.id === term) best = 100;
+      else if (titleWords[0] === term || idWords[0] === term) best = 80;
+      else if (titleWords.includes(term)) best = 60;
+      else if (idWords.includes(term)) best = 50;
+      else if (titleWords.some((w) => w.startsWith(term)) ||
+               idWords.some((w) => w.startsWith(term))) best = 35;
+      else if (catWords.includes(term)) best = 20;
+      else if (descWords.includes(term)) best = 15;
+      else if (descWords.some((w) => w.startsWith(term))) best = 8;
+      if (!best) return [0, tool]; /* every term must match somewhere */
+      score += best;
+    }
+    if (title.startsWith(q)) score += 10;
+    if (TOP_TOOLS.includes(tool.id)) score += 2;
     return [score, tool];
-  }).filter(([s]) => s > 0).sort((a, b) => b[0] - a[0]);
+  }).filter(([score]) => score > 0)
+    .sort((a, b) => b[0] - a[0] || a[1].title.localeCompare(b[1].title));
   return scored.slice(0, 30).map(([, tool]) => tool);
+}
+/* Palette rows used the category icon for every tool, so QR tools showed
+   a calculator. Pick an icon from the tool id, category as fallback. */
+const TOOL_ICON_RULES = [
+  [/qr/, '🔳'], [/pdf/, '📄'], [/password|totp|secret|hash|encrypt|redact|exif|metadata/, '🔐'],
+  [/invoice|receipt|quote|profit|interest|loan|tax|salary|budget/, '🧾'],
+  [/image|photo|screenshot|favicon|icon|svg|gif|meme|social-image/, '🖼️'],
+  [/video/, '🎬'], [/audio|voice|music|sound/, '🎵'],
+  [/csv|json|xml|yaml|sql|data|chart|table|spreadsheet/, '📊'],
+  [/regex|code|developer|uuid|base64|url|jwt|cron|diff|markdown/, '💻'],
+  [/color|gradient|palette|contrast|font|typography|css/, '🎨'],
+  [/zip|file|archive|rename|inspector/, '🗂️'],
+  [/word|text|caption|hashtag|lorem|slug|case/, '✍️'],
+  [/calculator|converter|unit|percent|bmi|age|date|time|timer|stopwatch/, '🧮'],
+  [/wifi|network|ip-|dns|ping/, '📶'], [/social|instagram|youtube|tiktok|twitter/, '📱'],
+];
+function toolIcon(tool) {
+  for (const [re, icon] of TOOL_ICON_RULES)
+    if (re.test(tool.id)) return icon;
+  const cat = toolCat(tool);
+  return cat ? cat.icon : '🧰';
 }
 function openPalette() {
   if (!AUTHORIZED) return;
@@ -760,8 +820,8 @@ function openPalette() {
     $('palList').innerHTML = palResults.map((tool, i) => {
       const cat = toolCat(tool);
       return `<button class="pal-row ${i === palIndex ? 'active' : ''}" data-id="${tool.id}"
-        style="--cat:${cat.color}"><span class="sb-ico">${cat.icon}</span>
-        <span><b>${esc(tool.title)}</b><small>${esc(catLabel(cat))} · ${esc(tool.desc || '')}</small></span></button>`;
+        style="--cat:${cat.color}"><span class="sb-ico" aria-hidden="true">${toolIcon(tool)}</span>
+        <span class="pal-text"><b>${bdi(tool.title)}</b><small>${esc(catLabel(cat))} · ${bdi(tool.desc || '')}</small></span></button>`;
     }).join('') || `<p class="empty">${t().empty}</p>`;
     $('palList').querySelectorAll('.pal-row').forEach((row, i) => {
       row.onclick = () => { closePalette(); nav('#/tool/' + row.dataset.id); };
@@ -792,9 +852,9 @@ function toolCard(tool, i = 0) {
   const [cls, label] = badge(tool);
   const cat = toolCat(tool);
   return `<button class="card" data-tool="${tool.id}" style="--cat:${cat.color};
-    animation-delay:${Math.min(300, i * 18)}ms">
-    <span class="cat">${esc(catLabel(cat))}</span><strong>${esc(tool.title)}</strong>
-    ${tool.desc ? `<span class="desc">${esc(tool.desc)}</span>` : ''}
+    animation-delay:${Math.min(96, i * 8)}ms">
+    <span class="cat">${esc(catLabel(cat))}</span><strong>${bdi(tool.title)}</strong>
+    ${tool.desc ? `<span class="desc">${bdi(tool.desc)}</span>` : ''}
     <span class="badge ${cls}">${label}</span></button>`;
 }
 function gridHtml(tools) {
@@ -835,7 +895,7 @@ function bindDropzone(el) {
          ...rf.filter((x) => x.name !== file.name)].slice(0, 10));
     }
     const box = el.parentElement.querySelector('.suggest-box');
-    box.innerHTML = `<p style="font-weight:850">${esc(file.name)} · ${t().suggest}</p>
+    box.innerHTML = `<p style="font-weight:850">${bdi(file.name)} · ${t().suggest}</p>
       ${gridHtml(suggestForFile(file))}`;
     bindCards(box);
     box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -911,16 +971,16 @@ function viewHome() {
     ${section(t().common, `<div class="grid">${COMMON_TASKS.map(([icon, fa, en, id], i) => {
       const tool = byId(id); if (!tool) return '';
       return `<button class="card" data-tool="${id}" style="--cat:${toolCat(tool).color};
-        animation-delay:${i * 18}ms"><span class="cat">${icon}</span>
+        animation-delay:${Math.min(88, i * 8)}ms"><span class="cat">${icon}</span>
         <strong>${lang === 'fa' ? fa : en}</strong>
-        <span class="desc">${esc(tool.title)}</span></button>`;
+        <span class="desc">${bdi(tool.title)}</span></button>`;
     }).join('')}</div>`)}
     ${section(t().cats, `<div class="catcards">${CATS.map((cat, i) => {
       const tools = catTools(cat);
       const most = (cat.featured || []).map(byId).filter(Boolean)
-        .map((x) => esc(x.title)).join(' · ');
+        .map((x) => bdi(x.title)).join(' · ');
       return `<button class="catcard" data-catlink="${cat.slug}" style="--cat:${cat.color};
-        animation-delay:${i * 24}ms">
+        animation-delay:${Math.min(88, i * 8)}ms">
         <span class="num">${faNum(String(i + 1).padStart(2, '0'))} / ${faNum(12)} · ${faNum(tools.length)} ${t().tools}</span>
         <h3>${cat.icon} ${esc(catLabel(cat))}</h3>
         <p>${lang === 'fa' ? cat.descFa : cat.descEn}</p>
@@ -936,7 +996,7 @@ function viewTools() {
   const glance = CATS.map((cat) => {
     const tools = catTools(cat);
     const most = (cat.featured || []).map(byId).filter(Boolean)
-      .map((x) => `<a href="#/tool/${x.id}">${esc(x.title)}</a>`).join(' · ');
+      .map((x) => `<a href="#/tool/${x.id}">${bdi(x.title)}</a>`).join(' · ');
     return `<tr><td><a href="#/cat/${cat.slug}">${cat.icon} ${esc(catLabel(cat))}</a></td>
       <td>${faNum(tools.length)}</td><td>${lang === 'fa' ? cat.descFa : cat.descEn}</td>
       <td>${most}</td></tr>`;
@@ -946,9 +1006,9 @@ function viewTools() {
     return `<section class="sec" id="dir-${cat.slug}">
       <h2>${cat.icon} ${esc(catLabel(cat))} <small style="color:var(--ink-4)">${faNum(tools.length)}</small></h2>
       <div class="dir-tools">${tools.map((tool) => `
-        <details><summary>${esc(tool.title)}</summary>
-          ${tool.desc ? `<p class="d">${esc(tool.desc)}</p>` : ''}
-          <button class="chipbtn" data-tool="${tool.id}">${t().open} →</button>
+        <details><summary>${bdi(tool.title)}</summary>
+          ${tool.desc ? `<p class="d">${bdi(tool.desc)}</p>` : ''}
+          <button class="chipbtn" data-tool="${tool.id}">${t().open} <span class="dir-arrow" aria-hidden="true">→</span></button>
         </details>`).join('')}</div></section>`;
   }).join('');
   $('view').innerHTML = `
@@ -980,9 +1040,9 @@ function viewCategory(cat) {
     ${featured.length ? section(t().featured, `<div class="featgrid">${featured.map((tool, i) => {
       const [cls, label] = badge(tool);
       return `<button class="card featcard" data-tool="${tool.id}" style="--cat:${cat.color};
-        animation-delay:${i * 24}ms"><span class="art">${cat.icon}</span>
-        <strong>${esc(tool.title)}</strong>
-        ${tool.desc ? `<span class="desc">${esc(tool.desc)}</span>` : ''}
+        animation-delay:${Math.min(88, i * 8)}ms"><span class="art">${cat.icon}</span>
+        <strong>${bdi(tool.title)}</strong>
+        ${tool.desc ? `<span class="desc">${bdi(tool.desc)}</span>` : ''}
         <span class="badge ${cls}">${label}</span></button>`;
     }).join('')}</div>`) : ''}
     ${popular.length ? section(t().popular, gridHtml(popular)) : ''}
@@ -1275,6 +1335,18 @@ async function renderStudio(tool, body, seq) {
   }
   renderClientFallback(tool, body);
 }
+/* Related and popular were two 8-card grids: each left an orphan row
+   with empty space beside it, and the lists overlapped. Merge them into
+   one de-duplicated grid (12 cards = full rows at desktop width). */
+function relatedSectionHtml(related, popular) {
+  const seen = new Set();
+  const merged = [...related, ...popular].filter((x) => {
+    if (seen.has(x.id)) return false;
+    seen.add(x.id); return true;
+  }).slice(0, 12);
+  if (!merged.length) return '';
+  return `<div id="related">${section(t().related, gridHtml(merged))}</div>`;
+}
 function viewTool(tool) {
   pushRecent(tool.id);
   const seq = ++toolRenderSeq;
@@ -1290,22 +1362,26 @@ function viewTool(tool) {
     ${handoffHtml(tool)}
     <section id="toolBody" class="editor-host"${skeleton ? ' aria-busy="true"' : ''}>${skeleton}</section>
     ${botCtaHtml(tool, false)}
-    <div id="related">${section(t().related, gridHtml(related))}</div>
-    ${section(t().popular, gridHtml(popular))}`;
+    ${relatedSectionHtml(related, popular)}`;
     bindBotButtons($('view'), tool);
     bindCards($('view'));
-    window.scrollTo(0, 0);
-    renderStudio(tool, $('toolBody'), seq);
+    scrollTopInstant();
+    renderStudio(tool, $('toolBody'), seq).then(() => {
+      /* Word counter's studio focuses its textarea on render, which can
+         pull the page back down after navigation; land at the top. */
+      if (tool.id === 'word-counter' && seq === toolRenderSeq)
+        scrollTopInstant();
+    });
     return;
   }
   $('view').innerHTML = `
     <div class="jk"><div class="jk-top"><span class="jk-cat">${esc(catLabel(cat))}</span>
-      <h1>${esc(tool.title)}</h1>
+      <h1>${bdi(tool.title)}</h1>
       <button class="jk-ico" id="favBtn">${favs.includes(tool.id) ? '⭐' : '☆'}</button>
       <a class="jk-link" href="#related">↗ ${t().related}</a><span class="jk-spacer"></span>
       <span class="badge ${cls}">${label}</span>
       <span class="jk-local">● ${t().local}</span></div>
-    <div class="jk-tip">💡 ${esc(tool.desc || tool.title)}
+    <div class="jk-tip">💡 <span>${bdi(tool.desc || tool.title)}</span>
       <button class="jk-x" onclick="this.parentElement.remove()">✕</button></div>
     <div class="jk-main"><section class="jk-center">
     ${handoffHtml(tool)}
@@ -1313,9 +1389,9 @@ function viewTool(tool) {
     <section id="toolBody"${skeleton ? ' aria-busy="true"' : ''}>${skeleton}</section>
     ${isPhone(tool) ? botCtaHtml(tool, false) : ''}
     </section><aside class="jk-right"><h3>${t().related}</h3>
-      ${related.slice(0,5).map(x=>`<a class="jk-card" href="#/tool/${x.id}">${esc(x.title)}</a>`).join('')}
+      ${related.slice(0,5).map(x=>`<a class="jk-card" href="#/tool/${x.id}"><span aria-hidden="true">${toolIcon(x)}</span> ${bdi(x.title)}</a>`).join('')}
       <h3>${esc(catLabel(cat))}</h3><p class="jk-hint">${esc(catLabel(cat))} · ${label}</p></aside></div>
-    <div class="jk-status"><span>● ${esc(tool.desc || tool.title)}</span>
+    <div class="jk-status"><span>● ${bdi(tool.desc || tool.title)}</span>
       <span class="jk-end">${t().runsLocal}</span></div></div>
     ${section(t().howTo, `<div class="guide">
       <div class="step"><b class="n">${faNum(1)}</b><h3>${t().step1}</h3><p>${t().step1d}</p></div>
@@ -1326,12 +1402,11 @@ function viewTool(tool) {
       <details><summary>${t().faq1}</summary><p>${t().faq1a}</p></details>
       <details><summary>${t().faq2}</summary><p>${t().faq2a}</p></details>
     </div>`)}
-    <div id="related">${section(t().related, gridHtml(related))}</div>
-    ${section(t().popular, gridHtml(popular))}`;
+    ${relatedSectionHtml(related, popular)}`;
   $('favBtn').onclick = () => { toggleFav(tool.id); renderAll(); };
   bindBotButtons($('view'), tool);
   bindCards($('view'));
-  window.scrollTo(0, 0);
+  scrollTopInstant();
   renderStudio(tool, $('toolBody'), seq);
 }
 
@@ -1372,11 +1447,11 @@ function viewSettings() {
   const themeCard = (key, label, bg) =>
     `<button class="themecard ${settings.theme === key ? 'on' : ''}" data-theme="${key}">
       <div class="sw" style="background:${bg}"></div>${label}</button>`;
-  $('view').innerHTML = `
+  $('view').innerHTML = `<div class="settings-wrap">
     <h1 style="font-size:32px;font-weight:800;letter-spacing:-.03em;margin:6px 0 4px">${t().setTitle}</h1>
     <p style="color:var(--ink-3);font-weight:650;margin:0 0 22px">${t().setSub}</p>
     <div class="setrow account-card"><div class="avatar" aria-hidden="true">${esc((ACCOUNT.name || '🧰').trim().charAt(0) || '🧰')}</div>
-      <div class="grow"><h3>${esc(ACCOUNT.name)}</h3><p>${ACCOUNT.guest ? t().guestAccount : t().account} · ${t().accountDb}</p>
+      <div class="grow"><h3>${bdi(ACCOUNT.name)}</h3><p>${ACCOUNT.guest ? t().guestAccount : t().account} · ${t().accountDb}</p>
       <p class="account-meta"><span>${t().username}: <bdi dir="ltr">${ACCOUNT.username ? '@' + esc(ACCOUNT.username) : t().noUsername}</bdi></span>
       <span>${t().userId}: <bdi dir="ltr">${esc(ACCOUNT.id)}</bdi></span></p></div></div>
     <div class="setrow"><div class="grow"><h3>${t().theme}</h3><p>${t().themeD}</p></div>
@@ -1386,22 +1461,28 @@ function viewSettings() {
         ${themeCard('system', t().system, 'linear-gradient(90deg,#fdfcf9 50%,#1e1d1b 50%)')}
       </div></div>
     <div class="setrow"><div class="grow"><h3>${t().recentFiles}</h3><p>${t().recentFilesD}</p></div>
-      <label class="switch"><input type="checkbox" id="setRecent" aria-label="${t().recentFiles}" ${settings.recentFiles ? 'checked' : ''}><i></i></label></div>
+      <span class="switch-ctl"><label class="switch"><input type="checkbox" id="setRecent" aria-label="${t().recentFiles}" ${settings.recentFiles ? 'checked' : ''}><i></i></label></span></div>
     <div class="setrow"><div class="grow"><h3>${t().sidebar}</h3><p>${t().sidebarD}</p></div>
-      <label class="switch"><input type="checkbox" id="setSidebar" aria-label="${t().sidebar}" ${settings.sidebar ? 'checked' : ''}><i></i></label>
-      <span style="font-weight:800">${t().expanded}</span></div>
+      <span class="switch-ctl"><span class="switch-state" id="setSidebarState">${t().expanded}</span>
+      <label class="switch"><input type="checkbox" id="setSidebar" aria-label="${t().sidebar}" ${settings.sidebar ? 'checked' : ''}><i></i></label></span></div>
     <div class="setrow"><div class="grow"><h3>${t().recent}</h3><p>${faNum(recents.length)} ${t().tools}</p></div>
       <button class="secondary" id="clearHistory">${t().clearHistory}</button></div>
     <div class="setrow"><div class="grow"><h3>${t().localData}</h3><p>${t().stored(localBytes())}</p></div>
       <button class="dangerbtn" id="eraseAll">${t().erase}</button></div>
     <div class="setrow"><div class="grow"><h3>${t().support}</h3><p>${t().tag}</p></div>
-      <button class="sb-cta" id="setCoffee" style="margin:0">${t().coffee}</button></div>`;
+      <button class="sb-cta" id="setCoffee" style="margin:0">${t().coffee}</button></div></div>`;
   $('view').querySelectorAll('[data-theme]').forEach((b) => {
     b.onclick = () => { settings.theme = b.dataset.theme; saveSettings(); renderAll(); };
   });
   $('setRecent').onchange = (e) => { settings.recentFiles = e.target.checked; saveSettings(); };
+  const syncSidebarState = () => {
+    const el = $('setSidebarState');
+    if (el) el.classList.toggle('off', !settings.sidebar);
+  };
+  syncSidebarState();
   $('setSidebar').onchange = (e) => {
     settings.sidebar = e.target.checked; saveSettings(); renderSidebar();
+    syncSidebarState();
   };
   $('clearHistory').onclick = () => {
     recents = []; store.set('recent', recents); store.set('history', recents); renderAll();
@@ -1489,11 +1570,19 @@ function route(scroll = true) {
       tg.BackButton.show();
     }
   }
-  if (scroll && routeState.name !== 'tool') window.scrollTo(0, 0);
+  if (scroll && routeState.name !== 'tool') scrollTopInstant();
 }
 /* Slider fill: keep --fill in sync with value (studios set value directly). */
-function syncRange(el){const min=+el.min||0,max=+el.max||100,v=+el.value||0;
-  el.style.setProperty('--fill',((v-min)/Math.max(1,max-min)*100)+'%');}
+function syncRange(el){
+  const min=Number(el.min)||0;
+  const max=el.max===''||el.max==null?100:Number(el.max);
+  const span=(max-min)||1;
+  const frac=Math.min(1,Math.max(0,((Number(el.value)||0)-min)/span));
+  el.style.setProperty('--fill',(frac*100)+'%');
+  /* Unitless fraction lets CSS inset the fill by the thumb radius, so
+     the fill edge lands on the thumb centre at 0% and 100% too. */
+  el.style.setProperty('--fill-frac',String(frac));
+}
 function syncRanges(root){(root||document).querySelectorAll('input[type=range]').forEach(syncRange);}
 document.addEventListener('input',(e)=>{if(e.target.matches&&e.target.matches('input[type=range]'))syncRange(e.target);},true);
 new MutationObserver(()=>syncRanges()).observe(document.body,{childList:true,subtree:true});
@@ -1510,7 +1599,7 @@ document.addEventListener('paste', (e) => {
   const drop = $('udrop');
   if (drop) {
     const box = drop.parentElement.querySelector('.suggest-box');
-    box.innerHTML = `<p style="font-weight:850">${esc(file.name)} · ${t().suggest}</p>
+    box.innerHTML = `<p style="font-weight:850">${bdi(file.name)} · ${t().suggest}</p>
       ${gridHtml(suggestForFile(file))}`;
     bindCards(box);
   }

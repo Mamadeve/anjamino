@@ -475,10 +475,10 @@ function qrPayloadTool(body,tool,kind){
  const ui=shell(body,tool,CAT_U(),isWifi
    ?fa('نام و رمز وای‌فای رو بنویس؛ مهمونا با اسکن وصل می‌شن.','Enter the Wi-Fi name and password; guests connect by scanning.')
    :fa('مشخصات تماس رو بنویس؛ با اسکن مستقیم توی مخاطبین ذخیره می‌شه.','Enter contact details; scanning saves them straight to contacts.'),
-  railBtns([[kind,isWifi?'📶':'👤',isWifi?'Wi-Fi':'vCard']],kind),
+  railBtns([[kind,isWifi?'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true" style="display:block"><path d="M4 10a12 12 0 0 1 16 0"/><path d="M7.5 13.5a7 7 0 0 1 9 0"/><circle cx="12" cy="17.5" r="1.4" fill="currentColor" stroke="none"/></svg>':'👤',isWifi?'Wi-Fi':'vCard']],kind),
   `<h3>${fa('تصحیح خطا','Error correction')}</h3>${seg([['L','L'],['M','M'],['Q','Q'],['H','H']],'M')}
-   ${field(fa('رنگ کد','Foreground'),'<input type="color" data-f="fg" value="#2a2723">')}
-   ${field(fa('پس‌زمینه','Background'),'<input type="color" data-f="bg" value="#ffffff">')}
+   ${field(fa('رنگ کد','Foreground'),'<span style="display:flex;gap:8px;align-items:center"><input type="color" data-f="fg" value="#2a2723" style="flex:1;min-width:0"><input class="jk-input mono" data-hex="fg" value="#2A2723" dir="ltr" spellcheck="false" maxlength="7" style="width:92px;flex:none;text-transform:uppercase"></span>')}
+   ${field(fa('پس‌زمینه','Background'),'<span style="display:flex;gap:8px;align-items:center"><input type="color" data-f="bg" value="#ffffff" style="flex:1;min-width:0"><input class="jk-input mono" data-hex="bg" value="#FFFFFF" dir="ltr" spellcheck="false" maxlength="7" style="width:92px;flex:none;text-transform:uppercase"></span>')}
    ${field('PNG px',numIn('size',1024))}
    <button class="jk-btn block" data-x="png">PNG</button>
    <button class="jk-btn block" data-x="svg">SVG</button>
@@ -489,7 +489,7 @@ function qrPayloadTool(body,tool,kind){
     ${field(fa('امنیت','Security'),`<select class="jk-input" data-f="sec">
       <option value="WPA">WPA/WPA2</option><option value="WEP">WEP</option>
       <option value="nopass">${fa('بدون رمز','Open')}</option></select>`)}
-    <label class="jk-check"><input type="checkbox" data-f="hidden"> ${fa('شبکه مخفی','Hidden network')}</label>`
+    <label class="jk-check" style="min-height:40px;align-self:end"><input type="checkbox" data-f="hidden" style="width:18px;height:18px;flex:none;margin:0;accent-color:var(--accent,#3554f5);cursor:pointer"> ${fa('شبکه مخفی','Hidden network')}</label>`
    :`
     ${field(fa('نام کامل','Full name'),txtIn('name',''))}
     ${field(fa('تلفن همراه','Mobile'),txtIn('phone','+98'))}
@@ -501,7 +501,7 @@ function qrPayloadTool(body,tool,kind){
     ${field(fa('نشانی','Address'),txtIn('addr',''))}`}
    </div>
    <div class="jk-qr" data-qr></div>
-   <div class="jk-out mono" data-payload dir="ltr" style="min-height:0"></div>`);
+   <div class="jk-out mono" data-payload dir="ltr" style="${isWifi?'min-height:0;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center':'min-height:0'}"></div>`);
  let ecc='M';
  function payload(){const v=vals(body);
   const e2=s=>String(s||'').replace(/([\\;,:"])/g,'\\$1');
@@ -526,9 +526,17 @@ function qrPayloadTool(body,tool,kind){
    :`<p class="jk-err">${typeof window.qrcode!=='function'
      ?fa('کتابخانه QR لود نشده','QR library not loaded')
      :fa('متن برای QR خیلی بلنده','Content too long for a QR code')}</p>`;
-  $(body,'[data-payload]').textContent=payload();
+  const payEl=$(body,'[data-payload]');payEl.textContent=payload();payEl.title=payload();
+  const vv=vals(body);
+  $$(body,'[data-hex]').forEach(h=>h.value=String(vv[h.dataset.hex]||'').toUpperCase());
   ui.status(q?`${q.getModuleCount()}×${q.getModuleCount()} · ${ecc}`:fa('خطا','Error'));}
  bindInputs(body,draw);bindSeg(body,v=>{ecc=v;draw();});
+ $$(body,'[data-hex]').forEach(h=>h.onchange=()=>{let v=h.value.trim();
+  if(v&&v[0]!=='#')v='#'+v;
+  if(/^#[0-9a-f]{6}$/i.test(v))$(body,'[data-f="'+h.dataset.hex+'"]').value=v;draw();});
+ const wifiBtn=$(body,'[data-rail="wifi"]');
+ if(wifiBtn){wifiBtn.style.minWidth='58px';const sm=wifiBtn.querySelector('small');
+  if(sm)sm.style.whiteSpace='nowrap';}
  $(body,'[data-x=svg]').onclick=()=>{const s=svgString(1024);
   if(s)dlText(s,'anjamino-'+kind+'-qr.svg','image/svg+xml');};
  $(body,'[data-x=png]').onclick=()=>{const size=Math.max(128,Math.min(4096,num(vals(body).size,1024)));

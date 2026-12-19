@@ -571,12 +571,12 @@ function batchTool(body,mode,fmtPreset){
    <label>${t().format} <select class="fmt"><option value="image/jpeg">JPG</option><option value="image/png">PNG</option><option value="image/webp" ${mode==='compress'?'selected':''}>WebP</option></select></label>
    <label>${t().width} <input type="number" class="w" value="0"></label>
    <label>${t().height} <input type="number" class="h" value="0"></label>
-   <label><input type="checkbox" class="lock" checked> ${t().lock}</label>
+   <label style="flex:0 1 auto;min-width:0;flex-direction:row;align-items:center;gap:7px;align-self:center;padding:10px 12px;border:1px solid var(--edge);border-radius:var(--r);background:var(--surface);cursor:pointer;white-space:nowrap"><input type="checkbox" class="lock" checked style="width:18px;height:18px;flex:none;margin:0;accent-color:var(--ink,#2a2723);cursor:pointer"> ${t().lock}</label>
    <label>${t().percent} <input type="number" class="pc" value="100"></label></div>
    ${slider(t().quality,5,100,mode==='compress'?72:90)}
    <p class="meta pngnote" hidden>${t().pngNote} <button class="secondary usewebp" type="button">${t().useWebp}</button></p>
    <p class="meta status" hidden></p>
-   <div class="compare" hidden><div><span class="blab">${t().before}</span><img class="bimg"></div><div><span class="alab">${t().after}</span><img class="aimg"></div></div>
+   <div class="compare" hidden style="display:none"><div><span class="blab" style="max-width:calc(100% - 16px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${t().before}</span><img class="bimg" alt="" style="display:block;max-width:100%;height:auto" onerror="this.style.display='none'" onload="this.style.display='block'"></div><div><span class="alab" style="max-width:calc(100% - 16px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${t().after}</span><img class="aimg" alt="" style="display:block;max-width:100%;height:auto" onerror="this.style.display='none'" onload="this.style.display='block'"></div></div>
    <div class="filelist"></div>
    <button class="primary zipall" type="button" hidden>⬇ ${t().zipAll}</button></div>`);
  body.appendChild(ctl);
@@ -589,6 +589,8 @@ function batchTool(body,mode,fmtPreset){
  async function run(){if(!files.length)return;const mine=++seq;
   urls.forEach(u=>URL.revokeObjectURL(u));urls=[];results=[];
   const list=ctl.querySelector('.filelist');list.innerHTML='';
+  const cmp0=ctl.querySelector('.compare');cmp0.hidden=true;cmp0.style.display='none';
+  cmp0.querySelectorAll('img').forEach(i=>i.removeAttribute('src'));
   ctl.querySelector('.zipall').hidden=true;syncPng();setStatus(t().working);
   const fmtS=ctl.querySelector('.fmt').value;
   for(const f of files){
@@ -604,12 +606,12 @@ function batchTool(body,mode,fmtPreset){
     const name=f.name.replace(/\.[^.]+$/,'')+'.'+fmtS.split('/')[1].replace('jpeg','jpg');
     results.push({name,blob});
     const pct=f.size?Math.round((1-blob.size/f.size)*100):0;
-    const row=el(`<div class="filerow"><img alt=""><div><strong></strong><small>${img.naturalWidth}×${img.naturalHeight} → ${c.width}×${c.height}<br>${fmt(f.size)} → ${fmt(blob.size)} (${pct>=0?pct+'% '+t().smaller:'⚠️ '+Math.abs(pct)+'% '+t().bigger})</small></div><button class="secondary" type="button">⬇ ${t().dlOne}</button></div>`);
+    const row=el(`<div class="filerow"><img alt="" onerror="this.style.display='none'"><div><strong></strong><small>${img.naturalWidth}×${img.naturalHeight} → ${c.width}×${c.height}<br>${fmt(f.size)} → ${fmt(blob.size)} (${pct>=0?pct+'% '+t().smaller:'⚠️ '+Math.abs(pct)+'% '+t().bigger})</small></div><button class="secondary" type="button">⬇ ${t().dlOne}</button></div>`);
     const u=URL.createObjectURL(blob);urls.push(u);row.querySelector('img').src=u;
     row.querySelector('strong').textContent=name;
     row.querySelector('button').onclick=()=>{try{download(blob,name);}catch(e){setStatus('⚠️ '+errText(e));}};
     list.appendChild(row);
-    if(results.length===1){const cmp=ctl.querySelector('.compare');cmp.hidden=false;
+    if(results.length===1){const cmp=ctl.querySelector('.compare');cmp.hidden=false;cmp.style.display='';
       const bu=URL.createObjectURL(f),au=URL.createObjectURL(blob);urls.push(bu,au);
       cmp.querySelector('.bimg').src=bu;cmp.querySelector('.aimg').src=au;
       cmp.querySelector('.blab').textContent=`${t().before} · ${fmt(f.size)} · ${img.naturalWidth}×${img.naturalHeight}`;

@@ -366,7 +366,7 @@ function scientificTool(body,tool){
    colours, round dots, PNG/SVG) using vendor qrcode.min.js ===== */
 function qrTool(body,tool){
  let type='link',ecc='M',margin=2;
- const TYPES=[['link','🔗',fa('لینک','Link')],['text','T',fa('متن','Text')],['wifi','📶','Wi-Fi'],
+ const TYPES=[['link','🔗',fa('لینک','Link')],['text','T',fa('متن','Text')],['wifi','<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true" style="display:block"><path d="M4 10a12 12 0 0 1 16 0"/><path d="M7.5 13.5a7 7 0 0 1 9 0"/><circle cx="12" cy="17.5" r="1.4" fill="currentColor" stroke="none"/></svg>','Wi-Fi'],
   ['email','✉',fa('ایمیل','Email')],['phone','📞',fa('تلفن','Phone')],['sms','💬','SMS'],
   ['vcard','👤',fa('کارت تماس','Contact')],['geo','📍',fa('مکان','Location')]];
  const ui=shell(body,tool,fa('نوع رو انتخاب کن، جزئیات رو بنویس؛ کد زنده ساخته می‌شه. SVG یا PNG دانلود کن.','Choose a type, fill in the details; the code updates as you type. Download SVG or PNG.'),
@@ -374,14 +374,14 @@ function qrTool(body,tool){
   `<h3>${fa('تصحیح خطا','Error correction')}</h3>${seg([['L','L'],['M','M'],['Q','Q'],['H','H']],'M')}
    <label class="jk-field"><span>${fa('حاشیه','Margin')} <b data-marginval>2</b></span>
     <input type="range" data-margin min="0" max="10" value="2" style="width:100%"></label>
-   ${field(fa('رنگ کد','Foreground'),'<input type="color" data-fg value="#2a2723">')}
-   ${field(fa('پس‌زمینه','Background'),'<input type="color" data-bg value="#ffffff">')}
-   <label class="jk-check"><input type="checkbox" data-round> ${fa('نقطه‌های گرد','Round dots')}</label>
+   ${field(fa('رنگ کد','Foreground'),'<span style="display:flex;gap:8px;align-items:center"><input type="color" data-fg value="#2a2723" style="flex:1;min-width:0"><input class="jk-input mono" data-fghex value="#2A2723" dir="ltr" spellcheck="false" maxlength="7" style="width:92px;flex:none;text-transform:uppercase"></span>')}
+   ${field(fa('پس‌زمینه','Background'),'<span style="display:flex;gap:8px;align-items:center"><input type="color" data-bg value="#ffffff" style="flex:1;min-width:0"><input class="jk-input mono" data-bghex value="#FFFFFF" dir="ltr" spellcheck="false" maxlength="7" style="width:92px;flex:none;text-transform:uppercase"></span>')}
+   <label class="jk-check" style="min-height:40px"><input type="checkbox" data-round style="width:18px;height:18px;flex:none;margin:0;accent-color:var(--accent,#3554f5);cursor:pointer"> ${fa('نقطه‌های گرد','Round dots')}</label>
    ${field('PNG px','<input class="jk-input" data-size type="number" value="1024" min="128" max="4096">')}
    <button class="jk-btn block" data-x="svg">SVG</button><button class="jk-btn block" data-x="png">PNG</button>
    <button class="jk-btn block ghost" data-copy>${fa('کپی محتوا','Copy payload')}</button>`,
   `<div data-fields></div><div class="jk-qr" data-qr></div><p class="jk-hint" data-warn></p>
-   <p class="jk-hint" data-payload dir="auto"></p>`);
+   <p class="jk-hint mono" data-payload dir="ltr" style="max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center"></p>`);
  const F={link:[['url',fa('نشانی','URL'),'https://anjamino.pages.dev']],
   text:[['text',fa('متن','Text'),fa('سلام از انجامینو','Hello from Anjamino')]],
   wifi:[['ssid','SSID','MyWiFi'],['pass',fa('رمز','Password'),''],['sec',fa('امنیت','Security'),'WPA']],
@@ -390,11 +390,15 @@ function qrTool(body,tool){
   vcard:[['name',fa('نام','Name'),''],['phone',fa('تلفن','Phone'),''],['email',fa('ایمیل','Email'),''],['org',fa('سازمان','Organization'),'']],
   geo:[['lat',fa('عرض','Latitude'),'35.6892'],['lng',fa('طول','Longitude'),'51.3890']]};
  function fields(){$(body,'[data-fields]').innerHTML=F[type].map(([k,l,v])=>
-   field(l,`<input class="jk-input" data-f="${k}" value="${esc(v)}">`)).join('');
-  $$(body,'[data-f]').forEach(e=>e.oninput=render);}
+   k==='sec'?field(l,`<select class="jk-input" data-f="sec">
+     <option value="WPA" selected>WPA/WPA2</option><option value="WEP">WEP</option>
+     <option value="nopass">${fa('بدون رمز','Open')}</option></select>`)
+   :field(l,`<input class="jk-input" data-f="${k}" value="${esc(v)}">`)).join('')
+   +(type==='wifi'?`<label class="jk-check" style="min-height:40px"><input type="checkbox" data-f="hidden" style="width:18px;height:18px;flex:none;margin:0;accent-color:var(--accent,#3554f5);cursor:pointer"> ${fa('شبکه مخفی','Hidden network')}</label>`:'');
+  $$(body,'[data-f]').forEach(e=>{e.oninput=render;e.onchange=render;});}
  function payload(){const v=vals(body);
   const e2=s=>String(s||'').replace(/([\\;,:\"])/g,'\\$1');
-  switch(type){case 'wifi':return `WIFI:T:${v.sec||'WPA'};S:${e2(v.ssid)};P:${e2(v.pass)};;`;
+  switch(type){case 'wifi':return `WIFI:T:${v.sec||'WPA'};S:${e2(v.ssid)};${v.sec==='nopass'?'':'P:'+e2(v.pass)+';'}${v.hidden?'H:true;':''};`;
    case 'email':return `mailto:${v.to}?subject=${encodeURIComponent(v.subject||'')}&body=${encodeURIComponent(v.body||'')}`;
    case 'phone':return 'tel:'+v.num;case 'sms':return `sms:${v.num}?body=${encodeURIComponent(v.msg||'')}`;
    case 'vcard':return `BEGIN:VCARD\nVERSION:3.0\nFN:${v.name}\nTEL:${v.phone}\nEMAIL:${v.email}\nORG:${v.org}\nEND:VCARD`;
@@ -415,13 +419,20 @@ function qrTool(body,tool){
   const lum=h=>{const n=parseInt(h.slice(1),16);return(.299*(n>>16)+.587*(n>>8&255)+.114*(n&255))/255;};
   $(body,'[data-warn]').textContent=Math.abs(lum(fg)-lum(bg))<.35
    ?fa('⚠️ کنتراست کمه؛ شاید اسکن نشه','⚠️ Low contrast; may not scan'):'';
-  $(body,'[data-payload]').textContent=payload();
+  const payEl=$(body,'[data-payload]');payEl.textContent=payload();payEl.title=payload();
+  $(body,'[data-fghex]').value=fg.toUpperCase();$(body,'[data-bghex]').value=bg.toUpperCase();
   ui.status(q?`${fa('نسخه','Version')} · ${q.getModuleCount()}×${q.getModuleCount()} · ${ecc}`:fa('خطا','Error'));}
  bindRail(body,m=>{type=m;fields();render();});
  bindSeg(body,v=>{ecc=v;render();});
  $(body,'[data-margin]').oninput=e=>{margin=+e.target.value;
   $(body,'[data-marginval]').textContent=margin;render();};
  ['[data-fg]','[data-bg]','[data-round]'].forEach(s=>$(body,s).oninput=render);
+ [['[data-fghex]','[data-fg]'],['[data-bghex]','[data-bg]']].forEach(([h,c])=>{
+  $(body,h).onchange=e=>{let v=e.target.value.trim();if(v&&v[0]!=='#')v='#'+v;
+   if(/^#[0-9a-f]{6}$/i.test(v))$(body,c).value=v;render();};});
+ const wifiBtn=$(body,'[data-rail="wifi"]');
+ if(wifiBtn){wifiBtn.style.minWidth='58px';const sm=wifiBtn.querySelector('small');
+  if(sm)sm.style.whiteSpace='nowrap';}
  $(body,'[data-x=svg]').onclick=()=>dlText(svgString(1024),'anjamino-qr.svg','image/svg+xml');
  $(body,'[data-x=png]').onclick=()=>{const size=+$(body,'[data-size]').value||1024;
   const img=new Image();img.onload=()=>{const cv=document.createElement('canvas');cv.width=cv.height=size;

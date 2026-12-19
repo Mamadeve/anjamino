@@ -1138,3 +1138,115 @@ input[type=range]::-moz-range-progress{height:6px;border-radius:99px;background:
  #scrim{top:0}
 }
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+
+/* ===== Shell audit fixes: bidi, fade ghosts, sidebar bottom, settings,
+   sliders, related rail, search wrap, footer wrap ===== */
+/* Bidi punctuation: isolate Latin runs (catalog titles/descs via <bdi>,
+   keyboard hints, badges) so ., (), % stay at their own end in RTL. */
+bdi,kbd,.badge,.sb-count{unicode-bidi:isolate}
+kbd{direction:ltr;white-space:nowrap}
+.fmt-chips{direction:ltr}
+.dir-arrow{display:inline-block}
+[dir=rtl] .dir-arrow{transform:scaleX(-1)}
+.sb-sub a.sb-all::after{content:" ›"}
+[dir=rtl] .sb-sub a.sb-all::after{content:" ‹"}
+/* Tool output follows its own first strong character instead of being
+   forced LTR, so Persian results punctuate correctly; code stays LTR. */
+.out{unicode-bidi:plaintext;text-align:start}
+textarea,input[type=text],input[type=search]{unicode-bidi:plaintext}
+/* Slow fade ghosts: staggered cards/rows sat invisible (animation-fill
+   both + delays up to .3s, menus .34s, drawer .45s). Shorten every
+   entrance; content should never look like an empty ghost. */
+#view,main,.jk,.card,.catcard,.featcard,.themecard,.panel,.tabpage,
+.ied,.handoff-banner,.pal-box{animation-duration:.14s}
+.sb-cat.open .sb-sub,html .sb-cat.open .sb-sub,
+html details[open],.setrow{animation-duration:.16s}
+.setrow:nth-child(n){animation-delay:0s}
+#scrim{animation-duration:.16s}
+.toast{animation-duration:.18s}
+/* Sidebar bottom clipped: flex children could shrink, and the scroll
+   container's bottom padding is dropped when content overflows, so the
+   settings/coffee rows at the bottom were cut. Pin children, reserve
+   safe-area space inside the last block itself. */
+#sidebar{padding-bottom:calc(18px + env(safe-area-inset-bottom));
+ scroll-padding-bottom:calc(18px + env(safe-area-inset-bottom))}
+#sidebar>*{flex:0 0 auto}
+#sidebar.glass-real::before,#sidebar.glass-real::after{flex:none}
+.sb-bottom{flex:none;padding-bottom:calc(2px + env(safe-area-inset-bottom))}
+/* Settings: cap the column width, keep switch + its state label on one
+   line, and stack account meta instead of jumbling username/id. */
+.settings-wrap{max-width:760px;width:100%;margin-inline:auto}
+.setrow .grow{min-width:0}
+.setrow>button{flex:0 0 auto}
+.switch-ctl{display:inline-flex;align-items:center;gap:10px;flex:0 0 auto;
+ margin-inline-start:auto;white-space:nowrap}
+.switch-state{font-weight:800}
+.switch-state.off{color:var(--ink-4)}
+label.switch{flex-direction:row}
+.account-card{flex-wrap:nowrap;align-items:flex-start}
+.account-card .grow{flex:1 1 auto;min-width:0}
+.account-card h3,.account-card p{overflow-wrap:anywhere}
+.account-meta{display:flex;flex-direction:column;gap:3px}
+.account-meta>span{display:flex;gap:6px;flex-wrap:wrap;min-width:0}
+.account-meta bdi{overflow-wrap:anywhere}
+/* Sliders (global): always LTR (min left, max right, like the switch),
+   fill inset by the thumb radius so its edge meets the thumb centre at
+   0%/100% instead of overshooting, and a visibly muted disabled state. */
+input[type=range],.ied-range,.jk-field input[type=range]{direction:ltr;
+ height:32px;background:transparent;cursor:pointer;--thumb:28px}
+input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:99px;
+ background:linear-gradient(to right,#0a84ff
+  calc(var(--thumb)/2 + (100% - var(--thumb))*var(--fill-frac,.5)),
+  rgba(118,118,128,.3) 0)}
+input[type=range]::-moz-range-track{height:6px;border-radius:99px;
+ background:rgba(118,118,128,.3)}
+input[type=range]::-moz-range-progress{height:6px;border-radius:99px;
+ background:#0a84ff}
+input[type=range]:focus-visible{outline:3px solid var(--accent,#0a84ff);
+ outline-offset:2px;border-radius:99px}
+input[type=range]:disabled{cursor:not-allowed;opacity:.45;
+ filter:grayscale(.7)}
+input[type=range]:disabled::-webkit-slider-runnable-track{
+ background:linear-gradient(to right,rgba(118,118,128,.55)
+  calc(var(--thumb)/2 + (100% - var(--thumb))*var(--fill-frac,.5)),
+  rgba(118,118,128,.25) 0)}
+input[type=range]:disabled::-webkit-slider-thumb{box-shadow:none;
+ cursor:not-allowed}
+input[type=range]:disabled::-moz-range-progress{background:rgba(118,118,128,.55)}
+input[type=range]:disabled::-moz-range-thumb{box-shadow:none}
+/* Related rail: don't stretch into a tall empty column beside a long
+   tool body; merged related+popular grid lives below (app.js). */
+.jk-right{align-self:flex-start;position:sticky;
+ top:calc(var(--header-height) + 12px)}
+.jk-card{align-items:center}
+.jk-card>span{flex:0 0 auto}
+/* Search wrap (EN especially): "Search everything" + Ctrl K, palette
+   rows and palette footer must ellipsize, never wrap mid-control. */
+.sb-search>span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;
+ text-overflow:ellipsis;text-align:start}
+.sb-search kbd{flex:none}
+.pal-head input{min-width:0}
+.pal-row .pal-text{flex:1;min-width:0}
+.pal-text b,.pal-text small{display:block;white-space:nowrap;
+ overflow:hidden;text-overflow:ellipsis}
+.pal-foot{flex-wrap:nowrap}
+.pal-foot>span{white-space:nowrap}
+.pal-foot>span:last-child{min-width:0;overflow:hidden;
+ text-overflow:ellipsis}
+.toolbar .grow{min-width:0}
+/* Footer wrap: brand takes its own flexible slot, links never break
+   mid-label; on phones a tidy two-column grid instead of ragged rows. */
+#foot .cols{align-items:center;gap:10px 18px}
+#foot .cols>span{flex:1 1 240px;min-width:0}
+#foot a{white-space:nowrap;padding-block:4px}
+@media(max-width:860px){
+ #sidebar{padding:16px 12px calc(18px + env(safe-area-inset-bottom));
+  transition:transform .3s cubic-bezier(.32,.72,0,1),visibility 0s linear .3s}
+ #sidebar.open{transition:transform .3s cubic-bezier(.32,.72,0,1),visibility 0s}
+ .jk-right{position:static;align-self:stretch}
+ .account-card{gap:12px}
+ #foot .cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:6px 16px}
+ #foot .cols>span{grid-column:1/-1}
+ #foot a{overflow:hidden;text-overflow:ellipsis}
+}

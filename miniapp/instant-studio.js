@@ -162,7 +162,7 @@ function analyzeText(text) {
   const paragraphs = t.split(/\n\s*\n/).filter((p) => p.trim()).length;
   const lineCount = t ? lines(t).length : 0;
   const minutes = words / 180;
-  const read = minutes < 1 ? `${fmtNum(Math.max(1, Math.round(minutes * 60)), 0)} ثانیه` : `${fmtNum(minutes, 1)} دقیقه`;
+  const read = !words ? `${fmtNum(0, 0)} ثانیه` : minutes < 1 ? `${fmtNum(Math.max(1, Math.round(minutes * 60)), 0)} ثانیه` : `${fmtNum(minutes, 1)} دقیقه`;
   return [
     `کلمه‌ها: ${fmtNum(words, 0)}`,
     `نویسه‌ها: ${fmtNum(chars, 0)} (بدون فاصله: ${fmtNum(noSpace, 0)})`,
