@@ -457,7 +457,8 @@ export default async function (message) {
   if (text.startsWith('/dev')) {
     return sendCard(chatId, '<b>ابزارهای توسعه‌دهنده</b> 🧑‍💻\n\nیکی رو انتخاب کن:', instantKeyboard('dev'));
   }
-  if (text.startsWith('/tool')) {
+  if (text.startsWith('/tools')) return sendCard(chatId, TOOLS_TEXT, categoriesKeyboard());
+  if (text === '/tool' || text.startsWith('/tool ') || text.startsWith('/tool@')) {
     const rest = text.slice('/tool'.length).trim();
     const [toolId, ...argParts] = rest.split(/\s+/);
     const tool = INSTANT_BY_ID[toolId];
@@ -482,7 +483,6 @@ export default async function (message) {
     return sendCard(chatId, 'از کجا شروع کنیم؟', await homeKeyboard(message.from.id));
   }
   if (text.startsWith('/help')) return sendCard(chatId, HELP, await homeKeyboard(message.from.id));
-  if (text.startsWith('/tools')) return sendCard(chatId, TOOLS_TEXT, categoriesKeyboard());
   if (text.startsWith('/search')) {
     const query = text.slice('/search'.length).trim();
     if (!query) {
@@ -494,8 +494,8 @@ export default async function (message) {
     const [html, kb] = searchCard(searchTools(query), query);
     return sendCard(chatId, html, kb);
   }
-  if (text === '/uuid') return send(chatId, runTextTool('dev.uuid', ''));
-  if (text === '/password') return send(chatId, runTextTool('dev.password', ''));
+  if (/^\/uuid(@\w+)?$/.test(text)) return send(chatId, runTextTool('dev.uuid', ''));
+  if (/^\/password(@\w+)?$/.test(text)) return send(chatId, runTextTool('dev.password', ''));
   if (text.startsWith('/favorites')) {
     const rows = await db.select().from(favorites)
       .where(eq(favorites.owner_telegram_id, message.from.id)).all().catch(() => []);

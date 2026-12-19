@@ -1184,8 +1184,9 @@ function totpGen(body,tool){
    const uri=`otpauth://totp/${encodeURIComponent(issuer)}:${encodeURIComponent(account)}?secret=${base32Encode(secret)}&issuer=${encodeURIComponent(issuer)}&digits=${digits}&period=${period}&algorithm=${algo.replace('-','')}`;
    $(body,'[data-uri]').textContent=uri;
    const qrEl=$(body,'[data-qr]');
-   if(window.QRCode&&qrEl.dataset.uri!==uri){qrEl.dataset.uri=uri;qrEl.innerHTML='';
-    try{new window.QRCode(qrEl,{text:uri,width:180,height:180});}catch(e){}}
+   if(window.qrcode&&qrEl.dataset.uri!==uri){qrEl.dataset.uri=uri;
+    try{const q=window.qrcode(0,'M');q.addData(uri);q.make();
+      qrEl.innerHTML=q.createSvgTag({cellSize:4,margin:8,scalable:true});}catch(e){}}
    ui.status(fa('کد زنده','Live code')+' · '+left+'s');
   }catch(e){codeEl.innerHTML=`<p class="jk-err">✕ ${esc(e.message||e)}</p>`;}}
  secretEl.oninput=tick;

@@ -45,7 +45,10 @@ studios:{
   "files": {
    "file": "files-studio.js",
    "global": "FilesStudio",
-   "count": 32
+   "count": 32,
+   "deps": [
+    "vendor/qrcode.min.js"
+   ]
   },
   "bespoke": {
    "file": "bespoke-studio.js",

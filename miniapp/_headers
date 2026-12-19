@@ -27,3 +27,9 @@
 
 /*-studio.js
   Cache-Control: public, max-age=0, must-revalidate
+
+/studio-map.js
+  Cache-Control: public, max-age=0, must-revalidate
+
+/glass.js
+  Cache-Control: public, max-age=0, must-revalidate

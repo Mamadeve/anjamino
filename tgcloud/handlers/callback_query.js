@@ -153,8 +153,11 @@ export default async function (query) {
     if (!tool.needsArgs) {
       await rememberTool(query.from.id, tool.id);
       try {
+        const instResult = runInstant(tool.id, '', '');
+        if (!String(instResult).trim() || /^(نتیجه خالیه|پیدا نشد|موردی پیدا نشد)/.test(String(instResult).trim()))
+          throw new Error('needs input');
         const instCatalog = catalogIdForBotTool(tool.id);
-        return show(`<b>${esc(tool.title)}</b>\n\n<code>${esc(runInstant(tool.id, '', ''))}</code>`,
+        return show(`<b>${esc(tool.title)}</b>\n\n<code>${esc(instResult)}</code>`,
           keyboard([
             ...(instCatalog ? [[miniAppButton('🧰 همین ابزار در مینی‌اپ', instCatalog)]] : []),
             [{ text: '⭐ محبوب کن', callback_data: `fav:${tool.id}` },

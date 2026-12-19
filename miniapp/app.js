@@ -1453,7 +1453,7 @@ function route(scroll = true) {
   const hash = location.hash || '#/';
   let m;
   if ((m = hash.match(/^#\/tool\/(.+)/))) {
-    const tool = byId(decodeURIComponent(m[1]));
+    let tool=null;try{tool=byId(decodeURIComponent(m[1]));}catch{tool=null;}
     if (!tool) { location.hash = '#/tools'; return; }
     routeState = { name: 'tool', tool, slug: toolCat(tool).slug };
     renderSidebar(); renderTopbar(); viewTool(tool);
@@ -1498,6 +1498,9 @@ function syncRanges(root){(root||document).querySelectorAll('input[type=range]')
 document.addEventListener('input',(e)=>{if(e.target.matches&&e.target.matches('input[type=range]'))syncRange(e.target);},true);
 new MutationObserver(()=>syncRanges()).observe(document.body,{childList:true,subtree:true});
 if(tg&&tg.BackButton)try{tg.BackButton.onClick(()=>{location.hash='#/';});}catch{}
+document.addEventListener('click',(e)=>{const a=e.target.closest&&e.target.closest('a[href="#related"]');
+  if(a){e.preventDefault();const el=document.getElementById('related');
+    if(el)el.scrollIntoView({behavior:'smooth',block:'start'});}});
 window.addEventListener('hashchange', () => route());
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
 document.addEventListener('paste', (e) => {
