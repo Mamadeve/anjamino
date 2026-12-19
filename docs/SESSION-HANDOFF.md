@@ -416,3 +416,8 @@ ps aux | grep "[r]unner.py"; bash worker/ensure-worker.sh
   style cards; persisted per Telegram account (`settings.style`), dark/light
   still independent. Boot script applies before paint (no flash).
 - miniapp-dist.zip rebuilt (25 files, 2.0MB); Cloudflare deploy = parent step.
+
+## Mobile size repair after Liquid Glass (2026-12-19)
+- Mohammad: all sizes messy on phone. Added mobile CSS layer in miniapp/styles.css (860/430/390/360px): no horizontal scroll, drawer min(86vw,320px), compact topbar (category crumb hidden <=430), 2-col cards, settings theme cards grid, 16px inputs (no iOS zoom), 40-48px tap targets, editor rail/panel/zoom/slider sizing, safe-area padding, hover transforms off on touch.
+- Tests: node --check all miniapp JS, CSS brace balance, width arithmetic 360/390/430, HTTP 200. No headless browser; live phone check pending.
+- miniapp-dist.zip rebuilt; Cloudflare deploy = parent browser step.
