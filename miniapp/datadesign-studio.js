@@ -82,6 +82,11 @@ function injectCss() {
 .dd-bar{height:8px;border-radius:99px;background:var(--surface-2,#efebe3);overflow:hidden;min-width:70px}
 .dd-bar i{display:block;height:100%;background:var(--accent,#3554f5)}
 .dd-scroll{overflow:auto;max-height:520px}
+.dd-chart{margin-inline:auto}
+.dd-chart svg{width:100%;height:auto;display:block}
+.dd-tablewrap{margin-top:12px}
+.dd-tablewrap .jk-table th,.dd-tablewrap .jk-table td{padding:9px 12px;line-height:1.45}
+.dd-tablewrap .jk-table th:first-child,.dd-tablewrap .jk-table td:first-child{text-align:center}
 .dd-miss{background:#d4291b26!important}.dd-dup{background:#f6dc8455!important}
 .dd-ok{color:var(--success,#12804a);font-weight:800}
 .dd-bad{color:var(--danger,#d4291b);font-weight:800}
@@ -177,7 +182,11 @@ const outBlock = (label) => `<h3>${esc(label || fa('خروجی', 'Output'))}</h3
 function bindControls(root, st, update) {
   $$(root, '[data-k]').forEach((el) => {
     const k = el.dataset.k;
+    let lastVal;
     const apply = () => {
+      const curVal = el.type === 'checkbox' ? el.checked : el.value;
+      if (el.type === 'range' && curVal === lastVal) return; /* slider input+change pair */
+      lastVal = curVal;
       if (el.type === 'checkbox') st[k] = el.checked;
       else if (el.type === 'range' || el.type === 'number') st[k] = num(el.value, st[k]);
       else st[k] = el.value;
@@ -416,7 +425,7 @@ const parseNums = (text) => String(text || '').split(/[\s,;|]+/)
 function tableHtml(head, rows, opts) {
   const o = opts || {}, limit = o.limit || 300;
   const cellCls = o.cellCls || (() => '');
-  return `<div class="jk-tablewrap dd-scroll"><table class="jk-table" dir="auto">
+  return `<div class="jk-tablewrap dd-scroll dd-tablewrap"><table class="jk-table" dir="auto">
    <thead><tr>${o.index ? '<th>#</th>' : ''}${head.map((h, i) =>
      `<th data-col="${i}">${esc(h)}${o.sortCol === i ? (o.sortDir > 0 ? ' ▲' : ' ▼') : ''}</th>`).join('')}</tr></thead>
    <tbody>${rows.slice(0, limit).map((r, ri) =>
@@ -798,7 +807,7 @@ const CSV_TIPS = {
 function csvTool(body, tool, mode) {
   const st = { delim: 'auto', header: true, tab: 'table', query: '',
     col: 0, col2: 1, labelCol: 1, valueCol: 3, chartType: 'bar', agg: 'sum',
-    bins: 8, sep: ' - ', splitSep: ',', parts: 2, keepOrig: false,
+    bins: 8, chartH: 340, sep: ' - ', splitSep: ',', parts: 2, keepOrig: false,
     sortCol: 3, sortDir: 'desc', filterCol: 1, filterOp: 'contains', filterVal: '',
     trim: true, dedupe: true, dropEmptyRows: true, dropEmptyCols: false,
     fill: '', caseMode: 'none', caseCol: 0, renameFrom: '', renameTo: '',
@@ -869,6 +878,7 @@ function csvTool(body, tool, mode) {
         [['sum', 'SUM'], ['avg', 'AVG'], ['count', 'COUNT'], ['min', 'MIN'], ['max', 'MAX'],
          ['none', fa('بدون تجمیع', 'None')]], st.agg)
       + range('bins', fa('بازه‌های هیستوگرام', 'Histogram bins'), 3, 30, st.bins)
+      + range('chartH', fa('ارتفاع نمودار', 'Chart height'), 200, 520, st.chartH, 10, 'px')
       + `<button class="jk-btn block" data-btn="chartpng">⬇ PNG</button>`;
     const cleanCtl = () => h3(fa('پاک‌سازی', 'Clean'))
       + checkIn('trim', fa('حذف فاصله‌های اضافه', 'Trim spaces'), st.trim)
@@ -1070,7 +1080,7 @@ function csvTool(body, tool, mode) {
       lastSvg = chartSvg(st.chartType, d.labels || [], d.values || [],
         { bins: st.bins, points: d.points,
           title: (head[st.valueCol] || '') + ' / ' + (head[st.labelCol] || '') });
-      return `<div dir="ltr">${lastSvg}</div>`;
+      return `<div class="dd-chart" dir="ltr" style="max-width:${st.chartH * 2}px">${lastSvg}</div>`;
     };
     let status = `${fmt(rows.length, 0)} ${fa('ردیف', 'rows')} · ${fmt(head.length, 0)} ${fa('ستون', 'columns')} · ${delimName(usedDelim)}`;
     if (isStudio) {
@@ -1248,7 +1258,16 @@ function csvTool(body, tool, mode) {
       out = { text: '\ufeff' + text, name: 'anjamino.csv', type: 'text/csv;charset=utf-8' };
     }
     if (info) info.textContent = fmt(viewRows.length, 0) + ' / ' + fmt(rows.length, 0);
-    setCode(body, out.text.length > 6000 ? out.text.slice(0, 6000) + '\n…' : out.text);
+    const chartOut = (isStudio && st.tab === 'chart') || mode === 'csv-chart';
+    const dupOut = isStudio && ['table', 'columns'].includes(st.tab);
+    setCode(body, chartOut
+      ? fa('نمودار آماده است؛ کپی/دانلود، فایل SVG می‌دهد.',
+          'Chart ready — Copy/Download gives the SVG file.')
+      : dupOut
+        ? fmt(rows.length, 0) + ' × ' + fmt(head.length, 0) + ' · '
+          + fa('خروجی کامل در زبانه تبدیل است؛ کپی/دانلود همین حالا هم کار می‌کند.',
+              'Full output is in the Convert tab; Copy/Download already work.')
+        : out.text.length > 6000 ? out.text.slice(0, 6000) + '\n…' : out.text);
     ui.status(status);
   }
   inp.value = mode === 'tsv-to-csv' ? SAMPLE_CSV.replace(/,/g, '\t') : SAMPLE_CSV;
@@ -1642,7 +1661,7 @@ function statsTool(body, tool, mode) {
       return ['P' + p, r2(s.sorted[lo] + (s.sorted[hi] - s.sorted[lo]) * (idx - lo))];
     });
     view.innerHTML = statCards(cards)
-      + `<div dir="ltr">${chartSvg('histogram', [], nums, { bins: st.bins,
+      + `<div class="dd-chart" dir="ltr" style="max-width:680px">${chartSvg('histogram', [], nums, { bins: st.bins,
           title: fa('توزیع', 'Distribution') })}</div>`
       + `<h3 style="margin:14px 0 6px">${fa('صدک‌ها', 'Percentiles')}</h3>`
       + tableHtml([fa('صدک', 'Percentile'), fa('مقدار', 'Value')],
@@ -1699,8 +1718,8 @@ function genTool(body, tool, opts) {
       <div data-view style="margin-top:12px"></div>`);
   const refs = { body, prev: $(body, '[data-prev]'), view: $(body, '[data-view]'), ui };
   let out = { text: '', name: 'anjamino.css', type: 'text/css;charset=utf-8' };
-  function run() {
-    const r = opts.update(opts.state, refs) || {};
+  function run(k) {
+    const r = opts.update(opts.state, refs, k) || {};
     out = { text: r.code != null ? r.code : out.text,
       blob: r.blob, name: r.name || out.name, type: r.type || out.type };
     setCode(body, out.blob ? (r.code || '') : out.text);
@@ -1850,7 +1869,8 @@ function paletteGen(body, tool) {
 }
 function gradientGen(body, tool) {
   const st = { type: 'linear', angle: 135, c1: '#3554f5', c2: '#8b5cf6',
-    c3: '#ec4899', p1: 0, p2: 52, p3: 100, use3: true };
+    c3: '#ec4899', p1: 0, p2: 52, p3: 100, use3: true,
+    sizePreset: '1920x1080', w: 1920, h: 1080 };
   const presets = [['#3554f5', '#8b5cf6', '#ec4899'], ['#f59e0b', '#ef4444', '#7c2d12'],
     ['#0b7285', '#12b886', '#a9e34b'], ['#111827', '#374151', '#9ca3af'],
     ['#f6dc84', '#f3b1a8', '#e2b1ec']];
@@ -1870,6 +1890,13 @@ function gradientGen(body, tool) {
       <h3>${fa('پیش‌فرض‌ها', 'Presets')}</h3>
       <div class="jk-presets">${presets.map((p, i) =>
         `<button data-btn="preset${i}" style="background:linear-gradient(135deg,${p.join(',')})" title="${p.join(' ')}"></button>`).join('')}</div>
+      <h3>${fa('اندازه PNG', 'PNG size')}</h3>
+      ${fld(fa('پیش‌فرض', 'Preset'), seg('sizePreset',
+        [['1920x1080', '1920×1080'], ['1080x1080', '1080×1080'],
+         ['1080x1920', '1080×1920'], ['1280x720', '1280×720'],
+         ['custom', fa('دلخواه', 'Custom')]], st.sizePreset))}
+      ${numIn('w', fa('عرض (px)', 'Width (px)'), st.w, 1)}
+      ${numIn('h', fa('ارتفاع (px)', 'Height (px)'), st.h, 1)}
       <button class="jk-btn block" data-btn="png">⬇ PNG 1920×1080</button>`,
     center: `<div class="jk-grad" data-prev style="height:380px"></div>
       <div data-view style="margin-top:12px"></div>`,
@@ -1883,26 +1910,42 @@ function gradientGen(body, tool) {
         });
         run();
       } else if (kind === 'png') {
+        const w = Math.round(clamp(st.w || 1920, 16, 8192));
+        const h = Math.round(clamp(st.h || 1080, 16, 8192));
         const cv = document.createElement('canvas');
-        cv.width = 1920; cv.height = 1080;
+        cv.width = w; cv.height = h;
         const g = cv.getContext('2d');
+        const diag = Math.hypot(w, h) / 2;
         let gr;
-        if (st.type === 'radial') gr = g.createRadialGradient(960, 540, 60, 960, 540, 1100);
+        if (st.type === 'radial')
+          gr = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, diag);
         else if (st.type === 'conic' && g.createConicGradient)
-          gr = g.createConicGradient(st.angle * Math.PI / 180, 960, 540);
+          gr = g.createConicGradient(st.angle * Math.PI / 180, w / 2, h / 2);
         else {
           const rad = (st.angle - 90) * Math.PI / 180;
-          const x = Math.cos(rad) * 1100, y = Math.sin(rad) * 1100;
-          gr = g.createLinearGradient(960 - x, 540 - y, 960 + x, 540 + y);
+          const x = Math.cos(rad) * diag, y = Math.sin(rad) * diag;
+          gr = g.createLinearGradient(w / 2 - x, h / 2 - y, w / 2 + x, h / 2 + y);
         }
         gr.addColorStop(clamp(st.p1, 0, 100) / 100, st.c1);
         gr.addColorStop(clamp(st.p2, 0, 100) / 100, st.c2);
         if (st.use3) gr.addColorStop(clamp(st.p3, 0, 100) / 100, st.c3);
-        g.fillStyle = gr; g.fillRect(0, 0, 1920, 1080);
+        g.fillStyle = gr; g.fillRect(0, 0, w, h);
         cv.toBlob((b) => { if (b) dl(b, 'anjamino-gradient.png'); }, 'image/png');
       }
     },
-    update(s, refs) {
+    update(s, refs, k) {
+      if (k === 'sizePreset' && s.sizePreset !== 'custom') {
+        [s.w, s.h] = s.sizePreset.split('x').map(Number);
+        ['w', 'h'].forEach((key) => {
+          const el = $(body, `[data-k="${key}"]`); if (el) el.value = s[key];
+        });
+      } else if ((k === 'w' || k === 'h') && s.sizePreset !== 'custom') {
+        s.sizePreset = 'custom';
+        $$(body, '[data-segk="sizePreset"]').forEach((b) =>
+          b.classList.toggle('on', b.dataset.segv === 'custom'));
+      }
+      s.w = Math.round(clamp(s.w || 1920, 16, 8192));
+      s.h = Math.round(clamp(s.h || 1080, 16, 8192));
       const stops = [[s.c1, s.p1], [s.c2, s.p2], ...(s.use3 ? [[s.c3, s.p3]] : [])]
         .sort((a, b) => a[1] - b[1])
         .map(([c, p]) => normHex(c) + ' ' + p + '%').join(', ');
@@ -1910,11 +1953,15 @@ function gradientGen(body, tool) {
         : s.type === 'radial' ? `radial-gradient(circle at center, ${stops})`
         : `conic-gradient(from ${s.angle}deg at center, ${stops})`;
       refs.prev.style.background = grad;
+      refs.prev.style.height = Math.round(clamp(560 * s.h / s.w, 180, 480)) + 'px';
+      const pngBtn = $(body, '[data-btn="png"]');
+      if (pngBtn) pngBtn.textContent = '⬇ PNG ' + s.w + '×' + s.h;
       refs.view.innerHTML = `<div class="dd-row">${[s.c1, s.c2, ...(s.use3 ? [s.c3] : [])]
         .map((c) => `<span class="dd-chip" data-copy="${normHex(c)}" dir="ltr"
           style="cursor:pointer"><i style="display:inline-block;width:12px;height:12px;border-radius:3px;background:${normHex(c)};vertical-align:-2px"></i> ${normHex(c)}</span>`).join('')}</div>`;
       return { code: cssRule('.gradient', { background: grad }),
-        name: 'anjamino-gradient.css', status: s.type + ' · ' + stops };
+        name: 'anjamino-gradient.css',
+        status: s.type + ' · ' + s.w + '×' + s.h + ' · ' + stops };
     },
   });
 }

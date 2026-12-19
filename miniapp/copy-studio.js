@@ -43,7 +43,7 @@ function bindDrop(root,onFiles,multi){const d=$(root,'[data-drop]');if(!d)return
 function railBtns(items,active){return items.map(([id,ico,label])=>`<button class="jk-railbtn ${id===active?'on':''}" data-rail="${id}" title="${esc(label)}">${ico}<small>${esc(label)}</small></button>`).join('');}
 function seg(items,val){return `<div class="jk-seg">${items.map(([v,l])=>`<button data-seg="${v}" class="${v===val?'on':''}">${esc(l)}</button>`).join('')}</div>`;}
 function bindSeg(root,fn){$$(root,'[data-seg]').forEach(b=>b.onclick=()=>{$$(root,'[data-seg]').forEach(x=>x.classList.toggle('on',x===b));fn(b.dataset.seg);});}
-function slider(label,min,max,val,unit){return `<label class="jk-field"><span>${esc(label)} <b data-val><bdi dir="ltr">${val}${unit||''}</bdi></b></span><input type="range" min="${min}" max="${max}" value="${val}" data-slider="${esc(label)}"></label>`;}
+function slider(label,min,max,val,unit){return `<label class="jk-field"><span>${esc(label)} <b data-val><bdi dir="ltr">${val}${unit||''}</bdi></b></span><input type="range" class="${min<0&&max>0?'range-bipolar':''}" min="${min}" max="${max}" value="${val}" data-slider="${esc(label)}"></label>`;}
 function bindSliders(root,fn){$$(root,'[data-slider]').forEach(s=>s.oninput=()=>{const b=s.closest('.jk-field').querySelector('[data-val] bdi');if(b)b.textContent=s.value+(b.textContent.replace(/^-?[\d.]+/,''));fn(s.dataset.slider,+s.value);});}
 
 /* ================= CSV Studio ================= */
@@ -244,7 +244,7 @@ function regexTester(body,tool){
    const matches=[...inp.value.matchAll(rx)].slice(0,5000);const t0=performance.now();
    let h='',last=0;matches.slice(0,200).forEach(m=>{h+=esc(inp.value.slice(last,m.index))+'<mark>'+esc(m[0])+'</mark>';last=m.index+m[0].length;});
    hl.innerHTML=h+esc(inp.value.slice(last));
-   list.innerHTML=matches.slice(0,200).map((m,i)=>`<div class="jk-card mono">#${i+1} [${m.index}–${m.index+m[0].length}] ${esc(m[0])}${m.length>1?' · '+m.slice(1).map((g,j)=>`$${j+1}=${esc(g??'')}`).join(' '):''}${m.groups?' · '+Object.entries(m.groups).map(([k,v])=>k+'='+esc(v??'')).join(' '):''}</div>`).join('');
+   list.innerHTML=matches.slice(0,200).map((m,i)=>`<div class="jk-card mono" dir="ltr" style="text-align:left">#${i+1} [${m.index}–${m.index+m[0].length}] ${esc(m[0])}${m.length>1?' · '+m.slice(1).map((g,j)=>`$${j+1}=${esc(g??'')}`).join(' '):''}${m.groups?' · '+Object.entries(m.groups).map(([k,v])=>k+'='+esc(v??'')).join(' '):''}</div>`).join('');
    if(repOn)hl.innerHTML='<b>'+fa('نتیجه جایگزینی:','Replaced:')+'</b><br>'+esc(inp.value.replace(rx,$(body,'[data-replace]').value));
    ui.status(`${matches.length} ${fa('تطابق','matches')} · ${(performance.now()-t0).toFixed(1)} ms`);
   }catch(e){hl.innerHTML=`<span class="jk-err">✕ ${esc(e.message)}</span>`;list.innerHTML='';ui.status('✕ '+t().error);}}
@@ -271,7 +271,7 @@ function gradientGen(body,tool){
    <button class="jk-btn block" data-random>🎲 ${fa('تصادفی','Randomize')}</button>
    ${slider(fa('زاویه','Angle'),0,360,90,'°')}${slider(fa('مرکز X','Center X'),0,100,50,'%')}${slider(fa('مرکز Y','Center Y'),0,100,50,'%')}
    <h3>${fa('شکل','Shape')}</h3>${seg([['circle',fa('دایره','Circle')],['ellipse',fa('بیضی','Ellipse')]],'circle')}
-   <h3>PNG</h3><div class="jk-toolbar"><input class="jk-input" data-w type="number" value="1920" min="1" max="8192"><span>×</span><input class="jk-input" data-h type="number" value="1088" min="1" max="8192"></div>`,
+   <h3>PNG</h3><div class="jk-toolbar"><input class="jk-input" data-w type="number" value="1920" min="1" max="8192"><span>×</span><input class="jk-input" data-h type="number" value="1080" min="1" max="8192"></div>`,
   `<div class="jk-grad" data-preview></div>
    <div class="jk-stopbar" data-bar></div><div data-stops></div>
    <div class="jk-out mono" data-css dir="ltr"></div>`);
@@ -310,7 +310,7 @@ function gradientGen(body,tool){
  $(body,'[data-random]').onclick=()=>{stops=stops.map(s=>({...s,c:'#'+Math.floor(Math.random()*16777215).toString(16).padStart(6,'0')}));render();};
  render();
  ui.onExport(()=>{const w=Math.min(8192,Math.max(1,+$(body,'[data-w]').value||1920)),
-   h=Math.min(8192,Math.max(1,+$(body,'[data-h]').value||1088));
+   h=Math.min(8192,Math.max(1,+$(body,'[data-h]').value||1080));
    const cv=document.createElement('canvas');cv.width=w;cv.height=h;const g=cv.getContext('2d');
    let gr;const sorted=stops.slice().sort((a,b)=>a.p-b.p);
    if(type==='linear'){const a=(angle-90)*Math.PI/180;
@@ -611,8 +611,17 @@ function screenshotStudio(body,tool){
    <button class="jk-btn block" data-addtext>+ ${fa('متن','Text')}</button>
    <button class="jk-btn block" data-blur>${fa('تارکردن وسط','Blur center')}</button>`,
   `<div data-area>${dropHtml('image/*',fa('اسکرین‌شات رو اینجا بنداز یا بچسبون','Drop a screenshot here, or paste it'))}</div>
-   <canvas class="jk-canvas" data-cv width="1200" height="800"></canvas>`);
+   <canvas class="jk-canvas" data-cv width="1200" height="800" hidden style="display:none"></canvas>`);
  const cv=$(body,'[data-cv]');
+ /* Empty state: only the drop zone shows (no duplicate placeholder
+    canvas); rail/panel/save/export stay disabled until an image loads. */
+ function syncEmpty(){const has=!!img;
+  cv.hidden=!has;cv.style.display=has?'':'none';
+  $$(body,'[data-rail],.jk-right button,.jk-right input,.jk-right select')
+   .forEach(c=>c.disabled=!has);
+  ['save','export'].forEach(a=>{const b=$(body,`[data-act=${a}]`);
+   if(b){b.disabled=!has;
+    b.title=has?'':fa('اول اسکرین‌شات رو انتخاب کن','Choose a screenshot first');}});}
  function draw(){const g=cv.getContext('2d');
   let W=1200,H=800;
   if(img&&canvasRatio==='auto'){W=img.naturalWidth+pad*2;H=img.naturalHeight+pad*2+(frame==='none'?0:56);}
@@ -622,8 +631,7 @@ function screenshotStudio(body,tool){
     const gr=g.createLinearGradient(0,0,W,H);cols.forEach((c,i)=>gr.addColorStop(i/(cols.length-1),c));g.fillStyle=gr;}
   else g.fillStyle=bg;
   g.fillRect(0,0,W,H);
-  if(!img){g.fillStyle='rgba(255,255,255,.85)';g.font='700 34px system-ui';g.textAlign='center';
-    g.fillText(fa('اسکرین‌شات رو انتخاب کن','Choose a screenshot'),W/2,H/2);return;}
+  if(!img)return;
   const barH=frame==='none'?0:56;
   const iw=Math.min(img.naturalWidth,W-pad*2),ih=iw*img.naturalHeight/img.naturalWidth;
   const x=(W-iw)/2,y=(H-ih-barH)/2;
@@ -641,10 +649,12 @@ function screenshotStudio(body,tool){
     if(a.kind==='blur'){const bx=x+iw*.3,by=y+barH+ih*.35,bw=iw*.4,bh=ih*.25;
       g.save();g.filter='blur(14px)';g.drawImage(img,img.naturalWidth*.3,img.naturalHeight*.35,img.naturalWidth*.4,img.naturalHeight*.25,bx,by,bw,bh);g.restore();}});
   g.restore();ui.status(`${W}×${H} · ${frame} · PNG`);}
- bindDrop(body,fs=>{const im=new Image();im.onload=()=>{img=im;$(body,'[data-area]').innerHTML='';draw();};
+ const setImg=im=>{img=im;$(body,'[data-area]').innerHTML='';syncEmpty();draw();};
+ bindDrop(body,fs=>{const im=new Image();im.onload=()=>setImg(im);
    im.src=URL.createObjectURL(fs[0]);});
- document.addEventListener('paste',function h(e){const f=[...(e.clipboardData||{}).files||[]][0];
-   if(f&&f.type.startsWith('image/')){const im=new Image();im.onload=()=>{img=im;draw();};im.src=URL.createObjectURL(f);}});
+ document.addEventListener('paste',function h(e){if(!body.isConnected)return;
+   const f=[...(e.clipboardData||{}).files||[]][0];
+   if(f&&f.type.startsWith('image/')){const im=new Image();im.onload=()=>setImg(im);im.src=URL.createObjectURL(f);}});
  const segs=$$(body,'.jk-seg');
  segs[0]&&$$(segs[0],'[data-seg]').forEach(b=>b.onclick=()=>{$$(segs[0],'[data-seg]').forEach(x=>x.classList.toggle('on',x===b));frame=b.dataset.seg;draw();});
  segs[1]&&$$(segs[1],'[data-seg]').forEach(b=>b.onclick=()=>{$$(segs[1],'[data-seg]').forEach(x=>x.classList.toggle('on',x===b));canvasRatio=b.dataset.seg;draw();});
@@ -655,7 +665,7 @@ function screenshotStudio(body,tool){
  $(body,'[data-bgcolor]').oninput=e=>{bg=e.target.value;draw();};
  $(body,'[data-addtext]').onclick=()=>{const tx=prompt(fa('متن نشانه','Annotation text'));if(tx){anno.push({kind:'text',text:tx});draw();}};
  $(body,'[data-blur]').onclick=()=>{anno.push({kind:'blur'});draw();};
- draw();
+ syncEmpty();draw();
  ui.onExport(()=>cv.toBlob(b=>dl(b,'anjamino-screenshot.png')));ui.onSave(()=>cv.toBlob(b=>dl(b,'anjamino-screenshot.png')));
 }
 

@@ -231,32 +231,64 @@ function converterTool(body,tool){
    <h3>${fa('مقادیر سریع','Quick values')}</h3><div class="jk-grid2">
    ${[1,10,100,1000].map(n=>`<button class="jk-btn" data-quick="${n}">${n}</button>`).join('')}</div>`,
   `<div data-fields></div><div data-out></div>`);
- const unitOpts=sel=>Object.entries(UNITS[cat].u).map(([k,v])=>
-  `<option value="${k}" ${k===sel?'selected':''}>${esc(fa(v[1],v[2]))} (${k})</option>`).join('');
- function drawFields(from,to,val){
-  const keys=Object.keys(UNITS[cat].u);
-  from=from||keys[Math.min(2,keys.length-1)];to=to||keys[Math.min(3,keys.length-1)];
-  if(cat==='temperature'){from=from||'c';to=to||'f';}
+ /* Unit label with the Latin code bidi-isolated, so «متر (m)» never
+    flips to «(m) متر» inside RTL options/table cells. */
+ const unitName=k=>fa(UNITS[cat].u[k][1],UNITS[cat].u[k][2]);
+ const unitLabel=k=>unitName(k)+' \u2066('+k+')\u2069';
+ const unitOpts=sel=>Object.entries(UNITS[cat].u).map(([k])=>
+  `<option value="${k}" ${k===sel?'selected':''}>${esc(unitLabel(k))}</option>`).join('');
+ const DEF={length:['m','cm'],weight:['kg','g'],temperature:['c','f'],
+  speed:['kmh','mph'],area:['m2','ft2'],volume:['l','ml'],bytes:['GB','MB'],
+  time:['h','min'],energy:['kWh','Wh'],pressure:['bar','kPa']};
+ function drawFields(from,to,val,dec){
+  const def=DEF[cat]||Object.keys(UNITS[cat].u);
+  from=from||def[0];to=to||def[1];dec=+dec||6;
   $(body,'[data-fields]').innerHTML=`<div class="jk-grid2">
-   ${field(fa('مقدار','Value'),`<input class="jk-input" data-f="val" type="number" step="any" value="${val==null?1:val}">`)}
+   ${field(fa('مقدار','Value'),`<input class="jk-input" data-f="val" type="number" step="any" dir="ltr" value="${val==null?1:val}">`)}
    ${field(fa('از','From'),`<select class="jk-input" data-f="from">${unitOpts(from)}</select>`)}
    ${field(fa('به','To'),`<select class="jk-input" data-f="to">${unitOpts(to)}</select>`)}
-   ${field(fa('رقم اعشار','Decimals'),`<select class="jk-input" data-f="dec">${[2,4,6,10].map(d=>`<option ${d===6?'selected':''}>${d}</option>`).join('')}</select>`)}</div>`;
+   ${field(fa('رقم اعشار','Decimals'),`<select class="jk-input" data-f="dec" dir="ltr">${[2,4,6,10].map(d=>`<option ${d===dec?'selected':''}>${d}</option>`).join('')}</select>`)}</div>`;
   bindInputs(body,run);}
  let lastText='';
+ /* Formula line is math notation: Latin digits, rendered dir=ltr and
+    isolated, so the two sides of «=» never swap in the RTL page. */
+ const fmtL=(n,dec)=>{if(!isFinite(n))return '—';
+  if(n!==0&&(Math.abs(n)<Math.pow(10,-dec)||Math.abs(n)>=1e15))
+   return n.toPrecision(6).replace(/\.?0+(e|$)/,'$1');
+  return (+n.toFixed(dec)).toLocaleString('en-US',{maximumFractionDigits:dec});};
+ const TEMP_FORMULA={'c>f':'°F = °C × 9/5 + 32','f>c':'°C = (°F − 32) × 5/9',
+  'c>k':'K = °C + 273.15','k>c':'°C = K − 273.15',
+  'f>k':'K = (°F − 32) × 5/9 + 273.15','k>f':'°F = (K − 273.15) × 9/5 + 32'};
  function run(){const v=vals(body),val=num(v.val),dec=+v.dec||6;
   const res=convertVal(cat,val,v.from,v.to);
-  const rows=Object.entries(UNITS[cat].u).map(([k,u])=>
-   [fa(u[1],u[2])+' ('+k+')',fmt(convertVal(cat,val,v.from,k),dec)]);
-  lastText=`${fmt(val,dec)} ${v.from} = ${fmt(res,dec)} ${v.to}`;
-  const common=[1,5,10,25,50,100].map(n=>[fmt0(n)+' '+v.from,fmt(convertVal(cat,n,v.from,v.to),dec)+' '+v.to]);
-  $(body,'[data-out]').innerHTML=bigHtml(fa('نتیجه','Result'),fmt(res,dec)+' '+v.to,lastText)+
-   (view==='common'?tableHtml({head:[v.from,v.to],rows:common})
-    :tableHtml({head:[fa('واحد','Unit'),fa('مقدار','Value')],rows}));
+  const formula=`${fmtL(val,dec)} ${v.from} = ${fmtL(res,dec)} ${v.to}`;
+  const factor=v.from===v.to?''
+   :cat==='temperature'?TEMP_FORMULA[v.from+'>'+v.to]
+   :`1 ${v.from} = ${fmtL(convertVal(cat,1,v.from,v.to),Math.max(dec,6))} ${v.to}`;
+  lastText=formula;
+  const valCell=(n,k)=>`<td style="text-align:end;font-variant-numeric:tabular-nums"><bdi>${esc(fmt(n,dec))} ${esc(k)}</bdi></td>`;
+  const table=view==='common'
+   ?`<div class="jk-tablewrap"><table class="jk-table"><thead><tr>
+     <th style="text-align:end">${esc(unitLabel(v.from))}</th>
+     <th style="text-align:end">${esc(unitLabel(v.to))}</th></tr></thead><tbody>
+     ${[1,5,10,25,50,100].map(n=>`<tr>${valCell(n,v.from)}${valCell(convertVal(cat,n,v.from,v.to),v.to)}</tr>`).join('')}
+     </tbody></table></div>`
+   :`<div class="jk-tablewrap"><table class="jk-table"><thead><tr>
+     <th>${esc(fa('واحد','Unit'))}</th>
+     <th style="text-align:end">${esc(fa('مقدار','Value'))}</th></tr></thead><tbody>
+     ${Object.keys(UNITS[cat].u).map(k=>`<tr${k===v.to?' style="background:var(--surface-2);font-weight:800"':''}>
+      <td>${esc(unitLabel(k))}</td>${valCell(convertVal(cat,val,v.from,k),k)}</tr>`).join('')}
+     </tbody></table></div>`;
+  $(body,'[data-out]').innerHTML=
+   bigHtml(fa('نتیجه','Result'),fmt(res,dec)+' '+unitName(v.to))+
+   `<p class="jk-hint" dir="ltr" data-formula style="text-align:center;unicode-bidi:isolate;font-variant-numeric:tabular-nums">${esc(formula)}${factor?`<br>${esc(factor)}`:''}</p>`+
+   table;
   ui.status(lastText);}
- bindRail(body,m=>{if(UNITS[m]){cat=m;drawFields();}else view=m;run();});
+ bindRail(body,m=>{if(UNITS[m]){const v=vals(body);cat=m;drawFields(null,null,v.val,v.dec);}
+  else view=m;run();});
  $(body,'[data-swap]').onclick=()=>{const v=vals(body);
-  const res=convertVal(cat,num(v.val),v.from,v.to);drawFields(v.to,v.from,+res.toFixed(10));run();};
+  const res=convertVal(cat,num(v.val),v.from,v.to);
+  drawFields(v.to,v.from,res,v.dec);run();};
  $(body,'[data-copy]').onclick=()=>copy(lastText);
  $$(body,'[data-quick]').forEach(b=>b.onclick=()=>{$(body,'[data-f=val]').value=b.dataset.quick;run();});
  ui.onExport(()=>copy(lastText));
@@ -1119,17 +1151,34 @@ const CFG={
 'bmi-calculator':{tip:['شاخص توده بدنی و بازه وزن سالم برای قد تو.','Body mass index and the healthy weight range for your height.'],
  fields:[['weight','وزن (کیلوگرم)','Weight (kg)',70],['height','قد (سانتی‌متر)','Height (cm)',175]],
  formula:'BMI = kg / m²',
- compute(v){const w=num(v.weight),h=num(v.height)/100,bmi=h?w/(h*h):NaN;
+ compute(v){const w=num(v.weight),h=num(v.height)/100,bmi=h>0&&w>0?w/(h*h):NaN;
+  if(!isFinite(bmi))return{big:['BMI','—'],
+   note:fa('وزن و قد رو با عدد مثبت وارد کن.','Enter a positive weight and height.')};
   const cat=bmi<18.5?fa('کم‌وزن','Underweight'):bmi<25?fa('سالم ✓','Healthy ✓')
    :bmi<30?fa('اضافه‌وزن','Overweight'):fa('چاقی','Obese');
-  return{big:['BMI',fmt(bmi,1)+' · '+cat],
+  /* Segmented gauge on a fixed 14–40 scale (dir=ltr: numbers grow
+     left→right even in the RTL page), marker clamped to the scale. */
+  const pos=x=>Math.max(0,Math.min(100,(x-14)/26*100));
+  const segs=[[14,18.5,'#e39a2d',fa('کم‌وزن','Under')],[18.5,25,'#12804a',fa('سالم','Healthy')],
+   [25,30,'#e07b24',fa('اضافه','Over')],[30,40,'#d4291b',fa('چاقی','Obese')]];
+  const gauge=`<div dir="ltr" data-bmi-gauge role="img" aria-label="BMI ${fmt(bmi,1)}" style="margin:26px 14px 6px">
+   <div style="position:relative">
+    <div style="display:flex;height:16px;border-radius:99px;overflow:hidden">
+     ${segs.map(([a,b,col])=>`<div style="width:${pos(b)-pos(a)}%;background:${col}"></div>`).join('')}</div>
+    <div style="position:absolute;left:${pos(bmi)}%;top:-24px;transform:translateX(-50%);text-align:center;font-weight:900;font-size:13px;line-height:1.1;white-space:nowrap">${esc(fmt(bmi,1))}<br>▼</div>
+    <div style="position:absolute;left:${pos(bmi)}%;top:-2px;width:3px;height:20px;margin-left:-1.5px;background:var(--ink);border-radius:2px"></div>
+   </div>
+   <div style="position:relative;height:18px;font-size:11px;color:var(--ink-3);font-variant-numeric:tabular-nums">
+    ${[14,18.5,25,30,40].map(x=>`<span style="position:absolute;left:${pos(x)}%;transform:translateX(-50%)">${x}</span>`).join('')}</div>
+   <div style="display:flex;font-size:11.5px;font-weight:700;color:var(--ink-2)">
+    ${segs.map(([a,b,,label])=>`<div style="width:${pos(b)-pos(a)}%;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(label)}</div>`).join('')}</div>
+  </div>`;
+  return{big:['BMI',fmt(bmi,1)+' · '+cat],html:gauge,
    cards:[[fa('وزن سالم کمینه','Healthy min'),fmt(18.5*h*h,1)+' kg'],
     [fa('وزن سالم بیشینه','Healthy max'),fmt(24.9*h*h,1)+' kg'],
     [fa('اختلاف با بازه سالم','To healthy range'),
      bmi<18.5?fmt(18.5*h*h-w,1)+' kg '+fa('کم داری','to gain')
-     :bmi>=25?fmt(w-24.9*h*h,1)+' kg '+fa('اضافه داری','to lose'):fa('داخل بازه‌ای ✓','Inside ✓')]],
-   bars:[[fa('کم‌وزن','Under'),18.5,'18.5','#e39a2d'],[fa('تو','You'),bmi,fmt(bmi,1),'#3554f5'],
-    [fa('اضافه‌وزن','Over'),30,'30','#d4291b']]};}},
+     :bmi>=25?fmt(w-24.9*h*h,1)+' kg '+fa('اضافه داری','to lose'):fa('داخل بازه‌ای ✓','Inside ✓')]]};}},
 'calorie-calculator':{tip:['کالری روزانه برای حفظ، کاهش یا افزایش وزن (Mifflin-St Jeor).','Daily calories to maintain, lose or gain weight (Mifflin-St Jeor).'],
  fields:[['sex','جنسیت','Sex','male','select',[['male',fa('مرد','Male')],['female',fa('زن','Female')]]],
   ['age','سن','Age',25],['weight','وزن (کیلو)','Weight (kg)',70],['height','قد (سانتی‌متر)','Height (cm)',175],

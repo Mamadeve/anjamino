@@ -131,8 +131,8 @@ const IED_ICONS={
  flipV:'<path d="M3 12h18M7 8l5-4 5 4M7 16l5 4 5-4"/>',
  fit:'<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>'};
 const iedIcon=n=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IED_ICONS[n]||''}</svg>`;
-Object.assign(S.fa,{iedCat:'عکس',iedRelated:'مرتبط',iedSave:'ذخیره',iedExport:'خروجی',iedLocal:'محلی',iedTip:'دسته‌ها رو بکش تا برش بخوره، یا نسبت تصویر انتخاب کن. وقتی تموم شد خروجی بگیر.',iedAspect:'نسبت تصویر',iedRotFlip:'چرخش و برعکس‌کردن',iedStraighten:'صاف‌کردن',iedPerspective:'پرسپکتیو',iedDone:'انجام شد',iedHint:'دسته‌ها رو برای برش بکش. برای جابه‌جایی Space رو نگه دار.',iedRuns:'روی همین دستگاه اجرا می‌شه · چیزی آپلود نمی‌شه',iedOpen:'یه عکس انتخاب کن تا ویرایش شروع بشه',iedSelect:'انتخاب',iedShapes:'شکل',iedPen:'قلم',iedEraser:'پاک‌کن',iedGrid:'شبکه',iedLayers:'لایه‌ها',iedBg:'پس‌زمینه',iedChange:'تعویض عکس',iedResize:'تغییر اندازه',iedFill:'پرکردن',iedStroke:'ضخامت',iedFlatten:'یکی‌کردن لایه‌ها',iedClearAnno:'پاک‌کردن نقاشی‌ها',iedBase:'لایه اصلی',iedAnno:'نقاشی و متن',iedTiles:'دانلود تکه‌ها (ZIP)',iedRestore:'بازیابی ذخیره قبلی',iedSaved:'ذخیره شد روی همین دستگاه',iedPlaceText:'متن رو بنویس و روی عکس بزن تا همون‌جا بشینه.',iedExportFmt:'فرمت خروجی'});
-Object.assign(S.en,{iedCat:'Images',iedRelated:'Related',iedSave:'Save',iedExport:'Export',iedLocal:'Local',iedTip:'Drag the handles to crop, or choose an aspect ratio. Export when done.',iedAspect:'Aspect ratio',iedRotFlip:'Rotate & flip',iedStraighten:'Straighten',iedPerspective:'Perspective',iedDone:'Done',iedHint:'Drag the handles to crop. Hold Space to pan.',iedRuns:'Runs in this browser · nothing uploaded',iedOpen:'Open an image to start editing',iedSelect:'Select',iedShapes:'Shape',iedPen:'Pen',iedEraser:'Eraser',iedGrid:'Grid',iedLayers:'Layers',iedBg:'Background',iedChange:'Change image',iedResize:'Resize',iedFill:'Fill',iedStroke:'Stroke',iedFlatten:'Flatten layers',iedClearAnno:'Clear annotations',iedBase:'Base image',iedAnno:'Annotations',iedTiles:'Download tiles (ZIP)',iedRestore:'Restore saved',iedSaved:'Saved in this browser',iedPlaceText:'Type text, then click the image to place it.',iedExportFmt:'Export format'});
+Object.assign(S.fa,{iedCat:'عکس',iedRelated:'مرتبط',iedSave:'ذخیره',iedExport:'خروجی',iedLocal:'محلی',iedTip:'دسته‌ها رو بکش تا برش بخوره، یا نسبت تصویر انتخاب کن. وقتی تموم شد خروجی بگیر.',iedAspect:'نسبت تصویر',iedRotFlip:'چرخش و برعکس‌کردن',iedStraighten:'صاف‌کردن',iedPerspective:'پرسپکتیو',iedDone:'انجام شد',iedHint:'دسته‌ها رو برای برش بکش. برای جابه‌جایی Space رو نگه دار.',iedRuns:'روی همین دستگاه اجرا می‌شه · چیزی آپلود نمی‌شه',iedOpen:'یه عکس انتخاب کن تا ویرایش شروع بشه',iedSelect:'انتخاب',iedShapes:'شکل',iedRect:'مستطیل',iedCircle:'دایره',iedArrow:'فلش',iedLine:'خط',iedPen:'قلم',iedEraser:'پاک‌کن',iedGrid:'شبکه',iedLayers:'لایه‌ها',iedBg:'پس‌زمینه',iedChange:'تعویض عکس',iedResize:'تغییر اندازه',iedFill:'پرکردن',iedStroke:'ضخامت',iedFlatten:'یکی‌کردن لایه‌ها',iedClearAnno:'پاک‌کردن نقاشی‌ها',iedBase:'لایه اصلی',iedAnno:'نقاشی و متن',iedTiles:'دانلود تکه‌ها (ZIP)',iedRestore:'بازیابی ذخیره قبلی',iedSaved:'ذخیره شد روی همین دستگاه',iedPlaceText:'متن رو بنویس و روی عکس بزن تا همون‌جا بشینه.',iedExportFmt:'فرمت خروجی'});
+Object.assign(S.en,{iedCat:'Images',iedRelated:'Related',iedSave:'Save',iedExport:'Export',iedLocal:'Local',iedTip:'Drag the handles to crop, or choose an aspect ratio. Export when done.',iedAspect:'Aspect ratio',iedRotFlip:'Rotate & flip',iedStraighten:'Straighten',iedPerspective:'Perspective',iedDone:'Done',iedHint:'Drag the handles to crop. Hold Space to pan.',iedRuns:'Runs in this browser · nothing uploaded',iedOpen:'Open an image to start editing',iedSelect:'Select',iedShapes:'Shape',iedRect:'Rectangle',iedCircle:'Circle',iedArrow:'Arrow',iedLine:'Line',iedPen:'Pen',iedEraser:'Eraser',iedGrid:'Grid',iedLayers:'Layers',iedBg:'Background',iedChange:'Change image',iedResize:'Resize',iedFill:'Fill',iedStroke:'Stroke',iedFlatten:'Flatten layers',iedClearAnno:'Clear annotations',iedBase:'Base image',iedAnno:'Annotations',iedTiles:'Download tiles (ZIP)',iedRestore:'Restore saved',iedSaved:'Saved in this browser',iedPlaceText:'Type text, then click the image to place it.',iedExportFmt:'Export format'});
 
 function photoEditor(body,preset,tool,ctx){
  preset=preset||{};tool=tool||{id:'photo-editor',title:'Photo Editor'};ctx=ctx||{};
@@ -145,7 +145,7 @@ function photoEditor(body,preset,tool,ctx){
  let zoom=1,fitZoom=1,annoVisible=true,spaceDown=false;
  const draw={color:'#E39A2D',size:8,fill:false,text:'',textSize:48};
  body.innerHTML='';
- const RAIL=[['select',t().iedSelect],['crop',t().crop],['adjust',t().adjust],['effects',t().filter],['text',t().text],['rect',t().iedShapes],['circle',t().iedShapes],['arrow',t().iedShapes],['line',t().iedShapes],['pen',t().iedPen],['eraser',t().iedEraser],['grid',t().iedGrid],['layers',t().iedLayers],['bg',t().iedBg]];
+ const RAIL=[['select',t().iedSelect],['crop',t().crop],['adjust',t().adjust],['effects',t().filter],['text',t().text],['rect',t().iedRect],['circle',t().iedCircle],['arrow',t().iedArrow],['line',t().iedLine],['pen',t().iedPen],['eraser',t().iedEraser],['grid',t().iedGrid],['layers',t().iedLayers],['bg',t().iedBg]];
  const root=el(`<div class="ied" dir="${fa?'rtl':'ltr'}">
   <div class="ied-top">
    <span class="ied-cat-ico">${iedIcon('crop')}</span>
@@ -185,7 +185,6 @@ function photoEditor(body,preset,tool,ctx){
      ${[25,50,100,200].map(p=>`<button type="button" data-z="${p/100}">${p}%</button>`).join('')}
      <button type="button" data-z="in">+</button>
      <button type="button" data-z="fit" title="Fit">${iedIcon('fit')}</button>
-     <span class="ied-zpct">100%</span>
     </div>
    </div>
    <aside class="ied-panel"></aside>
@@ -230,7 +229,6 @@ function photoEditor(body,preset,tool,ctx){
   canvas.getContext('2d').drawImage(composed,0,0);
   overlay.width=canvas.width;overlay.height=canvas.height;
   positionCrop();updateStatus();
-  $('.ied-zpct').textContent=Math.round(zoom*100)+'%';
   $$('.ied-zoom [data-z]').forEach(b=>b.classList.toggle('on',Math.abs(parseFloat(b.dataset.z)-zoom)<.005));}
  const layoutSoon=debounce(layout,30);
  function updateStatus(){
@@ -255,9 +253,16 @@ function photoEditor(body,preset,tool,ctx){
  function restore(s){work=s.work;anno=s.anno||mkCanvas(work.width,work.height);crop={x:0,y:0,w:1,h:1};layout();}
  function syncUndo(){$('[data-act=undo]').disabled=!undoStack.length;$('[data-act=redo]').disabled=!redoStack.length;}
  syncUndo();
+ /* Empty state: nothing to edit yet, so rail/panel/zoom/save/export are
+    disabled (choose/restore in the empty state stay enabled). */
+ function syncEmpty(){const has=!!work;
+  $$('.ied-rail [data-tool],.ied-zoom [data-z]').forEach(b=>b.disabled=!has);
+  panel.querySelectorAll('button,input,select,textarea').forEach(c=>c.disabled=!has);
+  ['save','export'].forEach(a=>{const b=$(`[data-act=${a}]`);
+   if(b){b.disabled=!has;b.title=has?'':t().iedOpen;}});}
  function transformBoth(fn){push();work=fn(work);if(anno)anno=fn(anno);crop={x:0,y:0,w:1,h:1};layout();}
  /* ----- panels ----- */
- const srow=(label,val,min,max,step,cls)=>`<div class="ied-srow"><span>${label}</span><b>${val}</b></div><input type="range" class="ied-range ${cls}" min="${min}" max="${max}" step="${step||1}" value="${val}">`;
+ const srow=(label,val,min,max,step,cls)=>`<div class="ied-srow"><span>${label}</span><b>${val}</b></div><input type="range" class="ied-range ${cls}${min<0&&max>0?' range-bipolar':''}" min="${min}" max="${max}" step="${step||1}" value="${val}">`;
  function exportRow(){return `<div class="ied-exportrow"><label>${t().iedExportFmt}
    <select class="ied-fmt"><option value="image/png">PNG</option><option value="image/jpeg">JPG</option><option value="image/webp">WebP</option></select></label>
    <label>${t().quality} <b class="ied-qv">92</b>%<input type="range" class="ied-range ied-q" min="10" max="100" value="92"></label></div>`;}
@@ -318,7 +323,7 @@ function photoEditor(body,preset,tool,ctx){
    <div class="ied-actions"><button type="button" class="ied-done" data-p="applyBg">${t().apply}</button></div>${exportRow()}`;
   }
   panel.innerHTML=h;
-  bindPanel();positionCrop();updateGuides();}
+  bindPanel();positionCrop();updateGuides();syncEmpty();}
  let aspectKey='free';
  function applyAspect(){
   if(!work)return;

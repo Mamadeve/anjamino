@@ -302,13 +302,24 @@ function audioTool(body,tool){
   `<div data-pane="main"><div data-area>${dropHtml(accept,
      id==='audio-joiner'?fa('چند فایل صوتی رو بنداز یا انتخاب کن','Drop several audio files or choose them'):undefined)}</div>
     <div data-list></div>
-    <canvas class="jk-wave" data-wave width="1000" height="220"></canvas>
-    <div class="jk-toolbar"><span data-info></span></div></div>
+    <canvas class="jk-wave" data-wave width="1000" height="220" hidden
+     style="touch-action:${id==='audio-trimmer'?'none':'pan-y'}"></canvas>
+    <div class="jk-toolbar" data-info-wrap hidden><span data-info></span></div></div>
    ${infoPane('<span data-details>'+fa('اول یک فایل انتخاب کن.','Choose a file first.')+'</span>')}
    ${resultPane()}`);
  bindRail(body);
- const cv=$(body,'[data-wave]');
+ const cv=$(body,'[data-wave]'),infoWrap=$(body,'[data-info-wrap]');
  const isView=['audio-inspector','audio-waveform','audio-spectrogram'].includes(id);
+ /* Empty state: no blank waveform/info row taking scroll room, and the
+    actions (incl. top Save/Export) disabled until a file decodes.
+    Settings stay enabled so they can be preset (e.g. joiner gap). */
+ function syncEmpty(){const off=!a;
+  $$(body,'.jk-right [data-play],.jk-right [data-savewav],'+
+   '.jk-right [data-png],[data-act=save],[data-act=export]')
+   .forEach(e=>{e.disabled=off;e.style.opacity=off?'.45':'';
+    e.style.cursor=off?'not-allowed':'';});
+  cv.hidden=off;cv.style.display=off?'none':'';
+  infoWrap.hidden=off;infoWrap.style.display=off?'none':'';}
  function draw(){if(id==='audio-spectrogram')drawSpectrogram(cv,a);
   else{const v=readVals(body);
    drawWave(cv,a,id==='audio-trimmer'&&a?[v.start||0,v.end>0?v.end:a.dur]:null);}}
@@ -346,7 +357,7 @@ function audioTool(body,tool){
    }else{a=await decodeFile(files[0]);}
    if(id==='audio-trimmer'){const e=$(body,'[data-k=end]');
      if(e)e.value=a.dur.toFixed(2);}
-   $(body,'[data-area]').innerHTML='';draw();details();
+   $(body,'[data-area]').innerHTML='';draw();details();syncEmpty();
   }catch(e){ui.status('✕ '+fa('این فایل در مرورگر خوانده نشد (کدک پشتیبانی نمی‌شود).',
    'The browser could not decode this file (unsupported codec).'));}}
  bindDrop(body,load,id==='audio-joiner');
@@ -381,7 +392,7 @@ function audioTool(body,tool){
    <audio controls style="width:100%" src="${URL.createObjectURL(blob)}"></audio>`);
   ui.status(t().done+' ✓ '+fmtBytes(blob.size));}
  $(body,'[data-savewav]').onclick=save;ui.onExport(save);ui.onSave(save);
- draw();
+ draw();syncEmpty();
 }
 
 /* ================= generators ================= */

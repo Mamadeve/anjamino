@@ -436,17 +436,28 @@ function zipTool(body,tool,browse){
  const ui=shell(body,tool,fileCat(),
   browse?fa('داخل ZIP رو بدون استخراج ببین و پیش‌نمایش بگیر.','Look inside a ZIP without extracting; preview entries.')
         :fa('ZIP رو باز کن و فایل‌های انتخابی رو استخراج کن.','Browse a ZIP and extract the files you pick.'),
-  railBtns([['zip','🗜','ZIP']],'zip'),
+  railBtns([['zip','📦','ZIP']],'zip'),
   browse?`<h3>${fa('مرتب‌سازی','Sort')}</h3>${seg([['name',t().name],['size',t().size]],'name','sort')}
    <p class="jk-hint">${fa('روی هر ورودی بزن تا پیش‌نمایشش بیاد (متن/عکس).','Tap an entry to preview it (text/image).')}</p>`
   :`<button class="jk-btn block" data-all>${fa('انتخاب همه','Select all')}</button>
    <button class="jk-btn block ghost" data-none>${fa('هیچ‌کدام','Select none')}</button>
    <button class="jk-btn block primary" data-extract>⬇ ${fa('استخراج انتخابی‌ها','Extract selected')}</button>
    <p class="jk-hint">${fa('روش‌های stored و deflate پشتیبانی می‌شن؛ خروجی چند فایل به‌صورت ZIP (بدون فشرده‌سازی) میاد.','Stored and deflate entries are supported; multiple files come back as a stored ZIP.')}</p>`,
-  `<div data-area>${dropHtml('.zip,application/zip',fa('فایل ZIP رو اینجا بنداز یا انتخاب کن','Drop a ZIP here or choose one'),{ico:'🗜'})}</div>
+  `<div data-area>${dropHtml('.zip,application/zip',fa('فایل ZIP رو اینجا بنداز یا انتخاب کن','Drop a ZIP here or choose one'),{ico:'📦'})}</div>
    <div class="jk-toolbar"><input class="jk-input" data-q placeholder="${t().search}" dir="auto"><span data-info></span></div>
    <div data-list></div><div data-preview></div>`);
  const listEl=$(body,'[data-list]'),prev=$(body,'[data-preview]');
+ /* Empty state: search/sort/select/extract (+ top Save/Export) disabled
+    until a ZIP loads; Extract/Export also off when nothing is selected.
+    Browse mode has no export action, so its top Export stays disabled. */
+ function syncEmpty(){const off=!entries.length;
+  const sel=off?0:$$(listEl,'[data-sel]').filter(c=>c.checked).length;
+  const set=(e,d)=>{if(e){e.disabled=d;e.style.opacity=d?'.45':'';
+   e.style.cursor=d?'not-allowed':'';}};
+  $$(body,'[data-q],[data-all],[data-none],[data-seg],[data-act=save]')
+   .forEach(e=>set(e,off));
+  set($(body,'[data-extract]'),!sel);
+  set($(body,'[data-act=export]'),browse||!sel);}
  function visible(){let list=entries.map((e,i)=>[e,i]).filter(([e])=>!query||e.name.toLowerCase().includes(query));
   if(browse)list.sort((a,b)=>sort==='size'?b[0].usize-a[0].usize:a[0].name.localeCompare(b[0].name));
   return list;}
@@ -455,8 +466,9 @@ function zipTool(body,tool,browse){
   listEl.innerHTML=list.map(([e,i])=>browse
    ?`<button class="jk-card" data-entry="${i}"><span style="flex:1;min-width:0"><b dir="auto">${e.dir?'📁':'📄'} ${esc(e.name)}</b><br><small>${fmt(e.usize)} · ${methodName(e.method)} · ${esc(e.when.toLocaleDateString(L==='fa'?'fa-IR':'en-GB'))}</small></span></button>`
    :`<label class="jk-card"><input type="checkbox" data-sel="${i}" ${e.dir?'disabled':'checked'}><span style="flex:1;min-width:0"><b dir="auto">${e.dir?'📁':'📄'} ${esc(e.name)}</b><br><small>${fmt(e.csize)} → ${fmt(e.usize)} · ${methodName(e.method)}${e.usize?' · '+Math.round((1-e.csize/e.usize)*100)+'%':''}</small></span></label>`).join('')
-   ||`<p class="jk-hint">${fa('چیزی پیدا نشد.','Nothing found.')}</p>`;
-  if(browse)$$ (listEl,'[data-entry]').forEach(b=>b.onclick=()=>preview(entries[+b.dataset.entry]));}
+   ||(entries.length?`<p class="jk-hint">${fa('چیزی پیدا نشد.','Nothing found.')}</p>`:'');
+  if(browse)$$ (listEl,'[data-entry]').forEach(b=>b.onclick=()=>preview(entries[+b.dataset.entry]));
+  syncEmpty();}
  async function preview(e){prev.innerHTML='';if(e.dir)return;ui.status(t().working);
   try{const data=await zipExtract(buf,e),det=detectType(data,e.name);
    const head=`<h3 dir="auto">${esc(e.name)}</h3><p class="jk-hint">${esc(det.label)} · ${fmt(data.length)}</p>`;
@@ -471,11 +483,13 @@ function zipTool(body,tool,browse){
   }catch(err){ui.err(err);}}
  bindDrop(body,async fs=>{const f=fs[0];fileName=f.name;ui.status(t().working);
   try{buf=await bytesOf(f);entries=zipParse(buf).entries;prev.innerHTML='';render();
-   ui.status(`${f.name} · ${entries.length} ${fa('ورودی','entries')}`);}catch(e){ui.err(e);}});
+   ui.status(`${f.name} · ${entries.length} ${fa('ورودی','entries')}`);}
+  catch(e){buf=null;entries=[];prev.innerHTML='';render();ui.err(e);}});
  $(body,'[data-q]').oninput=e=>{query=e.target.value.toLowerCase();render();};
+ listEl.onchange=syncEmpty;
  if(browse)bindSeg(body,v=>{sort=v;render();},'sort');
- else{$(body,'[data-all]').onclick=()=>$$(listEl,'[data-sel]').forEach(c=>c.checked=true);
-  $(body,'[data-none]').onclick=()=>$$(listEl,'[data-sel]').forEach(c=>c.checked=false);
+ else{$(body,'[data-all]').onclick=()=>{$$(listEl,'[data-sel]').forEach(c=>c.checked=true);syncEmpty();};
+  $(body,'[data-none]').onclick=()=>{$$(listEl,'[data-sel]').forEach(c=>c.checked=false);syncEmpty();};
   async function extract(){const sel=$$(listEl,'[data-sel]').filter(c=>c.checked).map(c=>entries[+c.dataset.sel]);
    if(!sel.length)return ui.status(fa('چیزی انتخاب نشده.','Nothing selected.'));
    ui.status(t().working);const out=[];let failed=0;
@@ -485,20 +499,26 @@ function zipTool(body,tool,browse){
    ui.status(`${t().done} · ${out.length}${failed?' · ⚠️ '+failed+' '+fa('نشد','failed'):''}`);}
   $(body,'[data-extract]').onclick=()=>extract().catch(ui.err);
   ui.onExport(extract);}
- ui.onSave(()=>ui.status(entries.length?entries.length+' '+fa('ورودی','entries'):t().ready));}
+ ui.onSave(()=>ui.status(entries.length?entries.length+' '+fa('ورودی','entries'):t().ready));
+ render();}
 
 /* ---------- zip-create ---------- */
 function zipCreate(body,tool){
  let files=[];
  const ui=shell(body,tool,fileCat(),fa('فایل و پوشه‌ها رو توی یه ZIP ببند؛ مسیر پوشه حفظ می‌شه.','Bundle files and folders into a ZIP; folder paths are kept.'),
-  railBtns([['zip','🗜','ZIP']],'zip'),
+  railBtns([['zip','📦','ZIP']],'zip'),
   `${field('zipname',fa('نام آرشیو','Archive name'),'anjamino.zip')}
    <button class="jk-btn block primary" data-make>⬇ ${fa('ساخت ZIP','Create ZIP')}</button>
    <p class="jk-hint">${fa('ZIP با روش stored ساخته می‌شه (بدون فشرده‌سازی)؛ حجم خروجی ≈ مجموع فایل‌ها.','Created with the stored method (no compression); output ≈ total input size.')}</p>`,
-  `<div data-area>${dropHtml('',t().dropMulti,{multi:true,folder:true,ico:'🗜'})}</div><div data-list></div>`);
+  `<div data-area>${dropHtml('',t().dropMulti,{multi:true,folder:true,ico:'📦'})}</div><div data-list></div>`);
  const list=$(body,'[data-list]');
  function render(){list.innerHTML=fileListHtml(files);
   $$(list,'[data-rm]').forEach(b=>b.onclick=()=>{files.splice(+b.dataset.rm,1);render();});
+  /* Empty state: Create + top Save/Export disabled until files are picked
+     (archive name stays editable so it can be preset). */
+  $$(body,'[data-make],[data-act=save],[data-act=export]').forEach(e=>{
+   e.disabled=!files.length;e.style.opacity=files.length?'':'.45';
+   e.style.cursor=files.length?'':'not-allowed';});
   ui.status(files.length?`${files.length} ${t().files} · ${fmt(files.reduce((a,f)=>a+f.size,0))}`:t().ready);}
  bindDrop(body,fs=>{files=files.concat(fs);render();});
  async function make(){if(!files.length)return ui.status(fa('اول فایل انتخاب کن.','Pick files first.'));
@@ -511,7 +531,7 @@ function zipCreate(body,tool){
   const zn=($(body,'[data-field=zipname]').value.trim()||'anjamino.zip').replace(/\.zip$/i,'')+'.zip';
   dl(zipStore(entries),zn);ui.status(`${t().done} · ${zn} · ${entries.length} ${t().files}`);}
  $(body,'[data-make]').onclick=()=>make().catch(ui.err);
- ui.onExport(make);ui.onSave(()=>ui.status(files.length+' '+t().files));}
+ ui.onExport(make);ui.onSave(()=>ui.status(files.length+' '+t().files));render();}
 
 /* ---------- file-size-analyzer / folder-inspector ---------- */
 function sizeAnalyzer(body,tool,folder){

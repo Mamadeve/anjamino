@@ -1356,3 +1356,49 @@ body .dd-stat{min-width:0;overflow-wrap:anywhere}
  .jk-grid2{grid-template-columns:minmax(0,1fr)}
  .jk-grid2:has(>.jk-card){grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+
+/* ===== Photo editor / screenshot studio empty-state + bipolar sliders ===== */
+/* Disabled empty-state controls read as disabled (rail, panel, zoom,
+   save/export in .ied; rail, right panel, save/export in .jk shells). */
+.ied-rail button:disabled,.ied-zoom button:disabled,
+.ied-panel button:disabled,.ied-panel input:disabled,
+.ied-panel select:disabled,.ied-save:disabled,.ied-export:disabled,
+.jk button:disabled,.jk input:disabled,.jk select:disabled{
+ opacity:.45;cursor:not-allowed;transform:none;box-shadow:none}
+.ied-rail button:disabled:hover,.ied-zoom button:disabled:hover{
+ background:none;color:inherit}
+/* Zero-centred sliders (straighten, perspective, hue, tilt): fill runs
+   from the centre to the thumb, so value 0 shows no fill at all instead
+   of a half-filled track. --fill-frac is synced by app.js. */
+input[type=range].range-bipolar::-webkit-slider-runnable-track{
+ background:linear-gradient(to right,rgba(118,118,128,.3) 0,
+  rgba(118,118,128,.3) min(50%,calc(var(--thumb)/2 + (100% - var(--thumb))*var(--fill-frac,.5))),
+  #0a84ff min(50%,calc(var(--thumb)/2 + (100% - var(--thumb))*var(--fill-frac,.5))),
+  #0a84ff max(50%,calc(var(--thumb)/2 + (100% - var(--thumb))*var(--fill-frac,.5))),
+  rgba(118,118,128,.3) max(50%,calc(var(--thumb)/2 + (100% - var(--thumb))*var(--fill-frac,.5))))}
+input[type=range].range-bipolar:disabled::-webkit-slider-runnable-track{
+ background:linear-gradient(to right,rgba(118,118,128,.25) 0,
+  rgba(118,118,128,.25) min(50%,calc(var(--thumb)/2 + (100% - var(--thumb))*var(--fill-frac,.5))),
+  rgba(118,118,128,.55) min(50%,calc(var(--thumb)/2 + (100% - var(--thumb))*var(--fill-frac,.5))),
+  rgba(118,118,128,.55) max(50%,calc(var(--thumb)/2 + (100% - var(--thumb))*var(--fill-frac,.5))),
+  rgba(118,118,128,.25) max(50%,calc(var(--thumb)/2 + (100% - var(--thumb))*var(--fill-frac,.5))))}
+input[type=range].range-bipolar::-moz-range-track{
+ background:linear-gradient(to right,rgba(118,118,128,.3) 0,
+  rgba(118,118,128,.3) min(50%,calc(var(--thumb)/2 + (100% - var(--thumb))*var(--fill-frac,.5))),
+  #0a84ff min(50%,calc(var(--thumb)/2 + (100% - var(--thumb))*var(--fill-frac,.5))),
+  #0a84ff max(50%,calc(var(--thumb)/2 + (100% - var(--thumb))*var(--fill-frac,.5))),
+  rgba(118,118,128,.3) max(50%,calc(var(--thumb)/2 + (100% - var(--thumb))*var(--fill-frac,.5))))}
+input[type=range].range-bipolar::-moz-range-progress{background:transparent}
+
+/* ===== Stopwatch/timer disabled states + checkbox-row guarantee =====
+   .jk-btn had no :disabled style, so disabled Lap/Pause/Reset looked
+   tappable (and still lifted on hover). */
+.jk-btn:disabled{opacity:.45;cursor:not-allowed;transform:none;box-shadow:none}
+.jk-btn:disabled:hover,.jk-btn:disabled:active{transform:none;box-shadow:none}
+/* The checkbox global above sets flex-direction:row but relied on the
+   generic label/.jk-check rules for display:flex; a checkbox label
+   that is also .jk-field (display:block) would stack. Restate display
+   at the same specificity so box+label are one row in RTL and LTR
+   (flex row follows direction: box at inline-start, label beside). */
+label:has(>input[type=checkbox]):not(.switch),
+label:has(>input[type=radio]){display:flex;overflow-wrap:anywhere}

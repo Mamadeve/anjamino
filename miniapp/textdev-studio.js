@@ -34,7 +34,25 @@ const b64urlDec=s=>{s=String(s).replace(/-/g,'+').replace(/_/g,'/');while(s.leng
 const randBytes=n=>{const b=new Uint8Array(n);crypto.getRandomValues(b);return b;};
 
 /* ---------- jellykit shell (same anatomy/classes as copy-studio) ---------- */
+function injectMdCss(){if(document.getElementById('td-md-css'))return;
+const st=document.createElement('style');st.id='td-md-css';
+st.textContent=`.jk-md{line-height:1.65;overflow-wrap:break-word}
+.jk-md>:first-child{margin-top:0}.jk-md>:last-child{margin-bottom:0}
+.jk-md p{margin:.55em 0}
+.jk-md blockquote{margin:.8em 0;padding:.35em .9em;border-inline-start:4px solid var(--accent,#3554f5);
+ background:var(--surface-2,#efebe3);border-radius:0 var(--r,10px) var(--r,10px) 0;color:var(--ink-2,#45413a)}
+[dir=rtl] .jk-md blockquote{border-radius:var(--r,10px) 0 0 var(--r,10px)}
+.jk-md blockquote p{margin:.3em 0}
+.td-md-tablewrap{overflow:auto;margin:.8em 0;border:1px solid var(--edge,#2a272321);border-radius:var(--r,10px)}
+.jk-md table{border-collapse:collapse;width:100%;min-width:max-content}
+.jk-md th,.jk-md td{border:0;border-bottom:1px solid var(--edge,#2a272321);padding:8px 12px;text-align:start;vertical-align:top}
+.jk-md thead th{background:var(--surface-2,#efebe3);font-weight:800}
+.jk-md tbody tr:last-child td{border-bottom:0}
+.jk-md tbody tr:nth-child(even) td{background:color-mix(in srgb,var(--surface-2,#efebe3) 45%,transparent)}
+.jk-md code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.92em}`;
+document.head.appendChild(st);}
 function shell(body,tool,cat,tip,rail,right,center){
+injectMdCss();
 body.innerHTML=`<div class="jk">
 <div class="jk-top"><span class="jk-cat">${esc(cat)}</span><h1>${esc(tool.title||tool.id)}</h1>
 <button class="jk-ico" data-act="fav" title="★">${CTX&&CTX.isFav&&CTX.isFav()?'⭐':'☆'}</button>
@@ -73,8 +91,8 @@ return list.map(([l,v,disp])=>`<div style="margin:7px 0">
 <div style="display:flex;justify-content:space-between;font-weight:700;font-size:13px;gap:8px"><span dir="auto">${esc(l)}</span><b>${esc(disp)}</b></div>
 <div style="height:11px;border-radius:99px;background:var(--surface-2);overflow:hidden">
 <div style="height:100%;width:${Math.min(100,Math.abs(v)/mx*100)}%;background:#3554f5;border-radius:99px;transition:width.25s"></div></div></div>`).join('');}
-const tableHtml=(head,rows)=>`<div class="jk-tablewrap"><table class="jk-table"><thead><tr>${head.map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead>
-<tbody>${rows.map(r=>`<tr>${r.map(c=>`<td dir="auto">${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+const tableHtml=(head,rows,dir)=>`<div class="jk-tablewrap"${dir?` dir="${dir}"`:''}><table class="jk-table"${dir==='ltr'?' style="text-align:left"':''}><thead><tr>${head.map(h=>`<th${dir==='ltr'?' dir="ltr" style="text-align:left"':''}>${esc(h)}</th>`).join('')}</tr></thead>
+<tbody>${rows.map(r=>`<tr>${r.map(c=>`<td dir="${dir==='ltr'?'ltr':'auto'}"${dir==='ltr'?' style="text-align:left"':''}>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
 
 /* option controls for the right settings panel:
 {k,t:'check|select|seg|num|text|range|color|area',l:[fa,en],v,options:[[v,fa,en]],min,max,step,ph,dir,rows} */
@@ -98,7 +116,8 @@ const e=$(root,`[data-o="${o.k}"]`);if(!e){v[o.k]=o.v;return;}
 v[o.k]=(o.t==='check'||e.type==='checkbox')?e.checked
    :(o.t==='num'||o.t==='range'||e.type==='range')?num(e.value,o.v):e.value;});return v;}
 function bindOpts(root,opts,fn){bindSegs(root,fn);
-$$(root,'[data-o]').forEach(e=>{const h=()=>{const rv=$(root,`[data-rv="${e.dataset.o}"]`);
+$$(root,'[data-o]').forEach(e=>{let last;const h=()=>{if(e.type==='range'&&e.value===last)return;last=e.value;
+const rv=$(root,`[data-rv="${e.dataset.o}"]`);
 if(rv)rv.textContent=e.value+(((opts||[]).find(o=>o.k===e.dataset.o)||{}).unit||'');fn();};
 e.oninput=h;e.onchange=h;});}
 function actionBtns(extra){return `<h3>${fa('عملیات','Actions')}</h3>
@@ -363,13 +382,22 @@ function mdToHtml(src){
   if(h){out.push(`<h${h[1].length} id="${mdSlug(h[2])}">${mdInline(h[2])}</h${h[1].length}>`);i++;continue;}
   if(/^\s*(-{3,}|\*{3,}|_{3,})\s*$/.test(line)){out.push('<hr>');i++;continue;}
   if(line.includes('|')&&i+1<ls.length&&isTableSep(ls[i+1])){
-   const cells=s=>s.trim().replace(/^\||\|$/g,'').split('|').map(c=>c.trim());
-   const head=cells(line);i+=2;const rows=[];
+   const cells=s=>s.trim().replace(/^\||\|$/g,'').replace(/\\\|/g,'\u0003')
+     .split('|').map(c=>c.trim().replace(/\u0003/g,'|'));
+   const head=cells(line),align=cells(ls[i+1]).map(c=>
+     /^:-+:$/.test(c)?'center':/^-+:$/.test(c)?'right':/^:-+$/.test(c)?'left':'');
+   const sty=j=>align[j]?` style="text-align:${align[j]}"`:'';
+   i+=2;const rows=[];
    while(i<ls.length&&ls[i].includes('|')&&ls[i].trim())rows.push(cells(ls[i++]));
-   out.push('<table><thead><tr>'+head.map(c=>`<th>${mdInline(c)}</th>`).join('')+'</tr></thead><tbody>'+
-    rows.map(r=>'<tr>'+head.map((_,j)=>`<td>${mdInline(r[j]||'')}</td>`).join('')+'</tr>').join('')+'</tbody></table>');continue;}
+   out.push('<div class="td-md-tablewrap"><table><thead><tr>'+
+    head.map((c,j)=>`<th${sty(j)}>${mdInline(c)}</th>`).join('')+'</tr></thead><tbody>'+
+    rows.map(r=>'<tr>'+head.map((_,j)=>`<td${sty(j)}>${mdInline(r[j]||'')}</td>`).join('')+'</tr>').join('')+
+    '</tbody></table></div>');continue;}
   if(/^\s*>\s?/.test(line)){const buf=[];
-   while(i<ls.length&&/^\s*>\s?/.test(ls[i]))buf.push(ls[i++].replace(/^\s*>\s?/,''));
+   while(i<ls.length&&(/^\s*>\s?/.test(ls[i])||
+     (buf.length&&buf[buf.length-1].trim()&&ls[i].trim()&&
+      !/^(#{1,6}\s|```|\s*([-*+]|\d+[.)])\s)/.test(ls[i]))))
+    buf.push(ls[i++].replace(/^\s*>\s?/,''));
    out.push(`<blockquote>${mdToHtml(buf.join('\n'))}</blockquote>`);continue;}
   if(/^\s*([-*+]|\d+[.)])\s+/.test(line)){const ordered=/^\s*\d+[.)]/.test(line);const items=[];
    while(i<ls.length&&/^\s*([-*+]|\d+[.)])\s+/.test(ls[i])){
@@ -380,7 +408,9 @@ function mdToHtml(src){
    out.push(`<${ordered?'ol':'ul'}>${items.join('')}</${ordered?'ol':'ul'}>`);continue;}
   if(!line.trim()){i++;continue;}
   const buf=[line.trim()];i++;
-  while(i<ls.length&&ls[i].trim()&&!/^(#{1,6}\s|```|\s*([-*+]|\d+[.)])\s|\s*>)/.test(ls[i]))buf.push(ls[i++].trim());
+  while(i<ls.length&&ls[i].trim()&&!/^(#{1,6}\s|```|\s*([-*+]|\d+[.)])\s|\s*>)/.test(ls[i])&&
+   !/^\s*(-{3,}|\*{3,}|_{3,})\s*$/.test(ls[i])&&
+   !(ls[i].includes('|')&&i+1<ls.length&&isTableSep(ls[i+1])))buf.push(ls[i++].trim());
   out.push(`<p>${mdInline(buf.join(' '))}</p>`);}
  return out.join('\n');}
 function htmlToMd(html){
@@ -1833,7 +1863,7 @@ function regexTool(body,tool,preset){
    $(body,'[data-mcount]').textContent=fmtN(matches.length,0)+' '+fa('تطابق','matches');
    $(body,'[data-groups]').innerHTML=matches.length&&matches[0].length>1
     ?tableHtml([fa('تطابق','Match')].concat(matches[0].slice(1).map((_,i)=>'$'+(i+1))),
-      matches.slice(0,20).map(m=>m.slice(0).map(x=>x==null?'—':x))):'';
+      matches.slice(0,20).map(m=>m.slice(0).map(x=>x==null?'—':x)),'ltr'):'';
    result=src.replace(re,$(body,'[data-o=repl]').value);
    $(body,'[data-out]').value=result;
    ui.status(fmtN(matches.length,0)+' '+fa('تطابق','matches'));

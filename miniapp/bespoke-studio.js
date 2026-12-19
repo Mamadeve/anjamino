@@ -77,10 +77,10 @@ function bars(list){const mx=Math.max(...list.map(x=>Math.abs(x[1])),1e-9);
 const bigClock=(label)=>`<div style="text-align:center;padding:18px 0">
  <div data-clock style="font-size:clamp(44px,11vw,84px);font-weight:900;letter-spacing:.02em;font-variant-numeric:tabular-nums" dir="ltr">00:00</div>
  <div class="jk-hint" data-clocksub>${esc(label||'')}</div>
- <svg width="150" height="150" viewBox="0 0 120 120" style="margin-top:6px">
+ <svg width="150" height="150" viewBox="0 0 120 120" style="margin-top:6px" aria-hidden="true">
   <circle cx="60" cy="60" r="52" fill="none" stroke="var(--surface-2)" stroke-width="10"/>
   <circle data-ring cx="60" cy="60" r="52" fill="none" stroke="#3554f5" stroke-width="10" stroke-linecap="round"
-   stroke-dasharray="326.7" stroke-dashoffset="0" transform="rotate(-90 60 60)"/></svg></div>`;
+   stroke-dasharray="326.7" stroke-dashoffset="326.7" transform="rotate(-90 60 60)"/></svg></div>`;
 function setRing(body,frac){const r=$(body,'[data-ring]');if(r)r.style.strokeDashoffset=String(326.7*(1-Math.max(0,Math.min(1,frac))));}
 const CAT_U=()=>fa('ابزارهای کاربردی','Utilities'),CAT_B=()=>fa('کسب‌وکار','Business'),CAT_S=()=>fa('شبکه‌های اجتماعی','Social');
 
@@ -127,7 +127,7 @@ function countdownTimer(body,tool){
   if(saved.when)$(body,'[data-f=when]').value=saved.when;tick();}
 }
 function timerTool(body,tool){
- let total=300,left=300,running=false,endAt=0,iv=null;
+ let total=300,left=300,running=false,paused=false,done=false,endAt=0,iv=null;
  const ui=shell(body,tool,CAT_U(),fa('مدت رو تنظیم کن و شروع رو بزن؛ آخرش صدا می‌ده.','Set a duration and press start; it beeps at zero.'),
   railBtns([['timer','⏳',fa('تایمر','Timer')],['presets','⚡',fa('سریع','Presets')]],'timer'),
   `<h3>${fa('پیش‌تنظیم','Presets')}</h3><div class="jk-grid2">
@@ -141,27 +141,47 @@ function timerTool(body,tool){
     <button class="jk-btn primary" data-start>▶ ${fa('شروع','Start')}</button>
     <button class="jk-btn" data-pause>⏸ ${fa('مکث','Pause')}</button>
     <button class="jk-btn ghost" data-reset>↺ ${fa('از اول','Reset')}</button>
-    <button class="jk-btn" data-plus>+1m</button></div>`);
+    <button class="jk-btn" data-plus>${fa('+۱ دقیقه','+1 min')}</button></div>`);
+ const inputTotal=()=>{const v=vals(body);
+  return Math.max(0,num(v.h)*3600+num(v.m)*60+num(v.s));};
  function draw(){const el=$(body,'[data-clock]');if(!el)return;
   el.textContent=hms(Math.ceil(left));setRing(body,total?left/total:0);
-  $(body,'[data-clocksub]').textContent=running?fa('در حال شمارش…','Counting…'):fa('آماده','Ready');}
- function setFromInputs(){const v=vals(body);
-  total=left=Math.max(0,num(v.h)*3600+num(v.m)*60+num(v.s));draw();}
- function stop(){running=false;if(iv)clearInterval(iv);iv=null;draw();}
- function start(){if(left<=0)setFromInputs();if(left<=0)return;
-  running=true;endAt=Date.now()+left*1e3;if(iv)clearInterval(iv);
-  iv=setInterval(()=>{left=Math.max(0,(endAt-Date.now())/1e3);draw();
-   if(left<=0){stop();if(vals(body).sound)beep(4);
-    ui.status('⏰ '+fa('تموم شد!','Done!'));
-    if(vals(body).repeat){left=total;start();}}},100);draw();}
+  $(body,'[data-clocksub]').textContent=running?fa('در حال شمارش…','Counting…')
+   :paused?fa('مکث کرده','Paused'):done?fa('تموم شد!','Done!'):fa('آماده','Ready');
+  const startBtn=$(body,'[data-start]');
+  startBtn.textContent='▶ '+(paused?fa('ادامه','Resume'):fa('شروع','Start'));
+  startBtn.disabled=running||(!paused&&left<=0&&inputTotal()<=0);
+  $(body,'[data-pause]').disabled=!running;
+  $(body,'[data-reset]').disabled=!running&&!paused&&!done&&left===inputTotal();
+  ['h','m','s'].forEach(k=>{$(body,'[data-f='+k+']').disabled=running||paused;});}
+ function setFromInputs(){total=left=inputTotal();draw();}
+ function halt(){running=false;if(iv)clearInterval(iv);iv=null;}
+ function start(){if(running)return;
+  if(done||left<=0){done=false;setFromInputs();}
+  if(left<=0){draw();return;}
+  running=true;paused=false;endAt=Date.now()+left*1e3;if(iv)clearInterval(iv);
+  iv=setInterval(()=>{left=Math.max(0,(endAt-Date.now())/1e3);
+   if(left>0){draw();return;}
+   halt();done=true;draw();
+   if(vals(body).sound)beep(4);
+   ui.status('⏰ '+fa('تموم شد!','Done!'));
+   if(vals(body).repeat){done=false;left=total;start();}},100);draw();}
+ function pause(){if(!running)return;
+  left=Math.max(0,(endAt-Date.now())/1e3);halt();paused=true;draw();
+  ui.status(fa('مکث · ','Paused · ')+hms(Math.ceil(left)));}
  onDispose(()=>iv&&clearInterval(iv));
- bindInputs(body,()=>{if(!running)setFromInputs();});
+ /* Only duration fields re-arm the timer, and only while idle/done:
+    toggling sound/repeat must never wipe a paused countdown. */
+ bindInputs(body,e=>{const k=e.target&&e.target.dataset.f;
+  if(k==='sound'||k==='repeat'||running||paused)return;
+  done=false;setFromInputs();});
  $(body,'[data-start]').onclick=start;
- $(body,'[data-pause]').onclick=stop;
- $(body,'[data-reset]').onclick=()=>{stop();setFromInputs();};
+ $(body,'[data-pause]').onclick=pause;
+ $(body,'[data-reset]').onclick=()=>{halt();paused=false;done=false;setFromInputs();};
  $(body,'[data-plus]').onclick=()=>{left+=60;total=Math.max(total,left);
-  if(running)endAt+=6e4;draw();};
- $$(body,'[data-preset]').forEach(b=>b.onclick=()=>{stop();total=left=+b.dataset.preset;
+  if(running)endAt+=6e4;else if(done){done=false;paused=true;}
+  draw();ui.status(hms(Math.ceil(left)));};
+ $$(body,'[data-preset]').forEach(b=>b.onclick=()=>{halt();paused=false;done=false;total=left=+b.dataset.preset;
   $(body,'[data-f=h]').value=Math.floor(total/3600);
   $(body,'[data-f=m]').value=Math.floor(total%3600/60);
   $(body,'[data-f=s]').value=total%60;draw();});
@@ -181,25 +201,39 @@ function stopwatchTool(body,tool){
    <div data-laps></div>`);
  const now=()=>acc+(running?(Date.now()-startAt)/1e3:0);
  function draw(){const el=$(body,'[data-clock]');if(!el)return;
-  el.textContent=hms(now(),true);setRing(body,(now()%60)/60);
-  $(body,'[data-start]').textContent=running?'⏸ '+fa('مکث','Pause'):'▶ '+fa('شروع','Start');}
+  const t=now();
+  el.textContent=hms(t,true);setRing(body,(t%60)/60);
+  $(body,'[data-clocksub]').textContent=running?fa('در حال شمارش…','Counting…')
+   :t>0?fa('مکث کرده','Paused'):fa('آماده','Ready');
+  $(body,'[data-start]').textContent=running?'⏸ '+fa('مکث','Pause')
+   :'▶ '+(t>0?fa('ادامه','Resume'):fa('شروع','Start'));
+  $(body,'[data-lap]').disabled=!running;
+  $(body,'[data-reset]').disabled=!running&&t===0&&!laps.length;
+  $(body,'[data-copy]').disabled=!laps.length;
+  $(body,'[data-csv]').disabled=!laps.length;}
  function drawLaps(){const splits=laps.map((t,i)=>t-(laps[i-1]||0));
   const best=splits.length?Math.min(...splits):0,worst=splits.length?Math.max(...splits):0;
   $(body,'[data-laps]').innerHTML=laps.length?`<div class="jk-tablewrap"><table class="jk-table">
    <thead><tr><th>#</th><th>${fa('دور','Lap')}</th><th>${fa('مجموع','Total')}</th><th></th></tr></thead><tbody>
    ${laps.map((t,i)=>`<tr><td>${i+1}</td><td dir="ltr">${hms(splits[i],true)}</td><td dir="ltr">${hms(t,true)}</td>
-    <td>${splits[i]===best?'🟢':splits[i]===worst&&laps.length>1?'🔴':''}</td></tr>`).reverse().join('')}
+    <td>${laps.length>1&&splits[i]===best?'🟢':worst>best&&splits[i]===worst?'🔴':''}</td></tr>`).reverse().join('')}
    </tbody></table></div>`:'';
   $(body,'[data-stats]').innerHTML=laps.length?cards([
    [fa('دورها','Laps'),fmt(laps.length,0)],
    [fa('بهترین دور','Best lap'),hms(best,true)],
    [fa('میانگین دور','Avg lap'),hms(splits.reduce((a,b)=>a+b,0)/splits.length,true)]]):'';}
- $(body,'[data-start]').onclick=()=>{if(running){acc=now();running=false;clearInterval(iv);}
+ $(body,'[data-start]').onclick=()=>{if(running){acc=now();running=false;clearInterval(iv);iv=null;}
   else{running=true;startAt=Date.now();iv=setInterval(draw,31);}draw();};
  onDispose(()=>iv&&clearInterval(iv));
- $(body,'[data-lap]').onclick=()=>{if(now()>0){laps.push(now());drawLaps();
-  ui.status(fa('دور ','Lap ')+laps.length+' · '+hms(laps[laps.length-1]-(laps[laps.length-2]||0),true));}};
- $(body,'[data-reset]').onclick=()=>{running=false;acc=0;laps=[];clearInterval(iv);draw();drawLaps();};
+ bindRail(body,m=>{if(m==='laps'){const el=$(body,'[data-laps]');
+  if(el&&el.firstChild)el.scrollIntoView({behavior:'smooth',block:'nearest'});
+  else ui.status(fa('هنوز دوری ثبت نشده','No laps yet'));}});
+ $(body,'[data-lap]').onclick=()=>{if(!running)return;laps.push(now());drawLaps();draw();
+  ui.status(fa('دور ','Lap ')+laps.length+' · '+hms(laps[laps.length-1]-(laps[laps.length-2]||0),true));};
+ $(body,'[data-reset]').onclick=()=>{running=false;acc=0;startAt=0;laps=[];
+  if(iv)clearInterval(iv);iv=null;drawLaps();draw();
+  ui.status(fa('از اول · آماده','Reset · Ready'));};
+
  const lapText=()=>laps.map((t,i)=>`${i+1}\t${hms(t-(laps[i-1]||0),true)}\t${hms(t,true)}`).join('\n');
  $(body,'[data-copy]').onclick=()=>copy(lapText());
  $(body,'[data-csv]').onclick=()=>dlText('lap,split,total\n'+lapText().replace(/\t/g,','),'anjamino-laps.csv','text/csv');
@@ -432,16 +466,21 @@ function barcodeTool(body,tool,forced){
    ${field(fa('پس‌زمینه','Background'),'<input type="color" data-f="bg" value="#ffffff">')}
    ${field(fa('ارتفاع (پیکسل)','Height (px)'),numIn('h',160))}
    ${field(fa('پهنای هر واحد','Module width'),numIn('mw',3))}
-   <label class="jk-check"><input type="checkbox" data-f="showText" checked> ${fa('نمایش متن زیر بارکد','Show text below')}</label>
+   <label class="jk-check" style="min-height:40px"><input type="checkbox" data-f="showText" checked style="width:18px;height:18px;flex:none;margin:0;accent-color:var(--accent,#3554f5);cursor:pointer"> ${fa('نمایش متن زیر بارکد','Show text below')}</label>
    <button class="jk-btn block" data-x="png">PNG</button>
    <button class="jk-btn block" data-x="svg">SVG</button>`,
   `${field(fa('مقدار بارکد','Barcode value'),
-    txtIn('value',format==='ean13'?'590123412345':format==='upca'?'03600029145':'ANJAMINO-123'))}
+    `<input class="jk-input mono" data-f="value" dir="ltr" autocomplete="off" spellcheck="false" style="direction:ltr;text-align:left" value="${format==='ean13'?'590123412345':format==='upca'?'03600029145':'ANJAMINO-123'}">`)}
    <div style="text-align:center;padding:14px"><canvas class="jk-canvas" data-cv></canvas></div>
    <p class="jk-err" data-err></p><div data-info></div>`);
  function draw(){const v=vals(body);const enc=encodeBarcode(format,v.value);
   $(body,'[data-err]').textContent=enc.error||'';
-  const cv=$(body,'[data-cv]');if(enc.error){cv.width=10;cv.height=10;ui.status('✕ '+enc.error);return enc;}
+  /* Invalid/empty value: no stale stats, downloads disabled. */
+  $$(body,'[data-x=png],[data-x=svg],[data-act=export]').forEach(e=>{
+   e.disabled=!!enc.error;e.style.opacity=enc.error?'.45':'';
+   e.style.cursor=enc.error?'not-allowed':'';});
+  const cv=$(body,'[data-cv]');if(enc.error){cv.width=10;cv.height=10;
+   $(body,'[data-info]').innerHTML='';ui.status('✕ '+enc.error);return enc;}
   const mw=Math.max(1,Math.min(10,num(v.mw,3))),h=Math.max(40,Math.min(500,num(v.h,160)));
   const quiet=10*mw,textH=v.showText?34:8;
   cv.width=enc.bits.length*mw+quiet*2;cv.height=h+textH;
@@ -454,6 +493,10 @@ function barcodeTool(body,tool,forced){
    [fa('قالب','Format'),format.toUpperCase()],
    [fa('مقدار نهایی','Final value'),enc.text],
    [fa('ابعاد خروجی','Output size'),cv.width+'×'+cv.height+' px']]);
+  /* Stat values are Latin/digits: keep them LTR-isolated in the RTL UI
+     so e.g. "590…×… px" never reorders. */
+  $$(body,'[data-info] .jk-card b').forEach(e=>{e.dir='ltr';
+   e.style.unicodeBidi='isolate';e.style.textAlign='left';});
   ui.status(format.toUpperCase()+' · '+enc.text);return enc;}
  bindInputs(body,draw);
  if(!forced)bindRail(body,f=>{format=f;
