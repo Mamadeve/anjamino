@@ -289,6 +289,7 @@ const I18N = {
     openBot: 'باز کردن ربات انجامینو 🤖',
     account: 'حساب تلگرام تو', accountDb: 'داده‌های این حساب جدا از بقیه کاربرها روی همین دستگاه نگه داشته می‌شه.',
     username: 'نام کاربری', userId: 'شناسه تلگرام', noUsername: 'ندارد',
+    loading: 'دارم بازش می‌کنم', loadFail: 'این ابزار لود نشد رفیق؛ اینترنت رو چک کن و دوباره بزن.', retry: 'دوباره تلاش کن',
     stats: (n, p) => `${n} ابزار · ${p} ابزار همین حالا روی گوشی` },
   en: { dir: 'ltr', brand: 'Anjamino', tag: 'Send it, I will do it.', home: 'Home',
     allTools: 'All tools', about: 'About', recent: 'Recent', favorites: 'Favorites',
@@ -341,6 +342,7 @@ const I18N = {
     openBot: 'Open the Anjamino bot 🤖',
     account: 'Your Telegram account', accountDb: 'This account’s data is kept separately from other users on this device.',
     username: 'Username', userId: 'Telegram ID', noUsername: 'none',
+    loading: 'Loading', loadFail: 'This tool failed to load; check your connection and try again.', retry: 'Try again',
     stats: (n, p) => `${n} tools · ${p} already on-phone` },
 };
 /* One-time migration of the pre-account keys into the first authorized
@@ -436,14 +438,35 @@ function pushRecent(id) {
   store.set('recent', recents);
   store.set('history', recents);
 }
+/* ---------- lazy studios (studio-map.js, generated) ----------
+   Studios (~1.3 MB total) are no longer loaded upfront. studio-map.js
+   maps every tool id to its studio memberships in old render-precedence
+   order (first = the studio that renders it, rest = fallbacks) plus the
+   full-editor flag, so badge/isPhone/isEditor and routing work before
+   any studio file arrives. A studio script (and its vendor deps, e.g.
+   qrcode) is fetched on first use, cached as a promise, and prefetched
+   on card hover/touch/focus and once at idle. Nothing loads while the
+   access gate is locked. */
+const STUDIO_MAP = window.AnjaminoStudioMap || { studios: {}, tools: {} };
+const studioEntry = (tool) => STUDIO_MAP.tools[tool.id] || null;
+const studioKeys = (tool) => {
+  const e = studioEntry(tool); return e ? e[0].split(',') : [];
+};
+const isEditorTool = (tool) => {
+  const e = studioEntry(tool); return Boolean(e && e[1]);
+};
+const studioLoaded = (key) => {
+  const meta = STUDIO_MAP.studios[key];
+  return Boolean(meta && window[meta.global]);
+};
+/* PdfStudio tools that still run in the bot, so no on-phone badge. */
+const PDF_OFF_PHONE = new Set(['pdf-unlock', 'pdf-protect',
+  'pdf-change-password', 'pdf-restrict', 'docx-to-pdf', 'pptx-to-pdf',
+  'xlsx-to-pdf', 'html-to-pdf']);
 function badge(tool) {
-  if ((window.TextDevStudio && TextDevStudio.ids.has(tool.id)) || (window.DataDesignStudio && DataDesignStudio.ids.has(tool.id)) || (window.UtilitiesStudio && UtilitiesStudio.ids.has(tool.id)) || (window.CopyStudio && CopyStudio.ids.has(tool.id)) || (window.MediaStudio && MediaStudio.ids.has(tool.id)) || (window.FilesStudio && FilesStudio.ids.has(tool.id)) || (window.BespokeStudio && BespokeStudio.ids.has(tool.id))) return ['phone', t().phone];
-  if (window.ImageStudio && ImageStudio.ids.has(tool.id)) return ['phone', t().phone];
-  if (window.PdfStudio && PdfStudio.ids.has(tool.id) &&
-      !['pdf-unlock', 'pdf-protect', 'pdf-change-password', 'pdf-restrict',
-        'docx-to-pdf', 'pptx-to-pdf', 'xlsx-to-pdf', 'html-to-pdf'].includes(tool.id))
-    return ['phone', t().phone];
-  if (window.InstantStudio && InstantStudio.ids && InstantStudio.ids.has(tool.id))
+  const keys = studioKeys(tool);
+  if (keys.some((k) => k !== 'pdf') ||
+      (keys.includes('pdf') && !PDF_OFF_PHONE.has(tool.id)))
     return ['phone', t().phone];
   if (tool.client) return ['phone', t().phone];
   if (tool.surface === 'excluded') return ['off', t().excluded];
@@ -452,6 +475,96 @@ function badge(tool) {
   return ['', t().worker];
 }
 const isPhone = (tool) => badge(tool)[0] === 'phone';
+
+const scriptCache = new Map(); /* src -> Promise, shared by deps+studios */
+function loadScript(src) {
+  let p = scriptCache.get(src);
+  if (!p) {
+    p = new Promise((resolve, reject) => {
+      const el = document.createElement('script');
+      el.src = src; el.async = true;
+      el.onload = () => resolve();
+      el.onerror = () => {
+        scriptCache.delete(src); el.remove(); reject(new Error(src));
+      };
+      document.head.appendChild(el);
+    });
+    scriptCache.set(src, p);
+  }
+  return p;
+}
+const studioCache = new Map(); /* studio key -> Promise<studio global> */
+function loadStudio(key) {
+  const meta = STUDIO_MAP.studios[key];
+  if (!meta) return Promise.reject(new Error('unknown studio ' + key));
+  if (window[meta.global]) return Promise.resolve(window[meta.global]);
+  let p = studioCache.get(key);
+  if (!p) {
+    p = (async () => {
+      for (const dep of meta.deps || []) await loadScript(dep);
+      await loadScript(meta.file);
+      const studio = window[meta.global];
+      if (!studio || typeof studio.render !== 'function')
+        throw new Error(meta.global + ' did not initialise');
+      return studio;
+    })();
+    /* A failed load must not poison the cache: next tap retries. */
+    p.catch(() => studioCache.delete(key));
+    studioCache.set(key, p);
+  }
+  return p;
+}
+function prefetchTool(id) {
+  if (!AUTHORIZED || !id) return;
+  const entry = STUDIO_MAP.tools[id];
+  if (!entry) return;
+  const key = entry[0].split(',')[0];
+  if (key && !studioLoaded(key)) loadStudio(key).catch(() => {});
+}
+/* Hover / touch / keyboard focus on any tool card or tool link warms its
+   studio, so the tap that follows usually renders instantly. Delegated,
+   so sidebar, palette, related and suggestion cards are all covered. */
+function prefetchFromEvent(e) {
+  const el = e.target && e.target.closest &&
+    e.target.closest('[data-tool], .pal-row[data-id], a[href^="#/tool/"]');
+  if (!el) return;
+  prefetchTool(el.dataset.tool || el.dataset.id ||
+    decodeURIComponent(el.getAttribute('href').slice('#/tool/'.length)));
+}
+document.addEventListener('pointerover', prefetchFromEvent, { passive: true });
+document.addEventListener('touchstart', prefetchFromEvent, { passive: true });
+document.addEventListener('focusin', prefetchFromEvent);
+/* Once, at idle after boot (never on a deep-linked tool page): warm the
+   studios of the most likely next tools — recents, favorites, then top
+   tools — at most two studios, so idle never pulls the whole 1.3 MB. */
+let idlePrefetchDone = false;
+function scheduleIdlePrefetch() {
+  if (idlePrefetchDone || !AUTHORIZED || routeState.name === 'tool') return;
+  idlePrefetchDone = true;
+  const run = () => {
+    /* Deep link / quick tap landed on a tool meanwhile: stand down and
+       let a later home route reschedule. */
+    if (routeState.name === 'tool' || !catalog.tools.length) {
+      idlePrefetchDone = false; return;
+    }
+    const keys = [];
+    for (const id of [...recents, ...favs, ...TOP_TOOLS]) {
+      const entry = STUDIO_MAP.tools[id];
+      const key = entry && entry[0].split(',')[0];
+      if (key && !keys.includes(key)) keys.push(key);
+      if (keys.length >= 2) break;
+    }
+    keys.forEach((key) => loadStudio(key).catch(() => {}));
+  };
+  if (window.requestIdleCallback) requestIdleCallback(run, { timeout: 3000 });
+  else setTimeout(run, 1500);
+}
+function studioSkeletonHtml(tool) {
+  return `<div class="studio-loading" role="status" aria-label="${esc(t().loading)}">
+    <div class="skeleton" style="height:54px"></div>
+    <div class="grid" style="margin-top:14px">${'<div class="skeleton"></div>'.repeat(3)}</div>
+    <p style="color:var(--ink-3);font-weight:650">${esc(t().loading)} ${esc(tool.title)}…</p></div>`;
+}
 
 /* ---------- shell: sidebar + topbar + footer ---------- */
 let routeState = { name: 'home' };
@@ -1107,32 +1220,72 @@ function bindBotButtons(root, tool) {
 }
 
 /* ---------- tool page anatomy ---------- */
+/* Client-only fallbacks for tools no studio claims (or whose studios all
+   declined): the tail of the old synchronous dispatch chain. */
+function renderClientFallback(tool, body) {
+  if (tool.client === 'image') imageTool(tool, body);
+  else if (tool.client === 'color') colorTool(tool, body);
+  else if (tool.client === 'percent' || tool.client === 'unit') calcTool(tool, body);
+  else if (tool.client) textTool(tool, body);
+  else body.innerHTML = `<p>${tool.surface === 'excluded' ? t().excludedNote
+    : tool.surface === 'secure-local' ? t().secureNote : t().soon}</p>
+    <p style="color:var(--ink-3);font-weight:650">${t().continueBotHint}</p>`;
+}
+/* Async studio render: load the tool's primary studio (glass skeleton is
+   already in the shell), fall back to its other memberships if a load
+   fails or render() declines, then to the client fallbacks. A sequence
+   token + isConnected check drops results for pages already left. */
+let toolRenderSeq = 0;
+async function renderStudio(tool, body, seq) {
+  const keys = studioKeys(tool);
+  let loadFailed = false;
+  for (const key of keys) {
+    let studio;
+    try { studio = await loadStudio(key); }
+    catch { loadFailed = true; continue; }
+    if (seq !== toolRenderSeq || !body.isConnected) return;
+    body.removeAttribute('aria-busy');
+    let handled = false;
+    try { handled = studio.render(tool, body, lang, toolCtx(tool)); }
+    catch { handled = false; }
+    if (handled !== false) return;
+    body.innerHTML = '';
+  }
+  if (seq !== toolRenderSeq || !body.isConnected) return;
+  body.removeAttribute('aria-busy');
+  if (keys.length && loadFailed) {
+    body.innerHTML = `<p>${t().loadFail}</p>
+      <button type="button" class="primary" data-studio-retry>${t().retry}</button>`;
+    body.querySelector('[data-studio-retry]').onclick = () => {
+      body.setAttribute('aria-busy', 'true');
+      body.innerHTML = studioSkeletonHtml(tool);
+      renderStudio(tool, body, seq);
+    };
+    return;
+  }
+  renderClientFallback(tool, body);
+}
 function viewTool(tool) {
   pushRecent(tool.id);
+  const seq = ++toolRenderSeq;
   const cat = toolCat(tool);
   const [cls, label] = badge(tool);
   const related = catTools(cat).filter((x) => x.id !== tool.id).slice(0, 8);
   const popular = TOP_TOOLS.map(byId).filter((x) => x && x.id !== tool.id).slice(0, 8);
-  const isEditor = (window.TextDevStudio && TextDevStudio.ids.has(tool.id)) || (window.DataDesignStudio && DataDesignStudio.ids.has(tool.id)) || (window.UtilitiesStudio && UtilitiesStudio.ids.has(tool.id)) || (window.CopyStudio && CopyStudio.ids.has(tool.id)) || (window.MediaStudio && MediaStudio.ids.has(tool.id)) || (window.FilesStudio && FilesStudio.ids.has(tool.id)) || (window.BespokeStudio && BespokeStudio.ids.has(tool.id)) || (window.ImageStudio && ImageStudio.editorIds && ImageStudio.editorIds.has(tool.id));
-  if (isEditor) {
+  const primary = studioKeys(tool)[0];
+  const skeleton = primary && !studioLoaded(primary)
+    ? studioSkeletonHtml(tool) : '';
+  if (isEditorTool(tool)) {
     $('view').innerHTML = `
     ${handoffHtml(tool)}
-    <section id="toolBody" class="editor-host"></section>
+    <section id="toolBody" class="editor-host"${skeleton ? ' aria-busy="true"' : ''}>${skeleton}</section>
     ${botCtaHtml(tool, false)}
     <div id="related">${section(t().related, gridHtml(related))}</div>
     ${section(t().popular, gridHtml(popular))}`;
-    const ebody = $('toolBody');
-    if (window.TextDevStudio && TextDevStudio.ids.has(tool.id)) TextDevStudio.render(tool, ebody, lang, toolCtx(tool));
-    else if (window.DataDesignStudio && DataDesignStudio.ids.has(tool.id)) DataDesignStudio.render(tool, ebody, lang, toolCtx(tool));
-    else if (window.UtilitiesStudio && UtilitiesStudio.ids.has(tool.id)) UtilitiesStudio.render(tool, ebody, lang, toolCtx(tool));
-    else if (window.MediaStudio && MediaStudio.ids.has(tool.id)) MediaStudio.render(tool, ebody, lang, toolCtx(tool));
-    else if (window.FilesStudio && FilesStudio.ids.has(tool.id)) FilesStudio.render(tool, ebody, lang, toolCtx(tool));
-    else if (window.BespokeStudio && BespokeStudio.ids.has(tool.id)) BespokeStudio.render(tool, ebody, lang, toolCtx(tool));
-    else if (window.CopyStudio && CopyStudio.ids.has(tool.id)) CopyStudio.render(tool, ebody, lang, toolCtx(tool));
-    else ImageStudio.render(tool, ebody, lang, toolCtx(tool));
     bindBotButtons($('view'), tool);
     bindCards($('view'));
     window.scrollTo(0, 0);
+    renderStudio(tool, $('toolBody'), seq);
     return;
   }
   $('view').innerHTML = `
@@ -1147,7 +1300,7 @@ function viewTool(tool) {
     <div class="jk-main"><section class="jk-center">
     ${handoffHtml(tool)}
     ${isPhone(tool) ? '' : botCtaHtml(tool, true)}
-    <section id="toolBody"></section>
+    <section id="toolBody"${skeleton ? ' aria-busy="true"' : ''}>${skeleton}</section>
     ${isPhone(tool) ? botCtaHtml(tool, false) : ''}
     </section><aside class="jk-right"><h3>${t().related}</h3>
       ${related.slice(0,5).map(x=>`<a class="jk-card" href="#/tool/${x.id}">${esc(x.title)}</a>`).join('')}
@@ -1166,22 +1319,10 @@ function viewTool(tool) {
     <div id="related">${section(t().related, gridHtml(related))}</div>
     ${section(t().popular, gridHtml(popular))}`;
   $('favBtn').onclick = () => { toggleFav(tool.id); renderAll(); };
-  const body = $('toolBody');
-  const ctx = toolCtx(tool);
-  if (window.PdfStudio && PdfStudio.render(tool, body, lang, ctx)) { /* wave B */ }
-  else if (window.ImageStudio && ImageStudio.render(tool, body, lang, ctx)) { /* wave A */ }
-  else if (window.InstantStudio && InstantStudio.ids && InstantStudio.ids.has(tool.id) &&
-      InstantStudio.render(tool, body, lang, ctx)) { /* instant studio */ }
-  else if (tool.client === 'image') imageTool(tool, body);
-  else if (tool.client === 'color') colorTool(tool, body);
-  else if (tool.client === 'percent' || tool.client === 'unit') calcTool(tool, body);
-  else if (tool.client) textTool(tool, body);
-  else body.innerHTML = `<p>${tool.surface === 'excluded' ? t().excludedNote
-    : tool.surface === 'secure-local' ? t().secureNote : t().soon}</p>
-    <p style="color:var(--ink-3);font-weight:650">${t().continueBotHint}</p>`;
   bindBotButtons($('view'), tool);
   bindCards($('view'));
   window.scrollTo(0, 0);
+  renderStudio(tool, $('toolBody'), seq);
 }
 
 /* ---------- list / about / settings ---------- */
@@ -1329,6 +1470,7 @@ function route(scroll = true) {
     routeState = { name: 'about' }; renderSidebar(); renderTopbar(); viewAbout();
   } else {
     routeState = { name: 'home' }; renderSidebar(); renderTopbar(); viewHome();
+    scheduleIdlePrefetch();
   }
   const autoKey = routeState.name + ':' + (routeState.slug || '');
   if (autoKey !== lastAutoCatKey) {
@@ -1374,6 +1516,7 @@ fetch('catalog.json').then((r) => r.json()).then((data) => {
   document.documentElement.dir = t().dir;
   renderFooter();
   route();
+  scheduleIdlePrefetch();
   const startTool = launchParams.toolId;
   if (startTool && byId(startTool) &&
       (!location.hash || location.hash === '#/'))

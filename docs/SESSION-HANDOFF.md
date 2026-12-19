@@ -422,3 +422,5 @@ ps aux | grep "[r]unner.py"; bash worker/ensure-worker.sh
 - Tests: node --check all miniapp JS, CSS brace balance, width arithmetic 360/390/430, HTTP 200. No headless browser; live phone check pending.
 - miniapp-dist.zip rebuilt; Cloudflare deploy = parent browser step.
 - 2026-12-19 card/RTL-menu repair: Liquid pill-button rule made button.card oval; cards now 23px iOS radius both themes mobile, drawer/submenu direction-aware smooth spring (no overshoot). miniapp-dist.zip rebuilt 25 files; Cloudflare deploy = parent step.
+
+- Liquid Glass v2 + lazy studios + compact catalog (2026-12-19): deeper glass/springs/wallpaper, studios lazy-load via studio-map.js (upfront JS -1.23MB), catalog 206KB->89KB, _headers cache, build-dist.sh.

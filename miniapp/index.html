@@ -37,10 +37,16 @@
   document.documentElement.dir=lang==='fa'?'rtl':'ltr';
 }catch(e){}})();
 </script>
+<link rel="preconnect" href="https://telegram.org">
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <link rel="preload" href="vendor/fonts/Vazirmatn-Variable.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="vendor/fonts/InterVariable.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="styles.css">
+<!-- Studios (~1.3 MB) lazy-load on demand via studio-map.js + app.js;
+     only the map and the shell ship upfront. defer keeps DOM ready and
+     preserves map-before-app execution order. -->
+<script defer src="studio-map.js"></script>
+<script defer src="app.js"></script>
 </head>
 <body>
 <div id="shell">
@@ -53,17 +59,5 @@
   </div>
 </div>
 <div id="palette" hidden role="dialog" aria-modal="true"></div>
-<script src="image-studio.js"></script>
-<script src="pdf-studio.js"></script>
-<script src="instant-studio.js"></script>
-<script src="vendor/qrcode.min.js"></script>
-<script src="copy-studio.js"></script>
-<script src="media-studio.js"></script>
-<script src="files-studio.js"></script>
-<script src="bespoke-studio.js"></script>
-<script src="textdev-studio.js"></script>
-<script src="datadesign-studio.js"></script>
-<script src="utilities-studio.js"></script>
-<script src="app.js"></script>
 </body>
 </html>

@@ -1,0 +1,29 @@
+# Cloudflare Pages cache headers for the Anjamino Mini App.
+# Vendor files (fonts + vendored JS) are treated as immutable: bump the
+# filename if one ever changes, or clients keep the old copy for a year.
+# App shell, catalog and first-party JS/CSS use unversioned names, so
+# they revalidate on every load (ETag/Last-Modified still allow 304s).
+
+/vendor/fonts/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/vendor/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/
+  Cache-Control: public, max-age=0, must-revalidate
+
+/index.html
+  Cache-Control: public, max-age=0, must-revalidate
+
+/catalog.json
+  Cache-Control: public, max-age=0, must-revalidate
+
+/styles.css
+  Cache-Control: public, max-age=0, must-revalidate
+
+/app.js
+  Cache-Control: public, max-age=0, must-revalidate
+
+/*-studio.js
+  Cache-Control: public, max-age=0, must-revalidate
