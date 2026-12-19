@@ -185,3 +185,21 @@ ps aux | grep "[r]unner.py"; bash worker/ensure-worker.sh
 
 ## Astra code retrieval note (2026-12-19)
 - Astra wrote text-studio.js (~2500 lines, 61 text tools) in Arena chat limoolife account; retrieval in 400-line chunks started (chunk1 received in chat). Owner will send external LLM site-structure analysis; wait for it before continuing Wave C.
+
+## Mini App shell rebuild (2026-12-19, per JELLYKIT-BLUEPRINT)
+- Trunk implemented in miniapp/: sidebar 248px collapsible + mobile drawer,
+  topbar 56px breadcrumb/lang/Local pill/theme, Ctrl+K palette (fuzzy fa/en,
+  keyboard nav), home hero+universal dropzone (file-type tool suggestions,
+  paste) + quick actions + recent/favorites/top20 + common tasks + numbered
+  category cards, #/tools directory (jump chips, glance table, 12 category
+  sections with expandable entries), category hubs #/cat/<slug> (color hero,
+  featured, popular, filter, sort rec/pop/recent/A-Z, works-with chips),
+  tool anatomy (star/related/Local header, workspace, status bar, how-to,
+  FAQ, related/popular grids), settings (theme light/dark/system swatches,
+  recent-files + sidebar toggles, clear history, local-data bytes, erase),
+  favorites/recent in localStorage, dark tokens from blueprint.
+- Image/PDF studios unchanged, render inside new shell; start_param/tool
+  deep link kept. Tests: node --check all JS, HTTP 200 all assets,
+  all referenced tool ids exist in catalog. No headless browser; live test
+  by Mohammad. miniapp-dist.zip refreshed (757KB, 10 files incl vendor);
+  Cloudflare deploy is a separate browser step.

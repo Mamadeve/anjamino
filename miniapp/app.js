@@ -1,119 +1,611 @@
 'use strict';
-/* Anjamino Mini App — first slice. Catalog-driven: catalog.json is generated
-   from docs/COVERAGE.md by build_catalog.py (single source of truth shared
-   with the bot). Client engines run fully on-device; other tools explain
-   the bot/worker route instead of pretending. */
+/* Anjamino Mini App — AppShell per docs/JELLYKIT-BLUEPRINT.md (Gemini live-site
+   analysis): sidebar 248px, topbar 56px, Ctrl+K palette, home/dashboard,
+   /tools directory, category hubs, tool-page anatomy, settings.
+   Catalog-driven from catalog.json (552 tools, shared with the bot).
+   Image/PDF studios + client engines run fully on-device. */
 const tg = window.Telegram && window.Telegram.WebApp;
 if (tg) { tg.ready(); tg.expand(); }
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g,
+  (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
+/* ---------- categories (blueprint order, pastel tokens, featured) ---------- */
+const CATS = [
+  { slug: 'images', key: 'Image tools', fa: 'عکس', en: 'Images', icon: '🖼️', color: 'var(--coral)',
+    descFa: 'ویرایش، تبدیل و بهینه‌سازی عکس روی گوشی', descEn: 'Edit, convert, optimize and transform images locally.',
+    featured: ['photo-editor', 'screenshot-studio', 'image-compress'] },
+  { slug: 'pdf', key: 'PDF tools', fa: 'PDF', en: 'PDF', icon: '📄', color: 'var(--coral)',
+    descFa: 'کار با PDF با حریم خصوصی کامل', descEn: 'Work with PDFs privately. Merge, split, organize, sign and convert.',
+    featured: ['pdf-editor', 'pdf-studio', 'pdf-merge'] },
+  { slug: 'data', key: 'Data tools', fa: 'داده', en: 'Data', icon: '📊', color: 'var(--cyan)',
+    descFa: 'کاوش، پاک‌سازی و تبدیل CSV و JSON', descEn: 'Explore, clean, chart and convert CSV and JSON.',
+    featured: ['csv-studio', 'json-studio', 'mock-data-generator'] },
+  { slug: 'developer', key: 'Developer tools', fa: 'توسعه‌دهنده', en: 'Developer', icon: '💻', color: 'var(--lavender)',
+    descFa: 'قالب‌بندی، کدگذاری و ابزار برنامه‌نویس', descEn: 'Formatters, encoders, decoders, generators and references.',
+    featured: ['regex-tester', 'diff-checker', 'color-tools'] },
+  { slug: 'text', key: 'Text tools', fa: 'متن', en: 'Text', icon: '✍️', color: 'var(--mint)',
+    descFa: 'نوشتن، پاک‌سازی، شمارش و تبدیل متن', descEn: 'Write, clean, count and transform text.',
+    featured: ['markdown-editor', 'text-cleaner', 'word-counter'] },
+  { slug: 'design', key: 'Design tools', fa: 'طراحی', en: 'Design', icon: '🎨', color: 'var(--pink)',
+    descFa: 'رنگ، گرادیان، CSS و تایپوگرافی', descEn: 'Color, gradients, CSS, SVG and typography.',
+    featured: ['color-tools', 'gradient-generator', 'contrast-checker'] },
+  { slug: 'files', key: 'File tools', fa: 'فایل', en: 'Files', icon: '🗂️', color: 'var(--tan)',
+    descFa: 'بررسی، آرشیو و مقایسه فایل‌ها', descEn: 'Inspect, archive, rename, compare and analyze files.',
+    featured: ['file-inspector', 'zip-tool'] },
+  { slug: 'utilities', key: 'Utilities', fa: 'ابزارهای کاربردی', en: 'Utilities', icon: '🧮', color: 'var(--acid)',
+    descFa: 'تبدیل واحد و ماشین‌حساب‌های روزمره', descEn: 'Unit converters and everyday calculators.',
+    featured: ['qr-generator', 'unit-converter', 'compound-interest'] },
+  { slug: 'business', key: 'Business tools', fa: 'کسب‌وکار', en: 'Business', icon: '🧾', color: 'var(--orange)',
+    descFa: 'فاکتور، رسید و اعداد کسب‌وکار', descEn: 'Invoices, receipts, quotes and the numbers behind a business.',
+    featured: ['invoice-generator', 'receipt-generator', 'profit-margin'] },
+  { slug: 'social', key: 'Social media tools', fa: 'شبکه‌های اجتماعی', en: 'Social', icon: '📱', color: 'var(--magenta)',
+    descFa: 'عکس پست، کپشن و هشتگ هر پلتفرم', descEn: 'Post images, captions, hashtags and character limits.',
+    featured: ['social-image-maker', 'caption-formatter', 'hashtag-formatter'] },
+  { slug: 'security', key: 'Privacy & security', fa: 'حریم و امنیت', en: 'Privacy & Security', icon: '🔐', color: 'var(--blue)',
+    descFa: 'رمز، حذف متادیتا و سانسور امن', descEn: 'Passwords, secrets, metadata removal and redaction.',
+    featured: ['password-generator', 'exif-remover', 'text-redactor'] },
+  { slug: 'media', key: 'Media tools', fa: 'رسانه', en: 'Media', icon: '🎬', color: 'var(--rose)',
+    descFa: 'بررسی و برش صدا، فریم ویدیو و GIF', descEn: 'Inspect and trim audio, extract video frames, make GIFs.',
+    featured: ['audio-trimmer', 'video-trim', 'extract-audio'] },
+];
+const CAT_BY_KEY = Object.fromEntries(CATS.map((c) => [c.key, c]));
+const CAT_BY_SLUG = Object.fromEntries(CATS.map((c) => [c.slug, c]));
+const TOP_TOOLS = ['photo-editor', 'pdf-editor', 'screenshot-studio', 'image-compress',
+  'pdf-studio', 'pdf-merge', 'pdf-compress', 'password-generator', 'invoice-generator',
+  'image-convert', 'social-image-maker', 'csv-studio', 'color-tools', 'gradient-generator',
+  'regex-tester', 'qr-generator', 'receipt-generator', 'file-inspector', 'markdown-editor', 'word-counter'];
+const QUICK_ACTIONS = ['image-compress', 'pdf-merge', 'qr-generator', 'password-generator',
+  'word-counter', 'color-tools', 'invoice-generator', 'regex-tester', 'unit-converter',
+  'image-convert', 'pdf-compress', 'text-cleaner'];
+const COMMON_TASKS = [
+  ['🖼️', 'عکس رو کوچیک کن', 'Shrink an image', 'image-compress'],
+  ['📄', 'PDFها رو یکی کن', 'Merge PDFs', 'pdf-merge'],
+  ['🔳', 'QR بساز', 'Make a QR code', 'qr-generator'],
+  ['🧾', 'فاکتور بزن', 'Create an invoice', 'invoice-generator'],
+  ['🔐', 'رمز قوی بساز', 'Generate a password', 'password-generator'],
+  ['🎨', 'رنگ انتخاب کن', 'Pick a color', 'color-tools'],
+  ['✂️', 'عکس رو برش بزن', 'Crop a photo', 'image-crop'],
+  ['📊', 'CSV رو بررسی کن', 'Analyze a CSV', 'csv-studio'],
+  ['🔤', 'کلمات رو بشمار', 'Count words', 'word-counter'],
+  ['🎵', 'صدای ویدیو رو بگیر', 'Extract audio', 'extract-audio'],
+  ['🧮', 'درصد حساب کن', 'Calculate percent', 'percentage-calculator'],
+];
+
+/* ---------- i18n ---------- */
 const I18N = {
-  fa: { dir: 'rtl', brand: 'انجامینو', tag: 'بفرست، انجامش می‌دم.',
-    hero: 'همه ابزارها، یک‌جا',
-    sub: 'پردازش روی گوشی خودت انجام می‌شه؛ فایلت از گوشی بیرون نمی‌ره.',
-    search: 'جستجوی ابزار… مثلاً: فشرده، رنگ، درصد', all: 'همه',
-    empty: 'ابزاری پیدا نشد رفیق.', back: '‹ بازگشت به ابزارها',
-    phone: 'روی گوشی', worker: 'در ربات', miniapp: 'مینی‌اپ',
-    excluded: 'در دسترس نیست', secure: 'فقط محلی',
+  fa: { dir: 'rtl', brand: 'انجامینو', tag: 'بفرست، انجامش می‌دم.', home: 'خانه',
+    allTools: 'همه ابزارها', about: 'درباره', recent: 'اخیر', favorites: 'محبوب‌ها',
+    tools: 'ابزارها', settings: 'تنظیمات', searchAll: 'جستجوی همه‌چیز',
+    hero: (n) => `${n} ابزار رایگان`, heroSub: 'همه‌چیز روی گوشی خودت انجام می‌شه؛ فایلت هیچ‌وقت از گوشی بیرون نمی‌ره. بدون ثبت‌نام، بدون واترمارک، بدون محدودیت.',
+    dropTitle: 'فایل رو بنداز اینجا', dropSub: 'یا انتخاب کن، یا پیست کن', choose: 'انتخاب فایل', paste: 'پیست',
+    quick: 'دسترسی سریع', recentT: 'ابزارهای اخیر', favT: 'محبوب‌ها', top: 'پرمصرف‌ترین‌ها',
+    common: 'کارهای رایج', cats: 'دسته‌بندی‌ها', local: 'محلی',
+    runsLocal: 'روی همین دستگاه اجرا می‌شه · چیزی آپلود نمی‌شه',
+    phone: 'روی گوشی', worker: 'در ربات', miniapp: 'مینی‌اپ', excluded: 'در دسترس نیست', secure: 'فقط محلی',
+    empty: 'ابزاری پیدا نشد رفیق.', emptyFav: 'هنوز ابزاری رو محبوب نکردی؛ روی ستاره هر ابزار بزن.',
+    emptyRecent: 'هنوز ابزاری استفاده نکردی.',
+    directory: (n) => `هر ${n} ابزار`, glance: 'دسته‌بندی‌ها در یک نگاه',
+    catCol: 'دسته', toolsCol: 'ابزار', coversCol: 'چه کارهایی', mostCol: 'پرمصرف‌ترین',
+    featured: 'ویژه', popular: 'محبوب', allOf: (c) => `همه ابزارهای ${c}`,
+    filter: (n) => `فیلتر ${n} ابزار…`, worksWith: 'کار می‌کنه با',
+    sortRec: 'پیشنهادی', sortPop: 'محبوب', sortRecent: 'اخیراً استفاده‌شده', sortAZ: 'الفبایی',
+    related: 'ابزارهای مرتبط', howTo: 'چطور کار می‌کنه', faq: 'پرسش‌های رایج',
+    step1: 'فایل یا متن رو وارد کن', step1d: 'از گوشی انتخاب کن یا بنداز و رها کن؛ چیزی آپلود نمی‌شه.',
+    step2: 'تنظیمش کن', step2d: 'گزینه‌ها رو با پیش‌نمایش زنده تغییر بده.',
+    step3: 'خروجی بگیر', step3d: 'دانلود کن یا مستقیم به چت بفرست.',
+    faq1: 'فایلم آپلود می‌شه؟', faq1a: 'نه. پردازش روی گوشی خودت انجام می‌شه و فایل از دستگاه بیرون نمی‌ره.',
+    faq2: 'رایگانه؟', faq2a: 'آره، بدون ثبت‌نام و بدون واترمارک.',
     run: 'انجامش بده', copy: 'کپی', send: 'ارسال به چت', download: 'دانلود',
     input: 'متن رو اینجا بنویس…', result: 'نتیجه',
-    soon: 'این ابزار فعلاً در ربات انجام می‌شه؛ فایل یا متن رو به ربات بفرست تا انجامش بده. نسخه روی گوشی در موج بعدی میاد.',
+    soon: 'این ابزار فعلاً در ربات انجام می‌شه؛ فایل یا متن رو به ربات بفرست تا انجامش بده.',
     excludedNote: 'این ابزار به سخت‌افزار یا اجرای کد نیاز داره و در انجامینو ارائه نمی‌شه.',
     secureNote: 'برای امنیت، این کار فقط روی دستگاه خودت انجام می‌شه و رازش از چت رد نمی‌شه.',
-    foot: 'انجامینو 🧰 بفرست، انجامش می‌دم.',
+    setTitle: 'تنظیمات', setSub: 'همه‌چیز فقط توی همین مرورگر ذخیره می‌شه؛ چیزی همگام یا ارسال نمی‌شه.',
+    theme: 'تم', themeD: 'ظاهر انجامینو رو انتخاب کن.', light: 'روشن', dark: 'تیره', system: 'سیستم',
+    recentFiles: 'فایل‌های اخیر', recentFilesD: 'نام و اندازه فایل‌های اخیر رو نگه دار.',
+    sidebar: 'نوار کناری', sidebarD: 'باز یا جمع‌شده به شکل آیکون.', expanded: 'باز',
+    clearHistory: 'پاک‌کردن تاریخچه ابزارها', localData: 'داده محلی',
+    stored: (s) => `${s} توی این مرورگر ذخیره شده.`, erase: 'پاک‌کردن همه داده محلی',
+    support: 'حمایت از انجامینو', coffee: '☕ کانال انجامینو',
+    aboutT: 'درباره انجامینو', aboutD: 'جعبه‌ابزار هوشمند داخل تلگرام؛ بفرست، انجامش می‌دم. پردازش تا جای ممکن روی گوشی خودت انجام می‌شه.',
+    palPh: 'جستجوی ابزار، دسته، فایل اخیر…', palFoot: 'ابزار · اجرای محلی',
+    suggest: 'برای این فایل این ابزارها رو پیشنهاد می‌دم:', open: 'بازش کن',
     stats: (n, p) => `${n} ابزار · ${p} ابزار همین حالا روی گوشی` },
-  en: { dir: 'ltr', brand: 'Anjamino', tag: 'Send it, I will do it.',
-    hero: 'Every tool, in one place',
-    sub: 'Processing happens on your phone; your file never leaves it.',
-    search: 'Search tools… e.g. compress, color, percent', all: 'All',
-    empty: 'No tool found.', back: '‹ Back to tools',
-    phone: 'On phone', worker: 'In bot', miniapp: 'Mini App',
-    excluded: 'Unavailable', secure: 'Local only',
+  en: { dir: 'ltr', brand: 'Anjamino', tag: 'Send it, I will do it.', home: 'Home',
+    allTools: 'All tools', about: 'About', recent: 'Recent', favorites: 'Favorites',
+    tools: 'Tools', settings: 'Settings', searchAll: 'Search everything',
+    hero: (n) => `${n} free tools`, heroSub: 'Everything runs on your phone; your files never leave your device. No sign-up, no watermark, no limits.',
+    dropTitle: 'Drop a file here', dropSub: 'or choose one, or paste', choose: 'Choose file', paste: 'Paste',
+    quick: 'Quick actions', recentT: 'Recently used', favT: 'Favorites', top: 'Most used',
+    common: 'Common tasks', cats: 'Categories', local: 'Local',
+    runsLocal: 'Runs in this browser · nothing uploaded',
+    phone: 'On phone', worker: 'In bot', miniapp: 'Mini App', excluded: 'Unavailable', secure: 'Local only',
+    empty: 'No tool found.', emptyFav: 'No favorites yet; tap the star on any tool.',
+    emptyRecent: 'You have not used any tool yet.',
+    directory: (n) => `All ${n} tools`, glance: 'Categories at a glance',
+    catCol: 'Category', toolsCol: 'Tools', coversCol: 'What it covers', mostCol: 'Most used',
+    featured: 'Featured', popular: 'Popular', allOf: (c) => `All ${c} tools`,
+    filter: (n) => `Filter ${n} tools…`, worksWith: 'Works with',
+    sortRec: 'Recommended', sortPop: 'Popular', sortRecent: 'Recently used', sortAZ: 'A–Z',
+    related: 'Related tools', howTo: 'How it works', faq: 'FAQ',
+    step1: 'Add your file or text', step1d: 'Pick it from your device or drag and drop; nothing is uploaded.',
+    step2: 'Adjust it', step2d: 'Change the options with a live preview.',
+    step3: 'Export', step3d: 'Download the result or send it straight to chat.',
+    faq1: 'Is my file uploaded?', faq1a: 'No. Processing happens on your phone and the file never leaves it.',
+    faq2: 'Is it free?', faq2a: 'Yes, with no sign-up and no watermark.',
     run: 'Do it', copy: 'Copy', send: 'Send to chat', download: 'Download',
     input: 'Type your text here…', result: 'Result',
-    soon: 'This tool currently runs in the bot; send the file or text there. The on-phone version comes in the next wave.',
+    soon: 'This tool currently runs in the bot; send the file or text there.',
     excludedNote: 'This tool needs device hardware or code execution and is not offered in Anjamino.',
     secureNote: 'For safety this runs only on your own device; secrets never pass through chat.',
-    foot: 'Anjamino 🧰 Send it, I will do it.',
+    setTitle: 'Settings', setSub: 'Everything here is stored in this browser only. Nothing is synced or sent anywhere.',
+    theme: 'Theme', themeD: 'Choose how Anjamino looks.', light: 'Light', dark: 'Dark', system: 'System',
+    recentFiles: 'Recent files', recentFilesD: 'Keep names and sizes of recent files.',
+    sidebar: 'Sidebar', sidebarD: 'Expanded or collapsed to icons.', expanded: 'Expanded',
+    clearHistory: 'Clear tool history', localData: 'Local data',
+    stored: (s) => `${s} stored by this app in this browser.`, erase: 'Erase all local data',
+    support: 'Support Anjamino', coffee: '☕ Anjamino channel',
+    aboutT: 'About Anjamino', aboutD: 'A smart toolbox inside Telegram; send it, I will do it. Processing runs on your phone whenever possible.',
+    palPh: 'Search tools, categories, recent files…', palFoot: 'tools · runs locally',
+    suggest: 'Suggested tools for this file:', open: 'Open',
     stats: (n, p) => `${n} tools · ${p} already on-phone` },
 };
 let lang = localStorage.getItem('anjamino-lang') || 'fa';
-let catalog = { tools: [] };
-let activeCat = 'all';
-const $ = (id) => document.getElementById(id);
 const t = () => I18N[lang];
 const faNum = (n) => lang === 'fa'
   ? String(n).replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[d]) : String(n);
 
-const CAT_COLORS={'Image tools':'var(--yellow)','PDF tools':'var(--coral)','Data tools':'var(--cyan)','Developer tools':'var(--lavender)','Text tools':'var(--mint)','Design tools':'var(--pink)','File tools':'var(--tan)','Utilities':'var(--acid)','Business tools':'var(--orange)','Social media tools':'var(--magenta)','Privacy & security':'var(--blue)','Media tools':'var(--rose)'};
+/* ---------- store: favorites / recent / settings ---------- */
+const store = {
+  get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+};
+let settings = Object.assign(
+  { theme: 'system', recentFiles: true, sidebar: true },
+  store.get('anjamino-settings', {}));
+let favs = store.get('anjamino-favs', []);
+let recents = store.get('anjamino-recent', []);
+let catalog = { tools: [] };
+const byId = (id) => catalog.tools.find((x) => x.id === id);
+const catTools = (cat) => catalog.tools.filter((x) => x.category === cat.key);
+const catLabel = (cat) => (lang === 'fa' ? cat.fa : cat.en);
+const toolCat = (tool) => CAT_BY_KEY[tool.category];
+
+function applyTheme() {
+  const dark = settings.theme === 'dark' ||
+    (settings.theme === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  if (tg && tg.setHeaderColor) {
+    try { tg.setHeaderColor(dark ? '#1e1d1b' : '#fdfcf9'); } catch {}
+  }
+}
+function saveSettings() { store.set('anjamino-settings', settings); applyTheme(); }
+function toggleFav(id) {
+  favs = favs.includes(id) ? favs.filter((x) => x !== id) : [id, ...favs];
+  store.set('anjamino-favs', favs);
+}
+function pushRecent(id) {
+  recents = [id, ...recents.filter((x) => x !== id)].slice(0, 30);
+  store.set('anjamino-recent', recents);
+}
 function badge(tool) {
   if (window.ImageStudio && ImageStudio.ids.has(tool.id)) return ['phone', t().phone];
-  if (window.PdfStudio && PdfStudio.ids.has(tool.id) && !['pdf-unlock','pdf-protect','pdf-change-password','pdf-restrict','docx-to-pdf','pptx-to-pdf','xlsx-to-pdf','html-to-pdf'].includes(tool.id)) return ['phone', t().phone];
+  if (window.PdfStudio && PdfStudio.ids.has(tool.id) &&
+      !['pdf-unlock', 'pdf-protect', 'pdf-change-password', 'pdf-restrict',
+        'docx-to-pdf', 'pptx-to-pdf', 'xlsx-to-pdf', 'html-to-pdf'].includes(tool.id))
+    return ['phone', t().phone];
   if (tool.client) return ['phone', t().phone];
   if (tool.surface === 'excluded') return ['off', t().excluded];
   if (tool.surface === 'secure-local') return ['off', t().secure];
   if (tool.surface === 'miniapp') return ['', t().miniapp];
   return ['', t().worker];
 }
-function applyLang() {
-  document.documentElement.lang = lang;
-  document.documentElement.dir = t().dir;
-  $('brandTitle').textContent = t().brand;
-  $('brandTag').textContent = t().tag;
-  $('heroTitle').textContent = t().hero;
-  $('heroSub').textContent = t().sub;
-  $('search').placeholder = t().search;
-  $('empty').textContent = t().empty;
-  $('backBtn').textContent = t().back;
-  $('footNote').textContent = t().foot;
-  $('langToggle').textContent = lang === 'fa' ? 'EN' : 'فا';
-  localStorage.setItem('anjamino-lang', lang);
-  renderChips(); renderGrid();
-  const m = location.hash.match(/#\/tool\/(.+)/);
-  if (m) openTool(m[1], false);
-}
-function renderChips() {
-  const cats = [...new Map(catalog.tools.map((x) =>
-    [x.category, lang === 'fa' ? x.categoryFa : x.category])).entries()];
-  $('categories').innerHTML = '';
-  const mk = (key, label) => {
-    const b = document.createElement('button');
-    b.className = 'chip' + (activeCat === key ? ' active' : '');
-    b.textContent = label;
-    b.onclick = () => { activeCat = key; renderChips(); renderGrid(); };
-    $('categories').appendChild(b);
+const isPhone = (tool) => badge(tool)[0] === 'phone';
+
+/* ---------- shell: sidebar + topbar + footer ---------- */
+let routeState = { name: 'home' };
+function nav(hash) { location.hash = hash; closeDrawer(); }
+function closeDrawer() { $('sidebar').classList.remove('open'); $('scrim').hidden = true; }
+function renderSidebar() {
+  const sb = $('sidebar');
+  sb.classList.toggle('collapsed', !settings.sidebar);
+  const active = (name, slug) =>
+    routeState.name === name && (!slug || routeState.slug === slug) ? ' active' : '';
+  const catRows = CATS.map((cat) => {
+    const tools = catTools(cat);
+    const open = routeState.slug === cat.slug ||
+      (routeState.name === 'tool' && routeState.tool && toolCat(routeState.tool) === cat);
+    const sub = (cat.featured || []).map((id) => {
+      const tool = byId(id); if (!tool) return '';
+      return `<a class="${routeState.tool && routeState.tool.id === id ? 'active' : ''}"
+        href="#/tool/${id}">${esc(tool.title)}</a>`;
+    }).join('') + `<a href="#/cat/${cat.slug}">${lang === 'fa' ? 'همه' : 'All'} ${faNum(tools.length)} …</a>`;
+    return `<div class="sb-cat ${open ? 'open' : ''}">
+      <button class="sb-link${active('cat', cat.slug)}" data-cat="${cat.slug}"
+        style="--cat:${cat.color}">
+        <span class="sb-ico">${cat.icon}</span><span class="sb-label">${esc(catLabel(cat))}</span>
+        <span class="sb-count">${faNum(tools.length)}</span><span class="sb-chev">›</span></button>
+      <div class="sb-sub">${sub}</div></div>`;
+  }).join('');
+  sb.innerHTML = `
+    <div class="sb-brand"><span class="logo">🧰</span>
+      <div><strong>${t().brand}</strong><small>${t().tag}</small></div>
+      <button class="sb-collapse" id="sbCollapse" aria-label="collapse">⇤</button></div>
+    <button class="sb-search" id="sbSearch">🔍<span>${t().searchAll}</span><kbd>Ctrl K</kbd></button>
+    <nav class="sb-nav">
+      <button class="sb-link${active('home')}" data-nav="#/">🏠<span class="sb-label">${t().home}</span></button>
+      <button class="sb-link${active('tools')}" data-nav="#/tools">🧰<span class="sb-label">${t().allTools}</span></button>
+      <button class="sb-link${active('about')}" data-nav="#/about">ℹ️<span class="sb-label">${t().about}</span></button>
+      <button class="sb-link${active('recent')}" data-nav="#/recent">🕘<span class="sb-label">${t().recent}</span></button>
+      <button class="sb-link${active('favorites')}" data-nav="#/favorites">⭐<span class="sb-label">${t().favorites}</span>
+        ${favs.length ? `<span class="sb-count">${faNum(favs.length)}</span>` : ''}</button>
+    </nav>
+    <div class="sb-head">${t().tools}</div>
+    <nav class="sb-nav">${catRows}</nav>
+    <div class="sb-bottom">
+      <button class="sb-cta" id="sbCoffee">${t().coffee}</button>
+      <button class="sb-link${active('settings')}" data-nav="#/settings">⚙️<span class="sb-label">${t().settings}</span></button>
+    </div>`;
+  sb.querySelectorAll('[data-nav]').forEach((b) => { b.onclick = () => nav(b.dataset.nav); });
+  sb.querySelectorAll('[data-cat]').forEach((b) => {
+    b.onclick = () => nav('#/cat/' + b.dataset.cat);
+  });
+  $('sbSearch').onclick = openPalette;
+  $('sbCollapse').onclick = () => {
+    settings.sidebar = !settings.sidebar; saveSettings(); renderSidebar();
   };
-  mk('all', t().all);
-  cats.forEach(([key, label]) => mk(key, label));
-  const phone = catalog.tools.filter((x) => x.client || (window.ImageStudio && ImageStudio.ids.has(x.id)) || (window.PdfStudio && PdfStudio.ids.has(x.id))).length;
-  $('stats').textContent = t().stats(faNum(catalog.tools.length), faNum(phone));
+  $('sbCoffee').onclick = () => {
+    if (tg && tg.openTelegramLink) tg.openTelegramLink('https://t.me/mamadeve');
+    else window.open('https://t.me/mamadeve', '_blank');
+  };
 }
-function renderGrid() {
-  const q = $('search').value.trim().toLowerCase();
-  const list = catalog.tools.filter((x) =>
-    (activeCat === 'all' || x.category === activeCat) &&
-    (!q || x.title.toLowerCase().includes(q) || x.id.includes(q) ||
-     x.categoryFa.includes(q)));
-  $('grid').innerHTML = '';
-  $('empty').hidden = list.length > 0;
-  for (const tool of list) {
-    const [cls, label] = badge(tool);
-    const card = document.createElement('button');
-    card.className = 'card';
-    card.style.setProperty('--cat', CAT_COLORS[tool.category] || 'var(--yellow)');
-    card.style.animationDelay = Math.min(300, $('grid').children.length * 18) + 'ms';
-    card.innerHTML = `<span class="cat"></span><strong></strong>` +
-      (tool.desc ? `<span class="desc"></span>` : '') +
-      `<span class="badge ${cls}">${label}</span>`;
-    if (tool.desc) card.querySelector('.desc').textContent = tool.desc;
-    card.querySelector('.cat').textContent =
-      lang === 'fa' ? tool.categoryFa : tool.category;
-    card.querySelector('strong').textContent = tool.title;
-    card.onclick = () => { location.hash = tool.route; };
-    $('grid').appendChild(card);
+function crumbHtml() {
+  const r = routeState;
+  if (r.name === 'home') return `<span>${t().home}</span>`;
+  if (r.name === 'tools') return `<span>${t().allTools}</span>`;
+  if (r.name === 'cat') return `<span>${r.cat.icon} ${esc(catLabel(r.cat))}</span>`;
+  if (r.name === 'tool') {
+    const cat = toolCat(r.tool);
+    return `<a href="#/cat/${cat.slug}">${cat.icon} ${esc(catLabel(cat))}</a>
+      <span class="sep">/</span><span>${esc(r.tool.title)}</span>`;
   }
+  const names = { settings: t().settings, favorites: t().favorites,
+    recent: t().recent, about: t().about };
+  return `<span>${names[r.name] || t().home}</span>`;
+}
+function renderTopbar() {
+  $('topbar').innerHTML = `
+    <button class="burger" id="burger" aria-label="menu">☰</button>
+    <nav class="crumb">${crumbHtml()}<span class="hint"><kbd>Ctrl K</kbd></span></nav>
+    <div class="tb-right">
+      <button class="langbtn" id="langToggle">${lang === 'fa' ? 'EN' : 'فا'}</button>
+      <span class="local-pill">${t().local}</span>
+      <button class="iconbtn" id="themeToggle" aria-label="theme">${
+        document.documentElement.dataset.theme === 'dark' ? '☀️' : '🌙'}</button>
+      <button class="iconbtn" id="gearBtn" aria-label="settings">⚙️</button>
+    </div>`;
+  $('burger').onclick = () => { $('sidebar').classList.add('open'); $('scrim').hidden = false; };
+  $('langToggle').onclick = () => {
+    lang = lang === 'fa' ? 'en' : 'fa';
+    localStorage.setItem('anjamino-lang', lang);
+    document.documentElement.lang = lang;
+    document.documentElement.dir = t().dir;
+    renderAll();
+  };
+  $('themeToggle').onclick = () => {
+    settings.theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+    saveSettings(); renderTopbar();
+  };
+  $('gearBtn').onclick = () => nav('#/settings');
+}
+function renderFooter() {
+  $('foot').innerHTML = `<div class="cols">
+    <span>🧰 <b>${t().brand}</b> · ${t().tag}</span>
+    <a href="#/tools">${t().allTools}</a><a href="#/about">${t().about}</a>
+    <a href="#/settings">${t().settings}</a>
+    ${CATS.map((c) => `<a href="#/cat/${c.slug}">${esc(catLabel(c))}</a>`).join('')}
+  </div>`;
 }
 
-/* ---------- client engines (on-device) ---------- */
+/* ---------- command palette (Ctrl+K) ---------- */
+let palIndex = 0; let palResults = [];
+function palSearch(q) {
+  q = q.trim().toLowerCase();
+  const pool = q ? catalog.tools : TOP_TOOLS.map(byId).filter(Boolean);
+  const scored = pool.map((tool) => {
+    const hay = `${tool.title} ${tool.id} ${tool.category} ${tool.categoryFa} ${tool.desc || ''}`.toLowerCase();
+    let score = 0;
+    if (!q) score = 1;
+    else if (tool.title.toLowerCase().startsWith(q)) score = 5;
+    else if (tool.title.toLowerCase().includes(q)) score = 4;
+    else if (tool.id.includes(q)) score = 3;
+    else if (hay.includes(q)) score = 2;
+    return [score, tool];
+  }).filter(([s]) => s > 0).sort((a, b) => b[0] - a[0]);
+  return scored.slice(0, 30).map(([, tool]) => tool);
+}
+function openPalette() {
+  const pal = $('palette');
+  pal.hidden = false;
+  pal.innerHTML = `<div class="pal-box">
+    <div class="pal-head">🔍<input id="palInput" role="combobox" aria-expanded="true"
+      placeholder="${esc(t().palPh)}" autocomplete="off"><kbd>Esc</kbd></div>
+    <div class="pal-list" id="palList"></div>
+    <div class="pal-foot"><span>↑ ↓</span><span>Enter ↵</span>
+      <span style="margin-inline-start:auto"><span class="dot"></span>
+      ${faNum(catalog.tools.length)} ${t().palFoot}</span></div></div>`;
+  const input = $('palInput');
+  const draw = () => {
+    palResults = palSearch(input.value);
+    palIndex = Math.min(palIndex, Math.max(0, palResults.length - 1));
+    $('palList').innerHTML = palResults.map((tool, i) => {
+      const cat = toolCat(tool);
+      return `<button class="pal-row ${i === palIndex ? 'active' : ''}" data-id="${tool.id}"
+        style="--cat:${cat.color}"><span class="sb-ico">${cat.icon}</span>
+        <span><b>${esc(tool.title)}</b><small>${esc(catLabel(cat))} · ${esc(tool.desc || '')}</small></span></button>`;
+    }).join('') || `<p class="empty">${t().empty}</p>`;
+    $('palList').querySelectorAll('.pal-row').forEach((row, i) => {
+      row.onclick = () => { closePalette(); nav('#/tool/' + row.dataset.id); };
+      row.onmouseenter = () => { palIndex = i; draw(); };
+    });
+  };
+  input.oninput = () => { palIndex = 0; draw(); };
+  input.onkeydown = (e) => {
+    if (e.key === 'ArrowDown') { e.preventDefault(); palIndex++; draw(); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); palIndex = Math.max(0, palIndex - 1); draw(); }
+    else if (e.key === 'Enter' && palResults[palIndex]) {
+      closePalette(); nav('#/tool/' + palResults[palIndex].id);
+    } else if (e.key === 'Escape') closePalette();
+  };
+  pal.onclick = (e) => { if (e.target === pal) closePalette(); };
+  draw(); input.focus();
+}
+function closePalette() { $('palette').hidden = true; $('palette').innerHTML = ''; }
+document.addEventListener('keydown', (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+    e.preventDefault(); openPalette();
+  } else if (e.key === 'Escape') { closePalette(); closeDrawer(); }
+});
+$('scrim').onclick = closeDrawer;
+
+/* ---------- cards ---------- */
+function toolCard(tool, i = 0) {
+  const [cls, label] = badge(tool);
+  const cat = toolCat(tool);
+  return `<button class="card" data-tool="${tool.id}" style="--cat:${cat.color};
+    animation-delay:${Math.min(300, i * 18)}ms">
+    <span class="cat">${esc(catLabel(cat))}</span><strong>${esc(tool.title)}</strong>
+    ${tool.desc ? `<span class="desc">${esc(tool.desc)}</span>` : ''}
+    <span class="badge ${cls}">${label}</span></button>`;
+}
+function gridHtml(tools) {
+  return `<section class="grid">${tools.map((x, i) => toolCard(x, i)).join('')}</section>`;
+}
+function bindCards(root = document) {
+  root.querySelectorAll('[data-tool]').forEach((el) => {
+    el.onclick = () => nav('#/tool/' + el.dataset.tool);
+  });
+}
+function section(title, inner, sub) {
+  return `<section class="sec"><h2>${title}</h2>${sub ? `<p class="sub">${sub}</p>` : ''}${inner}</section>`;
+}
+
+/* ---------- universal dropzone ---------- */
+function suggestForFile(file) {
+  const type = file.type || ''; const name = file.name.toLowerCase();
+  const pick = (ids) => ids.map(byId).filter(Boolean);
+  if (type.startsWith('image/')) return pick(['photo-editor', 'image-compress', 'image-convert', 'image-resize', 'image-crop', 'remove-metadata']);
+  if (type === 'application/pdf' || name.endsWith('.pdf')) return pick(['pdf-editor', 'pdf-merge', 'pdf-compress', 'pdf-split', 'pdf-to-images', 'pdf-extract']);
+  if (name.endsWith('.csv') || name.endsWith('.tsv')) return pick(['csv-studio', 'csv-analyzer', 'csv-cleaner', 'csv-to-json']);
+  if (name.endsWith('.json')) return pick(['json-studio', 'json-formatter', 'json-validator', 'json-to-csv']);
+  if (name.endsWith('.zip')) return pick(['zip-tool', 'file-inspector', 'file-hash']);
+  if (type.startsWith('audio/')) return pick(['audio-trimmer', 'audio-inspector', 'audio-converter', 'normalize-audio']);
+  if (type.startsWith('video/')) return pick(['video-trim', 'extract-audio', 'video-compress', 'video-to-gif']);
+  if (name.endsWith('.svg')) return pick(['svg-optimizer', 'svg-to-png', 'svg-inspector']);
+  return pick(['file-inspector', 'file-hash', 'text-cleaner', 'word-counter']);
+}
+function bindDropzone(el) {
+  if (!el) return;
+  const input = el.querySelector('input[type=file]');
+  const show = (file) => {
+    if (!file) return;
+    if (settings.recentFiles) {
+      const rf = store.get('anjamino-recent-files', []);
+      store.set('anjamino-recent-files',
+        [{ name: file.name, size: file.size, at: Date.now() },
+         ...rf.filter((x) => x.name !== file.name)].slice(0, 10));
+    }
+    const box = el.parentElement.querySelector('.suggest-box');
+    box.innerHTML = `<p style="font-weight:850">${esc(file.name)} · ${t().suggest}</p>
+      ${gridHtml(suggestForFile(file))}`;
+    bindCards(box);
+    box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  };
+  el.onclick = (e) => { if (e.target !== input) input.click(); };
+  input.onchange = () => show(input.files[0]);
+  ['dragover', 'dragenter'].forEach((ev) => el.addEventListener(ev, (e) => {
+    e.preventDefault(); el.classList.add('over');
+  }));
+  ['dragleave', 'drop'].forEach((ev) => el.addEventListener(ev, (e) => {
+    e.preventDefault(); el.classList.remove('over');
+  }));
+  el.addEventListener('drop', (e) => show(e.dataTransfer.files[0]));
+  el.querySelector('[data-paste]').onclick = async (e) => {
+    e.stopPropagation();
+    try {
+      const items = await navigator.clipboard.read();
+      for (const item of items) {
+        const imgType = item.types.find((x) => x.startsWith('image/'));
+        if (imgType) { show(new File([await item.getType(imgType)], 'pasted.png', { type: imgType })); return; }
+      }
+    } catch {}
+    openPalette();
+  };
+}
+
+/* ---------- views ---------- */
+function viewHome() {
+  const phone = catalog.tools.filter(isPhone).length;
+  const recentTools = recents.map(byId).filter(Boolean).slice(0, 8);
+  const favTools = favs.map(byId).filter(Boolean).slice(0, 8);
+  const top = TOP_TOOLS.map(byId).filter(Boolean);
+  const quick = QUICK_ACTIONS.map(byId).filter(Boolean);
+  $('view').innerHTML = `
+    <section class="hero2">
+      <h1>${t().hero(faNum(catalog.tools.length))}</h1>
+      <p>${t().heroSub}</p>
+      <div class="udrop" id="udrop">
+        <input type="file" hidden>
+        <div class="drop-icon">📥</div>
+        <b style="font-size:19px">${t().dropTitle}</b>
+        <span style="color:var(--ink-3);font-weight:700">${t().dropSub}</span>
+        <div class="fmt-chips">${['Image', 'PDF', 'CSV', 'JSON', 'ZIP', 'Text', 'Audio', 'Video', 'SVG', 'Font']
+          .map((x) => `<span>${x}</span>`).join('')}</div>
+        <div class="row wrap" style="justify-content:center">
+          <button class="primary" type="button">${t().choose}</button>
+          <button class="secondary" type="button" data-paste>${t().paste} <kbd>Ctrl V</kbd></button>
+        </div>
+        <small style="color:var(--success);font-weight:850">● ${t().runsLocal}</small>
+      </div>
+      <div class="suggest-box" style="max-width:900px;margin:16px auto 0;text-align:start"></div>
+      <div class="pillrow">${CATS.map((c) =>
+        `<button class="chip" data-catlink="${c.slug}">${c.icon} ${esc(catLabel(c))}</button>`).join('')}</div>
+      <p class="stats">${t().stats(faNum(catalog.tools.length), faNum(phone))}</p>
+    </section>
+    ${section(t().quick, gridHtml(quick))}
+    ${recentTools.length ? section(t().recentT, gridHtml(recentTools)) : ''}
+    ${favTools.length ? section(t().favT, gridHtml(favTools)) : ''}
+    ${section(t().top, gridHtml(top))}
+    ${section(t().common, `<div class="grid">${COMMON_TASKS.map(([icon, fa, en, id], i) => {
+      const tool = byId(id); if (!tool) return '';
+      return `<button class="card" data-tool="${id}" style="--cat:${toolCat(tool).color};
+        animation-delay:${i * 18}ms"><span class="cat">${icon}</span>
+        <strong>${lang === 'fa' ? fa : en}</strong>
+        <span class="desc">${esc(tool.title)}</span></button>`;
+    }).join('')}</div>`)}
+    ${section(t().cats, `<div class="catcards">${CATS.map((cat, i) => {
+      const tools = catTools(cat);
+      const most = (cat.featured || []).map(byId).filter(Boolean)
+        .map((x) => esc(x.title)).join(' · ');
+      return `<button class="catcard" data-catlink="${cat.slug}" style="--cat:${cat.color};
+        animation-delay:${i * 24}ms">
+        <span class="num">${faNum(String(i + 1).padStart(2, '0'))} / ${faNum(12)} · ${faNum(tools.length)} ${t().tools}</span>
+        <h3>${cat.icon} ${esc(catLabel(cat))}</h3>
+        <p>${lang === 'fa' ? cat.descFa : cat.descEn}</p>
+        <div class="most">${most}</div></button>`;
+    }).join('')}</div>`)}`;
+  bindCards($('view'));
+  $('view').querySelectorAll('[data-catlink]').forEach((b) => {
+    b.onclick = () => nav('#/cat/' + b.dataset.catlink);
+  });
+  bindDropzone($('udrop'));
+}
+function viewTools() {
+  const glance = CATS.map((cat) => {
+    const tools = catTools(cat);
+    const most = (cat.featured || []).map(byId).filter(Boolean)
+      .map((x) => `<a href="#/tool/${x.id}">${esc(x.title)}</a>`).join(' · ');
+    return `<tr><td><a href="#/cat/${cat.slug}">${cat.icon} ${esc(catLabel(cat))}</a></td>
+      <td>${faNum(tools.length)}</td><td>${lang === 'fa' ? cat.descFa : cat.descEn}</td>
+      <td>${most}</td></tr>`;
+  }).join('');
+  const sections = CATS.map((cat) => {
+    const tools = catTools(cat);
+    return `<section class="sec" id="dir-${cat.slug}">
+      <h2>${cat.icon} ${esc(catLabel(cat))} <small style="color:var(--ink-4)">${faNum(tools.length)}</small></h2>
+      <div class="dir-tools">${tools.map((tool) => `
+        <details><summary>${esc(tool.title)}</summary>
+          ${tool.desc ? `<p class="d">${esc(tool.desc)}</p>` : ''}
+          <button class="chipbtn" data-tool="${tool.id}">${t().open} →</button>
+        </details>`).join('')}</div></section>`;
+  }).join('');
+  $('view').innerHTML = `
+    <section class="hero2" style="padding-top:10px">
+      <h1>${t().directory(faNum(catalog.tools.length))}</h1><p>${t().heroSub}</p></section>
+    <nav class="jumpchips">${CATS.map((c) =>
+      `<button class="chip" data-jump="${c.slug}">${c.icon} ${esc(catLabel(c))}</button>`).join('')}</nav>
+    ${section(t().glance, `<div style="overflow-x:auto"><table class="glance">
+      <tr><th>${t().catCol}</th><th>${t().toolsCol}</th><th>${t().coversCol}</th><th>${t().mostCol}</th></tr>
+      ${glance}</table></div>`)}
+    ${sections}`;
+  bindCards($('view'));
+  $('view').querySelectorAll('[data-jump]').forEach((b) => {
+    b.onclick = () => document.getElementById('dir-' + b.dataset.jump)
+      .scrollIntoView({ behavior: 'smooth' });
+  });
+}
+function viewCategory(cat) {
+  const tools = catTools(cat);
+  const idx = CATS.indexOf(cat);
+  const featured = (cat.featured || []).map(byId).filter(Boolean);
+  const popular = tools.filter((x) => TOP_TOOLS.includes(x.id) && !featured.includes(x));
+  $('view').innerHTML = `
+    <section class="cathero" style="--cat:${cat.color}">
+      <span class="num">${faNum(String(idx + 1).padStart(2, '0'))} / ${faNum(12)} · ${esc(catLabel(cat))}</span>
+      <h1>${cat.icon} ${esc(catLabel(cat))}</h1>
+      <p>${lang === 'fa' ? cat.descFa : cat.descEn} · ${faNum(tools.length)} ${t().tools}</p>
+    </section>
+    ${featured.length ? section(t().featured, `<div class="featgrid">${featured.map((tool, i) => {
+      const [cls, label] = badge(tool);
+      return `<button class="card featcard" data-tool="${tool.id}" style="--cat:${cat.color};
+        animation-delay:${i * 24}ms"><span class="art">${cat.icon}</span>
+        <strong>${esc(tool.title)}</strong>
+        ${tool.desc ? `<span class="desc">${esc(tool.desc)}</span>` : ''}
+        <span class="badge ${cls}">${label}</span></button>`;
+    }).join('')}</div>`) : ''}
+    ${popular.length ? section(t().popular, gridHtml(popular)) : ''}
+    <section class="sec"><h2>${t().allOf(esc(catLabel(cat)))}</h2>
+      <div class="toolbar">
+        <input class="grow" id="catFilter" type="search" placeholder="${esc(t().filter(faNum(tools.length)))}">
+        <select id="catSort">
+          <option value="rec">${t().sortRec}</option><option value="pop">${t().sortPop}</option>
+          <option value="recent">${t().sortRecent}</option><option value="az">${t().sortAZ}</option>
+        </select>
+      </div>
+      <div class="pillrow" style="justify-content:flex-start;margin:0 0 14px">
+        <span style="font-weight:850;color:var(--ink-3)">${t().worksWith}:</span>
+        ${[['all', t().home === 'خانه' ? 'همه' : 'All', tools.length],
+           ['phone', t().phone, tools.filter(isPhone).length],
+           ['worker', t().worker, tools.filter((x) => !isPhone(x)).length]]
+          .map(([k, label, n], i) =>
+            `<button class="chip ${i === 0 ? 'active' : ''}" data-works="${k}">${label} ${faNum(n)}</button>`).join('')}
+      </div>
+      <div id="catGrid"></div>
+      <p class="empty" id="catEmpty" hidden>${t().empty}</p>
+    </section>`;
+  let works = 'all';
+  const draw = () => {
+    const q = $('catFilter').value.trim().toLowerCase();
+    const sort = $('catSort').value;
+    let list = tools.filter((x) =>
+      (works === 'all' || (works === 'phone') === isPhone(x)) &&
+      (!q || x.title.toLowerCase().includes(q) || x.id.includes(q) ||
+        (x.desc || '').toLowerCase().includes(q)));
+    if (sort === 'az') list = [...list].sort((a, b) => a.title.localeCompare(b.title));
+    else if (sort === 'pop') list = [...list].sort((a, b) =>
+      TOP_TOOLS.indexOf(b.id) - TOP_TOOLS.indexOf(a.id));
+    else if (sort === 'recent') list = [...list].sort((a, b) =>
+      recents.indexOf(b.id) - recents.indexOf(a.id));
+    $('catGrid').innerHTML = gridHtml(list);
+    $('catEmpty').hidden = list.length > 0;
+    bindCards($('catGrid'));
+  };
+  $('catFilter').oninput = draw;
+  $('catSort').onchange = draw;
+  $('view').querySelectorAll('[data-works]').forEach((b) => {
+    b.onclick = () => {
+      works = b.dataset.works;
+      $('view').querySelectorAll('[data-works]').forEach((x) =>
+        x.classList.toggle('active', x === b));
+      draw();
+    };
+  });
+  bindCards($('view'));
+  draw();
+}
+
+/* ---------- client engines (on-device, kept from first slice) ---------- */
 const words = (s) => s.trim().split(/\s+/).filter(Boolean);
 const ENGINES = {
   'word-count': (s) => {
@@ -151,12 +643,16 @@ const ENGINES = {
     return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
   },
 };
+function sendToChat(tool, text) {
+  if (tg && tg.sendData) tg.sendData(JSON.stringify({ tool: tool.id, result: text }));
+  else if (navigator.clipboard) navigator.clipboard.writeText(text);
+}
 function textTool(tool, body) {
   body.innerHTML = `<textarea id="in" placeholder="${t().input}"></textarea>
-    <div class="row"><button class="primary" id="run">${t().run}</button>
+    <div class="row wrap" style="margin-top:10px"><button class="primary" id="run">${t().run}</button>
     <button class="secondary" id="copy">${t().copy}</button>
     <button class="secondary" id="send">${t().send}</button></div>
-    <label>${t().result}</label><div class="out" id="out"></div>`;
+    <label style="margin-top:12px">${t().result}</label><div class="out" id="out"></div>`;
   const out = body.querySelector('#out');
   body.querySelector('#run').onclick = async () => {
     out.textContent = await ENGINES[tool.client](body.querySelector('#in').value);
@@ -166,16 +662,13 @@ function textTool(tool, body) {
     navigator.clipboard && navigator.clipboard.writeText(out.textContent);
   body.querySelector('#send').onclick = () => sendToChat(tool, out.textContent);
 }
-function sendToChat(tool, text) {
-  if (tg && tg.sendData) tg.sendData(JSON.stringify({ tool: tool.id, result: text }));
-  else if (navigator.clipboard) navigator.clipboard.writeText(text);
-}
 function colorTool(tool, body) {
   body.innerHTML = `<div class="row">
     <div><label>HEX</label><input type="text" id="hex" value="#0B4F5C"></div>
     <div><label>${lang === 'fa' ? 'رنگ دوم (کنتراست)' : 'Second color (contrast)'}</label>
     <input type="text" id="hex2" value="#F7F0DF"></div></div>
-    <button class="primary" id="run">${t().run}</button><div class="out" id="out"></div>`;
+    <button class="primary" id="run" style="margin-top:10px">${t().run}</button>
+    <div class="out" id="out" style="margin-top:10px"></div>`;
   const parse = (h) => {
     const m = h.trim().match(/^#?([0-9a-f]{6})$/i);
     if (!m) return null;
@@ -204,7 +697,8 @@ function calcTool(tool, body) {
     ? `<div class="row"><div><label>%</label><input type="number" id="a" value="25"></div>
        <div><label>${lang === 'fa' ? 'از عدد' : 'of'}</label>
        <input type="number" id="b" value="200"></div></div>
-       <button class="primary" id="run">${t().run}</button><div class="out" id="out"></div>`
+       <button class="primary" id="run" style="margin-top:10px">${t().run}</button>
+       <div class="out" id="out" style="margin-top:10px"></div>`
     : `<div class="row"><div><label>${lang === 'fa' ? 'مقدار' : 'Value'}</label>
        <input type="number" id="a" value="1"></div>
        <div><label>${lang === 'fa' ? 'تبدیل' : 'Convert'}</label><select id="u">
@@ -213,7 +707,8 @@ function calcTool(tool, body) {
        <option value="c-f">°C → °F</option><option value="f-c">°F → °C</option>
        <option value="mb-gb">MB → GB</option><option value="gb-mb">GB → MB</option>
        </select></div></div>
-       <button class="primary" id="run">${t().run}</button><div class="out" id="out"></div>`;
+       <button class="primary" id="run" style="margin-top:10px">${t().run}</button>
+       <div class="out" id="out" style="margin-top:10px"></div>`;
   body.querySelector('#run').onclick = () => {
     const a = parseFloat(body.querySelector('#a').value) || 0;
     const out = body.querySelector('#out');
@@ -231,7 +726,7 @@ function calcTool(tool, body) {
 }
 function imageTool(tool, body) {
   body.innerHTML = `<input type="file" id="file" accept="image/*">
-    <div class="row">
+    <div class="row" style="margin-top:10px">
       <div><label>${lang === 'fa' ? 'فرمت خروجی' : 'Format'}</label>
         <select id="fmt"><option value="image/jpeg">JPG</option>
         <option value="image/png">PNG</option><option value="image/webp">WebP</option></select></div>
@@ -239,8 +734,8 @@ function imageTool(tool, body) {
         <input type="range" id="q" min="10" max="100" value="80"></div>
       <div><label>${lang === 'fa' ? 'عرض (۰ = اصلی)' : 'Width (0 = original)'}</label>
         <input type="number" id="w" value="0"></div></div>
-    <button class="primary" id="run">${t().run}</button>
-    <div class="out" id="out"></div><img class="preview" id="prev" alt="">
+    <button class="primary" id="run" style="margin-top:10px">${t().run}</button>
+    <div class="out" id="out" style="margin-top:10px"></div><img class="preview" id="prev" alt="">
     <a class="secondary" id="dl" hidden>${t().download}</a>`;
   const q = body.querySelector('#q');
   q.oninput = () => { body.querySelector('#qv').textContent = q.value; };
@@ -251,10 +746,9 @@ function imageTool(tool, body) {
     const img = new Image();
     img.onload = () => {
       const targetW = parseInt(body.querySelector('#w').value, 10) || img.width;
-      const scale = Math.min(1, targetW / img.width) || 1;
       const canvas = document.createElement('canvas');
-      canvas.width = Math.round(img.width * (targetW ? targetW / img.width : 1));
-      canvas.height = Math.round(img.height * (targetW ? targetW / img.width : 1));
+      canvas.width = Math.round(img.width * (targetW / img.width));
+      canvas.height = Math.round(img.height * (targetW / img.width));
       canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
       const fmt = body.querySelector('#fmt').value;
       canvas.toBlob((blob) => {
@@ -271,16 +765,41 @@ function imageTool(tool, body) {
     img.src = URL.createObjectURL(file);
   };
 }
-function openTool(id, push = true) {
-  const tool = catalog.tools.find((x) => x.id === id);
-  if (!tool) return;
-  $('homeView').hidden = true;
-  $('toolView').hidden = false;
-  $('toolTitle').textContent = tool.title;
-  $('toolMeta').textContent =
-    `${lang === 'fa' ? tool.categoryFa : tool.category} · ${badge(tool)[1]}`;
+
+/* ---------- tool page anatomy ---------- */
+function viewTool(tool) {
+  pushRecent(tool.id);
+  const cat = toolCat(tool);
+  const [cls, label] = badge(tool);
+  const related = catTools(cat).filter((x) => x.id !== tool.id).slice(0, 8);
+  const popular = TOP_TOOLS.map(byId).filter((x) => x && x.id !== tool.id).slice(0, 8);
+  $('view').innerHTML = `
+    <div class="toolhead">
+      <span class="sb-ico" style="--cat:${cat.color};width:38px;height:38px;flex-basis:38px;font-size:19px">${cat.icon}</span>
+      <h1>${esc(tool.title)}</h1>
+      <button class="starbtn ${favs.includes(tool.id) ? 'on' : ''}" id="favBtn">
+        ${favs.includes(tool.id) ? '⭐' : '☆'} ${t().favorites}</button>
+      <a class="starbtn" href="#related" style="text-decoration:none">↗ ${t().related}</a>
+      <span class="local-pill" style="margin-inline-start:auto">${t().local}</span>
+    </div>
+    <p class="meta">${esc(catLabel(cat))} · <span class="badge ${cls}">${label}</span>
+      ${tool.desc ? ' · ' + esc(tool.desc) : ''}</p>
+    <section id="toolBody" class="panel"></section>
+    <div class="statusbar"><span>${esc(tool.desc || tool.title)}</span>
+      <span class="end">● ${t().runsLocal}</span></div>
+    ${section(t().howTo, `<div class="guide">
+      <div class="step"><b class="n">${faNum(1)}</b><h3>${t().step1}</h3><p>${t().step1d}</p></div>
+      <div class="step"><b class="n">${faNum(2)}</b><h3>${t().step2}</h3><p>${t().step2d}</p></div>
+      <div class="step"><b class="n">${faNum(3)}</b><h3>${t().step3}</h3><p>${t().step3d}</p></div>
+    </div>`)}
+    ${section(t().faq, `<div class="faq">
+      <details><summary>${t().faq1}</summary><p>${t().faq1a}</p></details>
+      <details><summary>${t().faq2}</summary><p>${t().faq2a}</p></details>
+    </div>`)}
+    <div id="related">${section(t().related, gridHtml(related))}</div>
+    ${section(t().popular, gridHtml(popular))}`;
+  $('favBtn').onclick = () => { toggleFav(tool.id); renderAll(); };
   const body = $('toolBody');
-  body.innerHTML = '';
   if (window.PdfStudio && PdfStudio.render(tool, body, lang)) { /* wave B */ }
   else if (window.ImageStudio && ImageStudio.render(tool, body, lang)) { /* wave A */ }
   else if (tool.client === 'image') imageTool(tool, body);
@@ -289,31 +808,151 @@ function openTool(id, push = true) {
   else if (tool.client) textTool(tool, body);
   else body.innerHTML = `<p>${tool.surface === 'excluded' ? t().excludedNote
     : tool.surface === 'secure-local' ? t().secureNote : t().soon}</p>`;
-  if (tg && tg.BackButton) {
-    tg.BackButton.show();
-    tg.BackButton.onClick(() => { location.hash = ''; });
-  }
+  bindCards($('view'));
   window.scrollTo(0, 0);
 }
-function route() {
-  const m = location.hash.match(/#\/tool\/(.+)/);
-  if (m) openTool(decodeURIComponent(m[1]));
-  else {
-    $('toolView').hidden = true;
-    $('homeView').hidden = false;
-    if (tg && tg.BackButton) tg.BackButton.hide();
-  }
-}
-$('backBtn').onclick = () => { location.hash = ''; };
-$('langToggle').onclick = () => { lang = lang === 'fa' ? 'en' : 'fa'; applyLang(); };
-$('search').addEventListener('input', renderGrid);
-window.addEventListener('hashchange', route);
 
-$('grid').innerHTML = Array.from({length:12},()=>'<div class="skeleton"></div>').join('');
+/* ---------- list / about / settings ---------- */
+function viewList(kind) {
+  const ids = kind === 'favorites' ? favs : recents;
+  const tools = ids.map(byId).filter(Boolean);
+  $('view').innerHTML = `<section class="hero2" style="padding-top:10px">
+      <h1>${kind === 'favorites' ? '⭐ ' + t().favorites : '🕘 ' + t().recent}</h1></section>
+    ${tools.length ? gridHtml(tools)
+      : `<p class="empty">${kind === 'favorites' ? t().emptyFav : t().emptyRecent}</p>`}`;
+  bindCards($('view'));
+}
+function viewAbout() {
+  $('view').innerHTML = `<section class="hero2"><div class="drop-icon">🧰</div>
+    <h1>${t().aboutT}</h1><p>${t().aboutD}</p>
+    <p class="stats">${t().stats(faNum(catalog.tools.length),
+      faNum(catalog.tools.filter(isPhone).length))}</p></section>
+    ${section(t().cats, `<div class="catcards">${CATS.map((cat, i) =>
+      `<button class="catcard" data-catlink="${cat.slug}" style="--cat:${cat.color}">
+        <span class="num">${faNum(String(i + 1).padStart(2, '0'))} / ${faNum(12)}</span>
+        <h3>${cat.icon} ${esc(catLabel(cat))}</h3>
+        <p>${lang === 'fa' ? cat.descFa : cat.descEn}</p></button>`).join('')}</div>`)}`;
+  $('view').querySelectorAll('[data-catlink]').forEach((b) => {
+    b.onclick = () => nav('#/cat/' + b.dataset.catlink);
+  });
+}
+function localBytes() {
+  let n = 0;
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i);
+    n += (k.length + (localStorage.getItem(k) || '').length) * 2;
+  }
+  return n < 1024 ? `${faNum(n)} B` : `${faNum((n / 1024).toFixed(1))} KB`;
+}
+function viewSettings() {
+  const themeCard = (key, label, bg) =>
+    `<button class="themecard ${settings.theme === key ? 'on' : ''}" data-theme="${key}">
+      <div class="sw" style="background:${bg}"></div>${label}</button>`;
+  $('view').innerHTML = `
+    <h1 style="font-size:32px;font-weight:800;letter-spacing:-.03em;margin:6px 0 4px">${t().setTitle}</h1>
+    <p style="color:var(--ink-3);font-weight:650;margin:0 0 22px">${t().setSub}</p>
+    <div class="setrow"><div class="grow"><h3>${t().theme}</h3><p>${t().themeD}</p></div>
+      <div class="themecards">
+        ${themeCard('light', t().light, 'linear-gradient(135deg,#fdfcf9 55%,#f6dc84)')}
+        ${themeCard('dark', t().dark, 'linear-gradient(135deg,#1e1d1b 55%,#8ea2ff)')}
+        ${themeCard('system', t().system, 'linear-gradient(90deg,#fdfcf9 50%,#1e1d1b 50%)')}
+      </div></div>
+    <div class="setrow"><div class="grow"><h3>${t().recentFiles}</h3><p>${t().recentFilesD}</p></div>
+      <label class="switch"><input type="checkbox" id="setRecent" ${settings.recentFiles ? 'checked' : ''}><i></i></label></div>
+    <div class="setrow"><div class="grow"><h3>${t().sidebar}</h3><p>${t().sidebarD}</p></div>
+      <label class="switch"><input type="checkbox" id="setSidebar" ${settings.sidebar ? 'checked' : ''}><i></i></label>
+      <span style="font-weight:800">${t().expanded}</span></div>
+    <div class="setrow"><div class="grow"><h3>${t().recent}</h3><p>${faNum(recents.length)} ${t().tools}</p></div>
+      <button class="secondary" id="clearHistory">${t().clearHistory}</button></div>
+    <div class="setrow"><div class="grow"><h3>${t().localData}</h3><p>${t().stored(localBytes())}</p></div>
+      <button class="dangerbtn" id="eraseAll">${t().erase}</button></div>
+    <div class="setrow"><div class="grow"><h3>${t().support}</h3><p>${t().tag}</p></div>
+      <button class="sb-cta" id="setCoffee" style="margin:0">${t().coffee}</button></div>`;
+  $('view').querySelectorAll('[data-theme]').forEach((b) => {
+    b.onclick = () => { settings.theme = b.dataset.theme; saveSettings(); renderAll(); };
+  });
+  $('setRecent').onchange = (e) => { settings.recentFiles = e.target.checked; saveSettings(); };
+  $('setSidebar').onchange = (e) => {
+    settings.sidebar = e.target.checked; saveSettings(); renderSidebar();
+  };
+  $('clearHistory').onclick = () => {
+    recents = []; store.set('anjamino-recent', recents); renderAll();
+  };
+  $('eraseAll').onclick = () => {
+    Object.keys(localStorage).filter((k) => k.startsWith('anjamino-'))
+      .forEach((k) => localStorage.removeItem(k));
+    favs = []; recents = [];
+    settings = { theme: 'system', recentFiles: true, sidebar: true };
+    applyTheme(); renderAll();
+  };
+  $('setCoffee').onclick = () => {
+    if (tg && tg.openTelegramLink) tg.openTelegramLink('https://t.me/mamadeve');
+    else window.open('https://t.me/mamadeve', '_blank');
+  };
+}
+
+/* ---------- router / boot ---------- */
+function renderAll() {
+  renderSidebar(); renderTopbar(); renderFooter(); route(false);
+}
+function route(scroll = true) {
+  const hash = location.hash || '#/';
+  let m;
+  if ((m = hash.match(/^#\/tool\/(.+)/))) {
+    const tool = byId(decodeURIComponent(m[1]));
+    if (!tool) { location.hash = '#/tools'; return; }
+    routeState = { name: 'tool', tool, slug: toolCat(tool).slug };
+    renderSidebar(); renderTopbar(); viewTool(tool);
+  } else if ((m = hash.match(/^#\/cat\/([\w-]+)/)) && CAT_BY_SLUG[m[1]]) {
+    routeState = { name: 'cat', cat: CAT_BY_SLUG[m[1]], slug: m[1] };
+    renderSidebar(); renderTopbar(); viewCategory(routeState.cat);
+  } else if (hash === '#/tools') {
+    routeState = { name: 'tools' }; renderSidebar(); renderTopbar(); viewTools();
+  } else if (hash === '#/settings') {
+    routeState = { name: 'settings' }; renderSidebar(); renderTopbar(); viewSettings();
+  } else if (hash === '#/favorites') {
+    routeState = { name: 'favorites' }; renderSidebar(); renderTopbar(); viewList('favorites');
+  } else if (hash === '#/recent') {
+    routeState = { name: 'recent' }; renderSidebar(); renderTopbar(); viewList('recent');
+  } else if (hash === '#/about') {
+    routeState = { name: 'about' }; renderSidebar(); renderTopbar(); viewAbout();
+  } else {
+    routeState = { name: 'home' }; renderSidebar(); renderTopbar(); viewHome();
+  }
+  if (tg && tg.BackButton) {
+    if (routeState.name === 'home') tg.BackButton.hide();
+    else {
+      tg.BackButton.show();
+      tg.BackButton.onClick(() => { location.hash = '#/'; });
+    }
+  }
+  if (scroll && routeState.name !== 'tool') window.scrollTo(0, 0);
+}
+window.addEventListener('hashchange', () => route());
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
+document.addEventListener('paste', (e) => {
+  if (routeState.name !== 'home') return;
+  const file = [...(e.clipboardData?.files || [])][0];
+  if (!file) return;
+  const drop = $('udrop');
+  if (drop) {
+    const box = drop.parentElement.querySelector('.suggest-box');
+    box.innerHTML = `<p style="font-weight:850">${esc(file.name)} · ${t().suggest}</p>
+      ${gridHtml(suggestForFile(file))}`;
+    bindCards(box);
+  }
+});
+$('view').innerHTML = `<div class="grid">${Array.from({ length: 12 },
+  () => '<div class="skeleton"></div>').join('')}</div>`;
+applyTheme();
 fetch('catalog.json').then((r) => r.json()).then((data) => {
   catalog = data;
-  applyLang();
+  document.documentElement.lang = lang;
+  document.documentElement.dir = t().dir;
+  renderFooter();
   route();
-  const startTool = new URLSearchParams(location.search).get('tool');
-  if (startTool) location.hash = '#/tool/' + startTool;
-}).catch(() => { $('stats').textContent = 'catalog.json ?'; });
+  const startTool = new URLSearchParams(location.search).get('tool') ||
+    (tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param || '')
+      .replace(/^tool_/, '');
+  if (startTool && byId(startTool)) location.hash = '#/tool/' + startTool;
+}).catch(() => { $('view').innerHTML = '<p class="empty">catalog.json ?</p>'; });
