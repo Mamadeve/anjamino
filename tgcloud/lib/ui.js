@@ -70,18 +70,17 @@ export function keyboard(rows) {
 }
 
 export function toolKeyboard(tools, inputId, handoff = '') {
-  const rows = [];
+  const firstCatalog = tools.map(([id]) => catalogIdForBotTool(id)).find(Boolean);
+  // Continue-in-Mini-App first and full-width: buried at the bottom under
+  // ~16 tool buttons it was effectively invisible (owner report).
+  const rows = [[miniAppButton('🧰 ادامه در مینی‌اپ', firstCatalog || '', handoff)]];
   for (let i = 0; i < tools.length; i += 2) {
     rows.push(tools.slice(i, i + 2).map(([toolId, title]) => ({
       text: title,
       callback_data: `tool:${inputId}:${toolId}`,
     })));
   }
-  const firstCatalog = tools.map(([id]) => catalogIdForBotTool(id)).find(Boolean);
-  rows.push(firstCatalog
-    ? [miniAppButton('🧰 همین فایل در مینی‌اپ', firstCatalog, handoff),
-       miniAppButton('🧰 همه ابزارها', '', handoff)]
-    : [miniAppButton('🧰 همه ابزارها در مینی‌اپ', '', handoff)]);
+  rows.push([miniAppButton('🧰 همه ابزارها در مینی‌اپ', '', handoff)]);
   return keyboard(rows);
 }
 
@@ -476,7 +475,7 @@ export function paramKeyboard(inputId, toolId, selectedIndex = -1, handoff = '')
     })));
   }
   const catalogId = catalogIdForBotTool(toolId);
-  if (catalogId) rows.push([miniAppButton('🧰 همین فایل در مینی‌اپ', catalogId, handoff)]);
+  if (catalogId) rows.unshift([miniAppButton('🧰 ادامه در مینی‌اپ', catalogId, handoff)]);
   rows.push([
     { text: '⭐ محبوب کن', callback_data: `fav:${toolId}` },
     { text: '‹ بازگشت', callback_data: `back:${inputId}` },
@@ -527,7 +526,7 @@ export function doneKeyboard(job, input, output, handoff = '') {
   }));
   for (let i = 0; i < buttons.length; i += 2) rows.push(buttons.slice(i, i + 2));
   const doneCatalog = catalogIdForBotTool(job.tool_id);
-  if (doneCatalog) rows.push([miniAppButton('🧰 ادامه در مینی‌اپ', doneCatalog, handoff)]);
+  if (doneCatalog) rows.unshift([miniAppButton('🧰 ادامه در مینی‌اپ', doneCatalog, handoff)]);
   rows.push([
     { text: '⭐ محبوب کن', callback_data: `fav:${job.tool_id}` },
     { text: '🏠 منوی اصلی', callback_data: 'menu:home' },
