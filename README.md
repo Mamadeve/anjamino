@@ -128,3 +128,6 @@ fa RTL / en LTR.
 `miniapp/copy-studio.js` copies jellykit.site tool UIs feature-by-feature (top bar, tip banner, tool rail, workspace, settings panel, status bar), Persian labels, Anjamino branding, on-device engines: PDF Editor/Studio, Screenshot Studio, CSV Studio, JSON Studio, Invoice Generator, QR Generator, Audio Trimmer, Markdown Editor, Regex Tester, Gradient Generator.
 
 Copy-exact wave 4 (2026-12-19): bespoke jellykit-anatomy studios for Text 61 + Developer 91 (textdev-studio.js), Data 25 + Design 33 (datadesign-studio.js), remaining Utilities 65 (utilities-studio.js; Utilities 79/79 bespoke with earlier 14). All fa/en, on-device, wired before copy/instant routing; audits fa+en render all 275 ids. Deploy zip rebuilt; Cloudflare upload is a separate browser step.
+
+## Liquid Glass
+سبک پیش‌فرض مینی‌اپ لیکویید گلس آیفون است؛ از منوی کناری، نوار بالا یا تنظیمات می‌شود به سبک کلاسیک برگشت. انتخاب هر کاربر جدا ذخیره می‌شود.

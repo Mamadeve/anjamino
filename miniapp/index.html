@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="fa" dir="rtl" data-theme="light">
+<html lang="fa" dir="rtl" data-theme="light" data-theme-style="liquid">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -30,6 +30,7 @@
   var theme=s.theme||'system';
   var dark=theme==='dark'||(theme==='system'&&matchMedia('(prefers-color-scheme: dark)').matches);
   document.documentElement.dataset.theme=dark?'dark':'light';
+  document.documentElement.dataset.themeStyle=s.style==='jelly'?'jelly':'liquid';
   var lang=(ns&&localStorage.getItem(ns+'lang'))||'fa';
   if(lang!=='fa'&&lang!=='en')lang='fa';
   document.documentElement.lang=lang;

@@ -406,3 +406,13 @@ ps aux | grep "[r]unner.py"; bash worker/ensure-worker.sh
 
 ## Menu button text fix (2026-12-19, gateway rev30)
 - Phone screenshot: menu button text '🧰 انجامینو' overlapped input placeholder. Changed setChatMenuButton text to short 'Open' in tgcloud/lib/ui.js ensureMenuButton; deployed rev29->30, migrate empty, webhook in sync. Applies on next /start per chat; BotFather title also 'Open' in docs.
+
+## Liquid Glass theme (2026-12-19)
+- Default design style now iOS Liquid Glass (`data-theme-style="liquid"`):
+  colourful wallpaper, frosted glass (backdrop blur+saturate), specular
+  highlights, spring menu/card/button motion, iOS sliders/switches/
+  segmented tabs, glass sidebar/topbar/palette/editors/toasts/scrollbars.
+- Toggle to classic Jellykit (`jelly`) in sidebar, topbar 🫧, and Settings
+  style cards; persisted per Telegram account (`settings.style`), dark/light
+  still independent. Boot script applies before paint (no flash).
+- miniapp-dist.zip rebuilt (25 files, 2.0MB); Cloudflare deploy = parent step.
