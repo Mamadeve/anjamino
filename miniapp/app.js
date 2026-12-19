@@ -434,7 +434,7 @@ function pushRecent(id) {
   store.set('history', recents);
 }
 function badge(tool) {
-  if (window.CopyStudio && CopyStudio.ids.has(tool.id)) return ['phone', t().phone];
+  if ((window.CopyStudio && CopyStudio.ids.has(tool.id)) || (window.MediaStudio && MediaStudio.ids.has(tool.id)) || (window.FilesStudio && FilesStudio.ids.has(tool.id)) || (window.BespokeStudio && BespokeStudio.ids.has(tool.id))) return ['phone', t().phone];
   if (window.ImageStudio && ImageStudio.ids.has(tool.id)) return ['phone', t().phone];
   if (window.PdfStudio && PdfStudio.ids.has(tool.id) &&
       !['pdf-unlock', 'pdf-protect', 'pdf-change-password', 'pdf-restrict',
@@ -1100,7 +1100,7 @@ function viewTool(tool) {
   const [cls, label] = badge(tool);
   const related = catTools(cat).filter((x) => x.id !== tool.id).slice(0, 8);
   const popular = TOP_TOOLS.map(byId).filter((x) => x && x.id !== tool.id).slice(0, 8);
-  const isEditor = (window.CopyStudio && CopyStudio.ids.has(tool.id)) || (window.ImageStudio && ImageStudio.editorIds && ImageStudio.editorIds.has(tool.id));
+  const isEditor = (window.CopyStudio && CopyStudio.ids.has(tool.id)) || (window.MediaStudio && MediaStudio.ids.has(tool.id)) || (window.FilesStudio && FilesStudio.ids.has(tool.id)) || (window.BespokeStudio && BespokeStudio.ids.has(tool.id)) || (window.ImageStudio && ImageStudio.editorIds && ImageStudio.editorIds.has(tool.id));
   if (isEditor) {
     $('view').innerHTML = `
     ${handoffHtml(tool)}
@@ -1109,7 +1109,10 @@ function viewTool(tool) {
     <div id="related">${section(t().related, gridHtml(related))}</div>
     ${section(t().popular, gridHtml(popular))}`;
     const ebody = $('toolBody');
-    if (window.CopyStudio && CopyStudio.ids.has(tool.id)) CopyStudio.render(tool, ebody, lang, toolCtx(tool));
+    if (window.MediaStudio && MediaStudio.ids.has(tool.id)) MediaStudio.render(tool, ebody, lang, toolCtx(tool));
+    else if (window.FilesStudio && FilesStudio.ids.has(tool.id)) FilesStudio.render(tool, ebody, lang, toolCtx(tool));
+    else if (window.BespokeStudio && BespokeStudio.ids.has(tool.id)) BespokeStudio.render(tool, ebody, lang, toolCtx(tool));
+    else if (window.CopyStudio && CopyStudio.ids.has(tool.id)) CopyStudio.render(tool, ebody, lang, toolCtx(tool));
     else ImageStudio.render(tool, ebody, lang, toolCtx(tool));
     bindBotButtons($('view'), tool);
     bindCards($('view'));
