@@ -240,7 +240,7 @@ async function bridge(action, params = {}, timeoutMs = 30000) {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: 'TMA ' + btoa(initDataRaw()),
+          Authorization: 'TMA ' + btoa(unescape(encodeURIComponent(initDataRaw()))),
         },
         body: JSON.stringify(payload),
         signal: ctl.signal,
@@ -255,6 +255,8 @@ async function bridge(action, params = {}, timeoutMs = 30000) {
       if ([404, 405, 501, 502, 503].includes(res.status))
         transportFailed = true;
       else throw bridgeError('bad_response', res.status);
+    } else if (res.status >= 500) {
+      transportFailed = true; /* upstream/proxy failure: try Serverless */
     } else {
       return unwrapBridge(data, res.status);
     }
@@ -1954,6 +1956,7 @@ async function downloadHandoffBlob(tool, token, info, root) {
   for (let index = 0; index < 4096; index++) {
     const res = await bridge('handoff_chunk', {
       token, tool: tool.id, tool_id: tool.id, index, offset: received,
+      length: 262144, /* small chunks: HTTP bridge response stays safe */
     }, 60000);
     const b64 = res.data_b64 || res.data || res.base64 || res.chunk || '';
     if (!b64) break;
@@ -1968,24 +1971,48 @@ async function downloadHandoffBlob(tool, token, info, root) {
     if (res.done || res.eof || (total && received >= total)) break;
   }
   if (!received) throw bridgeError('expired', 410);
+  const ext = String(info.name || '').split('.').pop().toLowerCase();
+  const mimeByExt = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png',
+    webp: 'image/webp', gif: 'image/gif', pdf: 'application/pdf',
+    mp4: 'video/mp4', mp3: 'audio/mpeg', zip: 'application/zip' };
   return new Blob(parts, { type: info.mime || info.type ||
-    'application/octet-stream' });
+    mimeByExt[ext] || 'application/octet-stream' });
 }
 /* Put the fetched file into the tool: its file input if it has one, else
    a textarea for text, else a plain download to the phone. */
 async function injectHandoffFile(tool, blob, name) {
   const body = $('toolBody');
   const file = new File([blob], name, { type: blob.type });
-  const input = body && body.querySelector('input[type=file]');
+  /* Studio may still be lazy-loading; wait for its file input. */
+  let input = body && body.querySelector('input[type=file]');
+  for (let i = 0; !input && i < 25; i++) {
+    await new Promise((r) => setTimeout(r, 200));
+    input = body && body.querySelector('input[type=file]');
+  }
   if (input) {
-    try {
-      const dt = new DataTransfer();
-      dt.items.add(file);
-      input.files = dt.files;
+    const fire = () => {
       recordSelected([file]);
       input.dispatchEvent(new Event('input', { bubbles: true }));
       input.dispatchEvent(new Event('change', { bubbles: true }));
       body.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    };
+    try {
+      const dt = new DataTransfer();
+      dt.items.add(file);
+      input.files = dt.files;
+      if (input.files && input.files.length) { fire(); return 'injected'; }
+    } catch {}
+    try { /* WebViews without DataTransfer constructor */
+      Object.defineProperty(input, 'files',
+        { value: [file], configurable: true });
+      fire(); return 'injected';
+    } catch {}
+    try { /* last resort: synthetic drop on the dropzone/editor */
+      const zone = input.closest('.drop,.ied-viewport,section') || body;
+      const ev = new Event('drop', { bubbles: true, cancelable: true });
+      Object.defineProperty(ev, 'dataTransfer', { value: { files: [file] } });
+      zone.dispatchEvent(ev);
+      recordSelected([file]);
       return 'injected';
     } catch {}
   }
@@ -2038,9 +2065,24 @@ function showTransferPopup(tool, h, info, name, banner) {
     try {
       const blob = await downloadHandoffBlob(tool, h.token, info, ov);
       const how = await injectHandoffFile(tool, blob, name);
+      body.innerHTML = `<p>✅ ${how === 'injected' ? t().injected : t().downloadedPhone}</p>
+        <div class="handoff-actions">
+          <button type="button" class="primary" data-tr-done>${t().cancel}</button>
+        </div>`;
+      body.querySelector('[data-tr-done]').onclick = close;
       toast(how === 'injected' ? t().injected : t().downloadedPhone);
-      close();
-    } catch (e) { toast(bridgeErrText(e)); close(); }
+      setTimeout(close, 1800);
+    } catch (e) {
+      /* Never fail silently: keep popup, show reason + retry. */
+      body.innerHTML = `<p>⚠️ ${esc(bridgeErrText(e))}</p>
+        <div class="handoff-actions">
+          <button type="button" class="primary" data-tr-retry>${t().retry}</button>
+          <button type="button" class="secondary" data-tr-close2>${t().cancel}</button>
+        </div>`;
+      body.querySelector('[data-tr-retry]').onclick = doPhone;
+      body.querySelector('[data-tr-close2]').onclick = close;
+      toast(bridgeErrText(e));
+    }
   };
   ov.querySelector('[data-tr-phone]').onclick = () => {
     if (Number(info.size) > PHONE_WARN_BYTES) {

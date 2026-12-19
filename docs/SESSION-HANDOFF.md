@@ -523,3 +523,5 @@ ps aux | grep "[r]unner.py"; bash worker/ensure-worker.sh
 - Cloudflare Pages `_worker.js` proxies `POST /api/bridge` to `https://app9169014267.tgcloud.ai/api/bridge` (initData Authorization forwarded, validated server-side).
 
 - 2026-12-19 handoff UX: continue-in-Mini-App forces exact selected tool route (stale hash ignored), auto transfer popup «در حال انتقال فایل» asks phone vs cloud; phone >200MB warns data usage, smaller proceeds without warning, cloud runs bot worker. Gateway rev40; zip rebuilt, Cloudflare deploy = parent browser step; phone live test pending. Note bridge/Bot API file cap remains 20MB so >200MB warning is guard logic.
+
+- 2026-12-19 phone-transfer fix: popup worked but phone transfer appeared to do nothing. Real endpoint test via tgcloud run: state+handoff_chunk OK (photo.jpg 89329B, mime null). Fixes in miniapp/app.js: 256KB chunks, unicode-safe initData btoa, 5xx bridge fallback to Serverless, mime-by-extension, inject waits for lazy studio input + DataTransfer/defineProperty/drop fallbacks, popup keeps error+retry (never silent). Zip rebuilt; Cloudflare deploy = parent browser step; phone retest pending.
