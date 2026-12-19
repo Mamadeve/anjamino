@@ -485,3 +485,6 @@ ps aux | grep "[r]unner.py"; bash worker/ensure-worker.sh
   rims also removed. Palette/toast keep glass. Zip rebuilt; deploy =
   parent browser step; phone visual check pending.
 - Topbar redesigned clean/simple same wave: 52px flat frost bar, hairline edge, borderless ghost buttons, SVG line icons (menu/sun/moon/gear) replacing emoji, softer local pill.
+
+## Settings Telegram profile photo (2026-12-19)
+- Settings account card now uses Telegram WebApp user photo_url (https-only validated, referrerpolicy=no-referrer) as round profile picture; initials avatar (first+last name letters) underneath as fallback when no photo or image fails to load. Guest/anon/dev keep initials. Zip rebuilt 26 files; Cloudflare deploy = parent browser step; phone visual check pending (photo_url only sent when Telegram exposes it).

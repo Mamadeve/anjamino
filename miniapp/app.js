@@ -63,6 +63,16 @@ function userFromInitData(raw) {
 function validTgUser(u) {
   return u && Number.isSafeInteger(Number(u.id)) && Number(u.id) > 0 ? u : null;
 }
+/* Telegram may include photo_url in the WebApp user object (only when
+   the bot is allowed to see it). Accept https URLs only; anything else
+   falls back to the initials avatar. */
+function validPhotoUrl(raw) {
+  if (!raw || typeof raw !== 'string' || raw.length > 2048) return '';
+  try {
+    const url = new URL(raw);
+    return url.protocol === 'https:' ? url.href : '';
+  } catch { return ''; }
+}
 const launch = launchParamsFrom(location);
 const hashInitData = launch.get('tgWebAppData') || '';
 const tgUser = validTgUser(tg && tg.initDataUnsafe && tg.initDataUnsafe.user) ||
@@ -82,17 +92,18 @@ function guestAccount() {
       localStorage.setItem('anjamino:guest-id', gid);
     }
   } catch { gid = 'guest'; }
-  return { id: 'guest-' + gid, name: 'مهمان', username: '', language: '', guest: true };
+  return { id: 'guest-' + gid, name: 'مهمان', username: '', language: '', photoUrl: '', guest: true };
 }
 const ACCOUNT = DEV_MODE
-  ? { id: 'dev', name: 'Local Dev', username: 'localhost', dev: true }
+  ? { id: 'dev', name: 'Local Dev', username: 'localhost', photoUrl: '', dev: true }
   : (tgUser
     ? { id: String(tgUser.id),
         name: [tgUser.first_name, tgUser.last_name].filter(Boolean).join(' ') || 'Telegram',
-        username: tgUser.username || '', language: tgUser.language_code || '' }
+        username: tgUser.username || '', language: tgUser.language_code || '',
+        photoUrl: validPhotoUrl(tgUser.photo_url) }
     : (inTelegram
       ? { id: 'tg-anon-' + (tgPlatform.replace(/[^a-z0-9_-]/g, '') || 'telegram'),
-          name: 'Telegram', username: '', language: '', anonymous: true }
+          name: 'Telegram', username: '', language: '', photoUrl: '', anonymous: true }
       : (PUBLIC_ACCESS ? guestAccount() : null)));
 const AUTHORIZED = Boolean(ACCOUNT);
 const NS = ACCOUNT ? `anjamino:${ACCOUNT.id}:` : '';
@@ -104,6 +115,35 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g,
    each run so trailing punctuation (., (), %) stays with its own text
    instead of jumping to the wrong end of the line. */
 const bdi = (s) => `<bdi>${esc(s)}</bdi>`;
+/* Settings profile picture: the Telegram photo_url when Telegram sent
+   one, otherwise an initials avatar (first letters of first + last
+   name). The initials stay underneath the photo, so a photo that fails
+   to load simply reveals them (wireAvatarFallback removes the img). */
+function accountInitials() {
+  const parts = String(ACCOUNT?.name || '').trim().split(/\s+/).filter(Boolean);
+  const letters = parts.slice(0, 2)
+    .map((p) => Array.from(p.replace(/^[^\p{L}\p{N}]+/u, ''))[0])
+    .filter(Boolean);
+  if (letters.length) return letters.join('').toUpperCase();
+  const user = Array.from(String(ACCOUNT?.username || ''))[0];
+  return user ? user.toUpperCase() : '🧰';
+}
+function avatarHtml() {
+  const initials = accountInitials();
+  const photo = ACCOUNT?.photoUrl
+    ? `<img class="avatar-img" src="${esc(ACCOUNT.photoUrl)}" alt=""
+        referrerpolicy="no-referrer" decoding="async">`
+    : '';
+  return `<div class="avatar${Array.from(initials).length > 1 ? ' avatar-2' : ''}" aria-hidden="true">` +
+    `<span class="avatar-initials">${esc(initials)}</span>${photo}</div>`;
+}
+function wireAvatarFallback(root) {
+  const img = root && root.querySelector('.avatar-img');
+  if (!img) return;
+  const drop = () => img.remove(); /* initials underneath take over */
+  img.addEventListener('error', drop, { once: true });
+  if (img.complete && img.naturalWidth === 0) drop();
+}
 
 /* ---------- bot connection (@AnjaminoToolsBot) ---------- */
 const BOT_USERNAME = 'AnjaminoToolsBot';
@@ -407,6 +447,7 @@ if (AUTHORIZED) {
     }
     localStorage.setItem(nsKey('account'), JSON.stringify({
       id: ACCOUNT.id, name: ACCOUNT.name, username: ACCOUNT.username,
+      photoUrl: ACCOUNT.photoUrl || '',
       updatedAt: new Date().toISOString(),
     }));
   } catch {}
@@ -1459,7 +1500,7 @@ function viewSettings() {
   $('view').innerHTML = `<div class="settings-wrap">
     <h1 style="font-size:32px;font-weight:800;letter-spacing:-.03em;margin:6px 0 4px">${t().setTitle}</h1>
     <p style="color:var(--ink-3);font-weight:650;margin:0 0 22px">${t().setSub}</p>
-    <div class="setrow account-card"><div class="avatar" aria-hidden="true">${esc((ACCOUNT.name || '🧰').trim().charAt(0) || '🧰')}</div>
+    <div class="setrow account-card">${avatarHtml()}
       <div class="grow"><h3>${bdi(ACCOUNT.name)}</h3><p>${ACCOUNT.guest ? t().guestAccount : t().account}\u00A0· ${t().accountDb}</p>
       <p class="account-meta"><span>${t().username}: <bdi dir="ltr">${ACCOUNT.username ? '@' + esc(ACCOUNT.username) : t().noUsername}</bdi></span>
       <span>${t().userId}: <bdi dir="ltr">${esc(ACCOUNT.id)}</bdi></span></p></div></div>
@@ -1481,6 +1522,7 @@ function viewSettings() {
       <button class="dangerbtn" id="eraseAll">${t().erase}</button></div>
     <div class="setrow"><div class="grow"><h3>${t().support}</h3><p>${t().tag}</p></div>
       <button class="sb-cta" id="setCoffee" style="margin:0">${t().coffee}</button></div></div>`;
+  wireAvatarFallback($('view'));
   $('view').querySelectorAll('[data-theme]').forEach((b) => {
     b.onclick = () => { settings.theme = b.dataset.theme; saveSettings(); renderAll(); };
   });

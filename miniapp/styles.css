@@ -476,9 +476,13 @@ padding:36px 28px;animation:pop-in var(--dur) var(--ease)}
 .locked-lang button{border:1.5px solid var(--edge);background:var(--paper-2);color:var(--ink);
 border-radius:999px;padding:7px 16px;font-weight:850;cursor:pointer}
 .locked-lang button.on{background:var(--yellow);color:#2a2723;border-color:var(--edge-strong)}
-.account-card .avatar{width:56px;height:56px;flex:0 0 56px;display:grid;place-items:center;
-border-radius:50%;background:var(--yellow);color:#2a2723;border:2px solid var(--edge-strong);
-font-size:24px;font-weight:900;box-shadow:2px 2px 0 var(--edge-strong)}
+.account-card .avatar{position:relative;overflow:hidden;width:56px;height:56px;flex:0 0 56px;
+display:grid;place-items:center;border-radius:50%;background:var(--yellow);color:#2a2723;
+border:2px solid var(--edge-strong);font-size:24px;font-weight:900;
+box-shadow:2px 2px 0 var(--edge-strong)}
+.account-card .avatar-2{font-size:20px;letter-spacing:.02em}
+.account-card .avatar-img{position:absolute;inset:0;width:100%;height:100%;
+object-fit:cover;border-radius:50%}
 .account-meta{display:flex;gap:16px;flex-wrap:wrap;margin-top:6px!important}
 
 /* ---------- Image editor (jellykit Image Cropper anatomy) ---------- */
