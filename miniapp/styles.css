@@ -451,3 +451,21 @@ padding:10px 16px;font-weight:900;cursor:pointer}
  #view{padding:16px 12px 40px}
 }
 @media(max-width:560px){#topbar .local-pill{display:none}}
+
+/* access gate + account */
+.locked{min-height:calc(100dvh - 40px);display:grid;place-items:center;padding:24px 12px}
+.locked-card{max-width:460px;width:100%;text-align:center;background:var(--surface);
+border:1.5px solid var(--edge-strong);border-radius:var(--r-lg);box-shadow:var(--sh-lg);
+padding:36px 28px;animation:pop-in var(--dur) var(--ease)}
+.locked-icon{font-size:52px;line-height:1;margin-bottom:14px}
+.locked-card h1{font-size:28px;font-weight:850;letter-spacing:-.02em;margin:0 0 10px}
+.locked-card p{color:var(--ink-2);font-weight:650;line-height:1.8;margin:0 0 22px}
+.locked-btn{display:inline-block;text-decoration:none}
+.locked-lang{display:flex;gap:8px;justify-content:center;margin-top:18px}
+.locked-lang button{border:1.5px solid var(--edge);background:var(--paper-2);color:var(--ink);
+border-radius:999px;padding:7px 16px;font-weight:850;cursor:pointer}
+.locked-lang button.on{background:var(--yellow);color:#2a2723;border-color:var(--edge-strong)}
+.account-card .avatar{width:56px;height:56px;flex:0 0 56px;display:grid;place-items:center;
+border-radius:50%;background:var(--yellow);color:#2a2723;border:2px solid var(--edge-strong);
+font-size:24px;font-weight:900;box-shadow:2px 2px 0 var(--edge-strong)}
+.account-meta{display:flex;gap:16px;flex-wrap:wrap;margin-top:6px!important}

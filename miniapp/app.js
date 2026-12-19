@@ -6,6 +6,29 @@
    Image/PDF studios + client engines run fully on-device. */
 const tg = window.Telegram && window.Telegram.WebApp;
 if (tg) { tg.ready(); tg.expand(); }
+
+/* ---------- access gate + per-Telegram-account local database ----------
+   The Mini App only runs inside Telegram: initData must be present and carry
+   a user. Outside Telegram (or a forged/empty WebApp object) nothing but the
+   locked screen renders and the catalog is never fetched. ?dev=1 is honored
+   only on localhost for local testing. NOTE: this is a client-side gate, not
+   server authentication — real auth needs a backend endpoint that validates
+   initData's HMAC with the bot token; no such endpoint exists yet. */
+const IS_LOCALHOST = ['localhost', '127.0.0.1', '::1'].includes(location.hostname);
+const DEV_MODE = IS_LOCALHOST &&
+  new URLSearchParams(location.search).get('dev') === '1';
+const tgUser = (tg && typeof tg.initData === 'string' && tg.initData &&
+  tg.initDataUnsafe && tg.initDataUnsafe.user) || null;
+const ACCOUNT = DEV_MODE
+  ? { id: 'dev', name: 'Local Dev', username: 'localhost', dev: true }
+  : (tgUser && Number.isSafeInteger(Number(tgUser.id)) && Number(tgUser.id) > 0
+    ? { id: String(tgUser.id),
+        name: [tgUser.first_name, tgUser.last_name].filter(Boolean).join(' ') || 'Telegram',
+        username: tgUser.username || '', language: tgUser.language_code || '' }
+    : null);
+const AUTHORIZED = Boolean(ACCOUNT);
+const NS = ACCOUNT ? `anjamino:${ACCOUNT.id}:` : '';
+const nsKey = (k) => NS + k;
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g,
   (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -71,7 +94,7 @@ function parseLaunchParams() {
   const handoff = q.get('handoff') || '';
   if (handoff) {
     try {
-      sessionStorage.setItem('anjamino-handoff',
+      sessionStorage.setItem(nsKey('handoff'),
         JSON.stringify({ token: handoff, tool: toolId || null, at: Date.now() }));
       q.delete('handoff');
       const qs = q.toString();
@@ -81,10 +104,10 @@ function parseLaunchParams() {
   }
   return { toolId, handoff };
 }
-const launchParams = parseLaunchParams();
+const launchParams = AUTHORIZED ? parseLaunchParams() : { toolId: '', handoff: '' };
 function getHandoff(tool) {
   try {
-    const h = JSON.parse(sessionStorage.getItem('anjamino-handoff') || 'null');
+    const h = JSON.parse(sessionStorage.getItem(nsKey('handoff')) || 'null');
     if (h && h.token && (!h.tool || h.tool === tool.id)) return h;
   } catch {}
   return null;
@@ -210,6 +233,10 @@ const I18N = {
     aboutT: 'درباره انجامینو', aboutD: 'جعبه‌ابزار هوشمند داخل تلگرام؛ بفرست، انجامش می‌دم. پردازش تا جای ممکن روی گوشی خودت انجام می‌شه.',
     palPh: 'جستجوی ابزار، دسته، فایل اخیر…', palFoot: 'ابزار · اجرای محلی',
     suggest: 'برای این فایل این ابزارها رو پیشنهاد می‌دم:', open: 'بازش کن',
+    lockedT: 'از داخل ربات بازش کن', lockedB: 'انجامینو فقط داخل تلگرام و از راه ربات کار می‌کنه؛ حساب و داده هر کاربر جدا و مخصوص خودشه.',
+    openBot: 'باز کردن ربات انجامینو 🤖',
+    account: 'حساب تلگرام تو', accountDb: 'داده‌های این حساب جدا از بقیه کاربرها روی همین دستگاه نگه داشته می‌شه.',
+    username: 'نام کاربری', userId: 'شناسه تلگرام', noUsername: 'ندارد',
     stats: (n, p) => `${n} ابزار · ${p} ابزار همین حالا روی گوشی` },
   en: { dir: 'ltr', brand: 'Anjamino', tag: 'Send it, I will do it.', home: 'Home',
     allTools: 'All tools', about: 'About', recent: 'Recent', favorites: 'Favorites',
@@ -258,23 +285,60 @@ const I18N = {
     aboutT: 'About Anjamino', aboutD: 'A smart toolbox inside Telegram; send it, I will do it. Processing runs on your phone whenever possible.',
     palPh: 'Search tools, categories, recent files…', palFoot: 'tools · runs locally',
     suggest: 'Suggested tools for this file:', open: 'Open',
+    lockedT: 'Open it from inside the bot', lockedB: 'Anjamino only works inside Telegram, through the bot. Each user has their own separate account and data.',
+    openBot: 'Open the Anjamino bot 🤖',
+    account: 'Your Telegram account', accountDb: 'This account’s data is kept separately from other users on this device.',
+    username: 'Username', userId: 'Telegram ID', noUsername: 'none',
     stats: (n, p) => `${n} tools · ${p} already on-phone` },
 };
-let lang = localStorage.getItem('anjamino-lang') || 'fa';
+/* One-time migration of the pre-account keys into the first authorized
+   account's namespace, then the legacy keys are removed so no second
+   account on this device can ever inherit them. */
+if (AUTHORIZED) {
+  try {
+    if (!localStorage.getItem(nsKey('migrated-v1'))) {
+      const legacy = [['anjamino-lang', 'lang'], ['anjamino-settings', 'settings'],
+        ['anjamino-favs', 'favorites'], ['anjamino-recent', 'recent'],
+        ['anjamino-recent', 'history'], ['anjamino-history', 'history'],
+        ['anjamino-recent-files', 'recent-files']];
+      for (const [oldKey, newKey] of legacy) {
+        const raw = localStorage.getItem(oldKey);
+        if (raw !== null && localStorage.getItem(nsKey(newKey)) === null)
+          localStorage.setItem(nsKey(newKey), raw);
+      }
+      for (const oldKey of new Set(legacy.map(([k]) => k)))
+        localStorage.removeItem(oldKey);
+      localStorage.setItem(nsKey('migrated-v1'), '1');
+    }
+    localStorage.setItem(nsKey('account'), JSON.stringify({
+      id: ACCOUNT.id, name: ACCOUNT.name, username: ACCOUNT.username,
+      updatedAt: new Date().toISOString(),
+    }));
+  } catch {}
+}
+let lang = AUTHORIZED && ['fa', 'en'].includes(localStorage.getItem(nsKey('lang')))
+  ? localStorage.getItem(nsKey('lang'))
+  : (ACCOUNT && ACCOUNT.language && !ACCOUNT.language.startsWith('fa') ? 'en' : 'fa');
 const t = () => I18N[lang];
 const faNum = (n) => lang === 'fa'
   ? String(n).replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[d]) : String(n);
 
-/* ---------- store: favorites / recent / settings ---------- */
+/* ---------- store: per-account favorites / recent / history / settings ---------- */
 const store = {
-  get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
-  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+  get(k, d) {
+    if (!AUTHORIZED) return d;
+    try { return JSON.parse(localStorage.getItem(nsKey(k))) ?? d; } catch { return d; }
+  },
+  set(k, v) {
+    if (!AUTHORIZED) return;
+    try { localStorage.setItem(nsKey(k), JSON.stringify(v)); } catch {}
+  },
 };
 let settings = Object.assign(
   { theme: 'system', recentFiles: true, sidebar: true },
-  store.get('anjamino-settings', {}));
-let favs = store.get('anjamino-favs', []);
-let recents = store.get('anjamino-recent', []);
+  store.get('settings', {}));
+let favs = store.get('favorites', []);
+let recents = store.get('recent', store.get('history', []));
 let catalog = { tools: [] };
 const byId = (id) => catalog.tools.find((x) => x.id === id);
 const catTools = (cat) => catalog.tools.filter((x) => x.category === cat.key);
@@ -289,14 +353,15 @@ function applyTheme() {
     try { tg.setHeaderColor(dark ? '#1e1d1b' : '#fdfcf9'); } catch {}
   }
 }
-function saveSettings() { store.set('anjamino-settings', settings); applyTheme(); }
+function saveSettings() { store.set('settings', settings); applyTheme(); }
 function toggleFav(id) {
   favs = favs.includes(id) ? favs.filter((x) => x !== id) : [id, ...favs];
-  store.set('anjamino-favs', favs);
+  store.set('favorites', favs);
 }
 function pushRecent(id) {
   recents = [id, ...recents.filter((x) => x !== id)].slice(0, 30);
-  store.set('anjamino-recent', recents);
+  store.set('recent', recents);
+  store.set('history', recents);
 }
 function badge(tool) {
   if (window.ImageStudio && ImageStudio.ids.has(tool.id)) return ['phone', t().phone];
@@ -433,7 +498,7 @@ function renderTopbar() {
   $('burger').onclick = toggleDrawer;
   $('langToggle').onclick = () => {
     lang = lang === 'fa' ? 'en' : 'fa';
-    localStorage.setItem('anjamino-lang', lang);
+    try { localStorage.setItem(nsKey('lang'), lang); } catch {}
     document.documentElement.lang = lang;
     document.documentElement.dir = t().dir;
     renderAll();
@@ -471,6 +536,7 @@ function palSearch(q) {
   return scored.slice(0, 30).map(([, tool]) => tool);
 }
 function openPalette() {
+  if (!AUTHORIZED) return;
   const pal = $('palette');
   pal.hidden = false;
   pal.innerHTML = `<div class="pal-box">
@@ -556,8 +622,8 @@ function bindDropzone(el) {
   const show = (file) => {
     if (!file) return;
     if (settings.recentFiles) {
-      const rf = store.get('anjamino-recent-files', []);
-      store.set('anjamino-recent-files',
+      const rf = store.get('recent-files', []);
+      store.set('recent-files',
         [{ name: file.name, size: file.size, at: Date.now() },
          ...rf.filter((x) => x.name !== file.name)].slice(0, 10));
     }
@@ -1038,6 +1104,7 @@ function localBytes() {
   let n = 0;
   for (let i = 0; i < localStorage.length; i++) {
     const k = localStorage.key(i);
+    if (!k || !k.startsWith(NS)) continue;
     n += (k.length + (localStorage.getItem(k) || '').length) * 2;
   }
   return n < 1024 ? `${faNum(n)} B` : `${faNum((n / 1024).toFixed(1))} KB`;
@@ -1049,6 +1116,10 @@ function viewSettings() {
   $('view').innerHTML = `
     <h1 style="font-size:32px;font-weight:800;letter-spacing:-.03em;margin:6px 0 4px">${t().setTitle}</h1>
     <p style="color:var(--ink-3);font-weight:650;margin:0 0 22px">${t().setSub}</p>
+    <div class="setrow account-card"><div class="avatar" aria-hidden="true">${esc((ACCOUNT.name || '🧰').trim().charAt(0) || '🧰')}</div>
+      <div class="grow"><h3>${esc(ACCOUNT.name)}</h3><p>${t().account} · ${t().accountDb}</p>
+      <p class="account-meta"><span>${t().username}: <bdi dir="ltr">${ACCOUNT.username ? '@' + esc(ACCOUNT.username) : t().noUsername}</bdi></span>
+      <span>${t().userId}: <bdi dir="ltr">${esc(ACCOUNT.id)}</bdi></span></p></div></div>
     <div class="setrow"><div class="grow"><h3>${t().theme}</h3><p>${t().themeD}</p></div>
       <div class="themecards">
         ${themeCard('light', t().light, 'linear-gradient(135deg,#fdfcf9 55%,#f6dc84)')}
@@ -1074,11 +1145,12 @@ function viewSettings() {
     settings.sidebar = e.target.checked; saveSettings(); renderSidebar();
   };
   $('clearHistory').onclick = () => {
-    recents = []; store.set('anjamino-recent', recents); renderAll();
+    recents = []; store.set('recent', recents); store.set('history', recents); renderAll();
   };
   $('eraseAll').onclick = () => {
-    Object.keys(localStorage).filter((k) => k.startsWith('anjamino-'))
+    Object.keys(localStorage).filter((k) => k.startsWith(NS))
       .forEach((k) => localStorage.removeItem(k));
+    try { sessionStorage.removeItem(nsKey('handoff')); } catch {}
     favs = []; recents = [];
     settings = { theme: 'system', recentFiles: true, sidebar: true };
     applyTheme(); renderAll();
@@ -1089,11 +1161,35 @@ function viewSettings() {
   };
 }
 
+/* ---------- locked screen (outside Telegram) ---------- */
+function renderLocked() {
+  document.documentElement.lang = lang;
+  document.documentElement.dir = t().dir;
+  $('sidebar').innerHTML = ''; $('topbar').innerHTML = ''; $('foot').innerHTML = '';
+  $('palette').hidden = true;
+  $('view').innerHTML = `<section class="locked" role="alert">
+    <div class="locked-card">
+      <div class="locked-icon" aria-hidden="true">🔒</div>
+      <h1>${t().lockedT}</h1><p>${t().lockedB}</p>
+      <a class="primary locked-btn" href="https://t.me/${BOT_USERNAME}"
+        target="_blank" rel="noopener">${t().openBot}</a>
+      <div class="locked-lang">
+        <button type="button" data-lock-lang="fa" class="${lang === 'fa' ? 'on' : ''}">فارسی</button>
+        <button type="button" data-lock-lang="en" class="${lang === 'en' ? 'on' : ''}">English</button>
+      </div>
+    </div></section>`;
+  $('view').querySelectorAll('[data-lock-lang]').forEach((b) => {
+    b.onclick = () => { lang = b.dataset.lockLang; renderLocked(); };
+  });
+}
+
 /* ---------- router / boot ---------- */
 function renderAll() {
+  if (!AUTHORIZED) { renderLocked(); return; }
   renderSidebar(); renderTopbar(); renderFooter(); route(false);
 }
 function route(scroll = true) {
+  if (!AUTHORIZED) { renderLocked(); return; }
   closeDrawer();
   const hash = location.hash || '#/';
   let m;
@@ -1150,6 +1246,9 @@ document.addEventListener('paste', (e) => {
     bindCards(box);
   }
 });
+if (!AUTHORIZED) {
+  renderLocked();
+} else {
 $('view').innerHTML = `<div class="grid">${Array.from({ length: 12 },
   () => '<div class="skeleton"></div>').join('')}</div>`;
 applyTheme();
@@ -1164,3 +1263,4 @@ fetch('catalog.json').then((r) => r.json()).then((data) => {
       (!location.hash || location.hash === '#/'))
     location.hash = '#/tool/' + startTool;
 }).catch(() => { $('view').innerHTML = '<p class="empty">catalog.json ?</p>'; });
+}

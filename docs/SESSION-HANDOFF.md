@@ -7,7 +7,7 @@
 ## وضعیت فعلی (تأییدشده)
 
 - ربات: `@AnjaminoToolsBot` — انجامینو، «بفرست، انجامش می‌دم.»
-- گیت‌وی Telegram Serverless: **ریویژن ۲۶** زنده (اتصال دوطرفه مینی‌اپ: `/start tool_<id>`، `web_app_data`، دکمه‌های `?tool=<id>` در پنل/جستجو/پارامتر/پایان کار؛ `/app [tool-id]`)، app id عمومی `app9169014267`
+- گیت‌وی Telegram Serverless: **ریویژن ۲۷** زنده (عضویت اجباری در همه مسیرها ازجمله inline؛ اتصال دوطرفه مینی‌اپ: `/start tool_<id>`، `web_app_data`، دکمه‌های `?tool=<id>` در پنل/جستجو/پارامتر/پایان کار؛ `/app [tool-id]`)، app id عمومی `app9169014267`
 - موتور ورکر: **۱۱۳** ابزار (`worker-pack1/`)، ابزار فوری گیت‌وی: **۲۲۹** (`tgcloud/lib/instant.js`)
 - پوشش کاتالوگ Jellykit ‏(۵۵۲ ابزار): **۵۱۳ پیاده‌شده**، ۱۵ مینی‌اپ (فاز ۲)،
   ۱۳ حذف‌شده با دلیل، ۱۱ محلیِ امن (فقط راهنما)، **۰ در انتظار**.
@@ -262,3 +262,37 @@ ps aux | grep "[r]unner.py"; bash worker/ensure-worker.sh
   migrate-status db_changes [] ; webhook in_sync true, pending 0.
 - Note: sendData only reaches bot from reply-keyboard WebApp button;
   inline/menu WebApp opens use ?tool= deep links + /start tool_<id>.
+
+## Mini App access gate + per-account database (2026-12-19)
+- Owner: close access from outside the Mini App to the bot; every Mini App
+  user has their own database/account matching their Telegram account.
+- Gate in miniapp/app.js: requires Telegram WebApp initData (non-empty) with
+  initDataUnsafe.user.id > 0. Otherwise only fa/en locked screen
+  («از داخل ربات بازش کن») + https://t.me/AnjaminoToolsBot button renders;
+  sidebar/topbar/footer cleared, palette/route guarded, catalog.json NOT
+  fetched. ?dev=1 honored ONLY on localhost/127.0.0.1/::1 (dev account);
+  production ?dev=1 stays locked. Pre-paint in index.html resolves the user
+  id from tgWebAppData hash and reads only that account's theme/language.
+- Per-account local DB namespace anjamino:<telegramUserId>:* — account
+  record, favorites, recent, history, settings, lang, recent-files, handoff
+  (session). Legacy anjamino-* keys migrate ONCE into the first authorized
+  account (missing keys only), then legacy keys are deleted so a second
+  account on the same device cannot inherit them. Erase/local-bytes touch
+  only the current account namespace. Settings account card: Telegram name,
+  @username, ID, separate-data note.
+- Gateway rev27: inline_query now checks mandatory @mamadeve membership like
+  message/callback (was a bypass); /start tool_<id> + web_app_data already
+  ran after the membership gate in message handler. Worker endpoint stays
+  secret-authenticated; no public/external API added. Deployed expected
+  revision 26 -> 27 (app9169014267), migrate-status db_changes [],
+  webhook in_sync true, pending 0.
+- Tests: VM gate/storage suite PASS (outside locked + no fetch, production
+  ?dev=1 locked, forged empty-initData locked, localhost dev authorized,
+  legacy migration, second-account isolation); node --check all miniapp +
+  tgcloud JS PASS; local HTTP 200 all miniapp assets incl. vendor .mjs.
+- HONEST LIMIT: client gate is NOT server authentication. Anyone can forge
+  initData in a modified client; real auth needs a backend endpoint that
+  validates initData HMAC with the bot token (and membership) before serving
+  data/APIs. No such endpoint exists yet; bot-side web_app_data still only
+  arrives via Telegram and is membership-gated.
+- miniapp-dist.zip rebuilt; Cloudflare Pages deploy = parent browser step.

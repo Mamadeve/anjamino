@@ -7,11 +7,24 @@
 <script>
 /* Theme + language boot before paint (blueprint Wave 0) */
 (function(){try{
-  var s=JSON.parse(localStorage.getItem('anjamino-settings')||'{}');
+  /* Per-account pre-paint: resolve the Telegram user id from the launch hash
+     (or localhost ?dev=1) and read only that account's namespace. Outside
+     Telegram nothing account-owned is read; defaults apply to the lock screen. */
+  var id=null;
+  var local=['localhost','127.0.0.1','::1'].indexOf(location.hostname)>=0;
+  if(local&&new URLSearchParams(location.search).get('dev')==='1')id='dev';
+  if(!id){
+    var data=new URLSearchParams(location.hash.slice(1)).get('tgWebAppData');
+    var user=data&&new URLSearchParams(data).get('user');
+    if(user){var u=JSON.parse(user);if(Number(u.id)>0)id=String(u.id);}
+  }
+  var ns=id?'anjamino:'+id+':':null;
+  var s=ns?JSON.parse(localStorage.getItem(ns+'settings')||'{}'):{};
   var theme=s.theme||'system';
   var dark=theme==='dark'||(theme==='system'&&matchMedia('(prefers-color-scheme: dark)').matches);
   document.documentElement.dataset.theme=dark?'dark':'light';
-  var lang=localStorage.getItem('anjamino-lang')||'fa';
+  var lang=(ns&&localStorage.getItem(ns+'lang'))||'fa';
+  if(lang!=='fa'&&lang!=='en')lang='fa';
   document.documentElement.lang=lang;
   document.documentElement.dir=lang==='fa'?'rtl':'ltr';
 }catch(e){}})();

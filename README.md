@@ -7,7 +7,7 @@
 
 - ربات: `@AnjaminoToolsBot`
 - نسخه: **v2.0.0-alpha.3** (فاز ۱ کامل؛ مینی‌اپ موج A — استودیوی عکس — ساخته شد، دیپلوی کلادفلر در قدم بعدی)
-- گیت‌وی تلگرام Serverless: ریویژن ۲۶ (اتصال دوطرفه مینی‌اپ: `/start tool_<id>` ابزار را در ربات باز می‌کند، `web_app_data` نتیجه و handoff را می‌گیرد، دکمه‌های مینی‌اپ در پنل/جستجو/پارامتر/پایان کار با `?tool=<id>` عمیق‌اند)
+- گیت‌وی تلگرام Serverless: ریویژن ۲۷ (عضویت اجباری در همه مسیرها ازجمله inline؛ اتصال دوطرفه مینی‌اپ: `/start tool_<id>` ابزار را در ربات باز می‌کند، `web_app_data` نتیجه و handoff را می‌گیرد، دکمه‌های مینی‌اپ در پنل/جستجو/پارامتر/پایان کار با `?tool=<id>` عمیق‌اند)
 - ابزار فوری داخل گیت‌وی: ۲۲۹
 - موتور ورکر: ۱۱۳
 - پوشش کاتالوگ ۵۵۲ ابزاری: ۵۱۳ پیاده‌شده، ۱۵ مینی‌اپ، ۱۳ حذف‌شده،
@@ -102,14 +102,14 @@ for f in tgcloud/schema.js tgcloud/lib/*.js tgcloud/handlers/*.js tgcloud/endpoi
 independent brand and architecture. Send a file, photo, PDF, video, audio,
 text, or link; the bot detects its type and offers the relevant tools.
 
-v1.4 ships a Telegram Serverless gateway (revision 26, two-way Mini App bridge (/start tool_<id>, web_app_data result/handoff, ?tool= deep-link buttons), dynamic reply keyboard, smart defaults, next-step suggestions) with 229 instant
+v1.4 ships a Telegram Serverless gateway (revision 27, mandatory membership on every path incl. inline, two-way Mini App bridge (/start tool_<id>, web_app_data result/handoff, ?tool= deep-link buttons), dynamic reply keyboard, smart defaults, next-step suggestions) with 229 instant
 tools, a VM worker with 113 processing engines (image, PDF, media, data,
 business documents), Persian/Jalali infrastructure, mandatory channel
 membership, job queue with progress and cancel, favorites, history, search,
 and inline mode. Coverage of the 552-tool catalog: 513 implemented,
 15 Mini App (Phase 2), 13 excluded, 11 secure local-only, 0 pending —
 see `docs/COVERAGE.md`. Phase 2 Mini App is live at https://anjamino.pages.dev/ (Cloudflare Pages), built in `miniapp/` (static, catalog-driven from
-COVERAGE.md, fa/en RTL, 419/552 tool ids on-phone (image 88, PDF 63, instant text/dev/data/design/utilities 256 mapped from the bot engines); live on Cloudflare Pages, WebApp deep links + /start tool_<id> + web_app_data in bot rev26, continue-in-bot + handoff deep links in Mini App).
+COVERAGE.md, fa/en RTL, 419/552 tool ids on-phone (image 88, PDF 63, instant text/dev/data/design/utilities 256 mapped from the bot engines); live on Cloudflare Pages, WebApp deep links + /start tool_<id> + web_app_data in bot rev27, continue-in-bot + handoff deep links in Mini App). Access is closed outside Telegram: without WebApp initData carrying a user, only a fa/en locked screen with a bot button renders (catalog not fetched; ?dev=1 works on localhost only). Each Telegram account gets its own local database namespace anjamino:<telegramUserId>:* (account, favorites, recent, history, settings, language, recent-files); legacy un-namespaced keys migrate once into the first authorized account and are removed. Settings shows the Telegram account card (name, username, ID). Honest limit: this client gate is not server authentication until a backend validates initData HMAC with the bot token.
 It rebuilds jellykit.site/tools faithfully as the bot's Mini App:
 Persian/English, on-phone processing, one shared catalog manifest mapping
 bot buttons and Mini App tools. Session continuation: docs/SESSION-HANDOFF.md.

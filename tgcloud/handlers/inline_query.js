@@ -1,7 +1,24 @@
 import { api } from 'sdk';
 import { runTextTool } from '../lib/tools.js';
+import { CHANNEL, isMember } from '../lib/membership.js';
 
 export default async function (query) {
+  // Inline mode is bot access outside the Mini App: same mandatory
+  // channel membership as messages/callbacks, no bypass.
+  if (!(await isMember(query.from.id))) {
+    return api.answerInlineQuery({
+      inline_query_id: query.id,
+      results: [{
+        type: 'article', id: 'join', title: 'اول عضو کانال شو 📣',
+        description: `برای استفاده از انجامینو عضو ${CHANNEL} شو و بعد توی ربات شروع کن`,
+        input_message_content: {
+          message_text: `🧰 انجامینو — اول عضو ${CHANNEL} شو، بعد از ربات استفاده کن.`,
+        },
+      }],
+      cache_time: 0,
+      is_personal: true,
+    });
+  }
   const text = (query.query || '').trim();
   if (!text) {
     return api.answerInlineQuery({
