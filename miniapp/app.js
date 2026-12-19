@@ -411,7 +411,7 @@ const store = {
 let settings = Object.assign(
   { theme: 'system', recentFiles: true, sidebar: true },
   store.get('settings', {}));
-delete settings.style; /* legacy style toggle removed: one unified UI */
+delete settings.style; /* legacy liquid-glass style key: classic UI only */
 let favs = store.get('favorites', []);
 let recents = store.get('recent', store.get('history', []));
 let catalog = { tools: [] };
@@ -425,7 +425,7 @@ function applyTheme() {
     (settings.theme === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
   if (tg && tg.setHeaderColor) {
-    try { tg.setHeaderColor(dark ? '#0b1026' : '#dfe9ff'); } catch {}
+    try { tg.setHeaderColor(dark ? '#1e1d1b' : '#fdfcf9'); } catch {}
   }
 }
 function saveSettings() { store.set('settings', settings); applyTheme(); }
@@ -1221,7 +1221,7 @@ function renderClientFallback(tool, body) {
     : tool.surface === 'secure-local' ? t().secureNote : t().soon}</p>
     <p style="color:var(--ink-3);font-weight:650">${t().continueBotHint}</p>`;
 }
-/* Async studio render: load the tool's primary studio (glass skeleton is
+/* Async studio render: load the tool's primary studio (skeleton is
    already in the shell), fall back to its other memberships if a load
    fails or render() declines, then to the client fallbacks. A sequence
    token + isConnected check drops results for pages already left. */

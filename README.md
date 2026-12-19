@@ -129,11 +129,8 @@ fa RTL / en LTR.
 
 Copy-exact wave 4 (2026-12-19): bespoke jellykit-anatomy studios for Text 61 + Developer 91 (textdev-studio.js), Data 25 + Design 33 (datadesign-studio.js), remaining Utilities 65 (utilities-studio.js; Utilities 79/79 bespoke with earlier 14). All fa/en, on-device, wired before copy/instant routing; audits fa+en render all 275 ids. Deploy zip rebuilt; Cloudflare upload is a separate browser step.
 
-## Liquid Glass
-مینی‌اپ یک UI یکپارچه دارد و ماده شیشه‌ای آیفون داخل همان UI ادغام شده؛ سوئیچر سبک جداگانه‌ای وجود ندارد. فقط تم روشن/تیره/سیستم قابل انتخاب است.
+## Classic UI (Liquid Glass removed, 2026-12-19)
 
-Liquid Glass v4 (2026-12-19): authentic iOS 26 material ported from the
-@vepando/liquid-glass-react physical model into vanilla `miniapp/glass.js`
-(squircle bezel, Snell n=1.5 displacement map, specular rim, tint mask,
-dispersion) on the original Jellykit layout/paper — no wallpaper overload.
-Blink gets true refraction; other engines get frosted tint+specular.
+مینی‌اپ فقط UI کلاسیک Jellykit را دارد؛ Liquid Glass و سوئیچر سبک
+کاملاً حذف شدند. فقط تم روشن/تیره/سیستم قابل انتخاب است. پیش‌فرض
+فارسی، منوی موبایل در فارسی از راست، اصلاح‌های موبایل و سوییچ RTL حفظ شدند.

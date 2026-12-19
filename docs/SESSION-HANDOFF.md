@@ -451,3 +451,11 @@ ps aux | grep "[r]unner.py"; bash worker/ensure-worker.sh
 
 ## Unified UI — style toggle removed (2026-12-19)
 - Owner: remove separate Liquid Glass entirely. No style switcher in sidebar/topbar/settings; `settings.style`/`data-theme-style` removed (legacy key deleted on load). Glass material integrated into the single UI; light/dark/system remains. miniapp-dist.zip rebuilt; Cloudflare deploy = parent step.
+
+## Correction — Liquid Glass removed, classic kept (2026-12-19)
+- Owner clarified: Liquid Glass itself was to be removed and the classic
+  Jellykit UI kept (previous step kept glass, removed only its toggle).
+- Removed miniapp/glass.js + script tag, all liquid material/styles;
+  classic styles restored. No style toggle. Kept: fa default, drawer
+  right in fa, mobile 360/390/430 fixes, RTL switch (direction:ltr),
+  lazy studios + compact catalog. Cloudflare deploy = parent step.
