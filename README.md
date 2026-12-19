@@ -130,7 +130,7 @@ fa RTL / en LTR.
 Copy-exact wave 4 (2026-12-19): bespoke jellykit-anatomy studios for Text 61 + Developer 91 (textdev-studio.js), Data 25 + Design 33 (datadesign-studio.js), remaining Utilities 65 (utilities-studio.js; Utilities 79/79 bespoke with earlier 14). All fa/en, on-device, wired before copy/instant routing; audits fa+en render all 275 ids. Deploy zip rebuilt; Cloudflare upload is a separate browser step.
 
 ## Liquid Glass
-سبک پیش‌فرض مینی‌اپ لیکویید گلس آیفون است؛ از منوی کناری، نوار بالا یا تنظیمات می‌شود به سبک کلاسیک برگشت. انتخاب هر کاربر جدا ذخیره می‌شود.
+مینی‌اپ یک UI یکپارچه دارد و ماده شیشه‌ای آیفون داخل همان UI ادغام شده؛ سوئیچر سبک جداگانه‌ای وجود ندارد. فقط تم روشن/تیره/سیستم قابل انتخاب است.
 
 Liquid Glass v4 (2026-12-19): authentic iOS 26 material ported from the
 @vepando/liquid-glass-react physical model into vanilla `miniapp/glass.js`

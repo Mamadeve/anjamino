@@ -448,3 +448,6 @@ ps aux | grep "[r]unner.py"; bash worker/ensure-worker.sh
   26 files 2.03MB. Cloudflare deploy = parent browser step; live phone
   visual verdict pending.
 - Default language Persian on first load (2026-12-19): app.js no longer derives 'en' from Telegram language_code; saved per-account choice still wins. Mobile drawer explicitly anchored right in fa/RTL, left in en/LTR.
+
+## Unified UI — style toggle removed (2026-12-19)
+- Owner: remove separate Liquid Glass entirely. No style switcher in sidebar/topbar/settings; `settings.style`/`data-theme-style` removed (legacy key deleted on load). Glass material integrated into the single UI; light/dark/system remains. miniapp-dist.zip rebuilt; Cloudflare deploy = parent step.

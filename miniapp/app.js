@@ -276,7 +276,7 @@ const I18N = {
     excludedNote: 'این ابزار به سخت‌افزار یا اجرای کد نیاز داره و در انجامینو ارائه نمی‌شه.',
     secureNote: 'برای امنیت، این کار فقط روی دستگاه خودت انجام می‌شه و رازش از چت رد نمی‌شه.',
     setTitle: 'تنظیمات', setSub: 'همه‌چیز فقط توی همین مرورگر ذخیره می‌شه؛ چیزی همگام یا ارسال نمی‌شه.',
-    theme: 'تم', themeD: 'ظاهر انجامینو رو انتخاب کن.', light: 'روشن', dark: 'تیره', system: 'سیستم', style: 'سبک طراحی', styleD: 'شیشه‌ای آیفون یا کلاسیک انجامینو.', liquid: 'لیکویید گلس', jelly: 'کلاسیک',
+    theme: 'تم', themeD: 'ظاهر انجامینو رو انتخاب کن.', light: 'روشن', dark: 'تیره', system: 'سیستم',
     recentFiles: 'فایل‌های اخیر', recentFilesD: 'نام و اندازه فایل‌های اخیر رو نگه دار.',
     sidebar: 'نوار کناری', sidebarD: 'باز یا جمع‌شده به شکل آیکون.', expanded: 'باز',
     clearHistory: 'پاک‌کردن تاریخچه ابزارها', localData: 'داده محلی',
@@ -329,7 +329,7 @@ const I18N = {
     excludedNote: 'This tool needs device hardware or code execution and is not offered in Anjamino.',
     secureNote: 'For safety this runs only on your own device; secrets never pass through chat.',
     setTitle: 'Settings', setSub: 'Everything here is stored in this browser only. Nothing is synced or sent anywhere.',
-    theme: 'Theme', themeD: 'Choose how Anjamino looks.', light: 'Light', dark: 'Dark', system: 'System', style: 'Design style', styleD: 'iOS Liquid Glass or classic Anjamino.', liquid: 'Liquid Glass', jelly: 'Classic',
+    theme: 'Theme', themeD: 'Choose how Anjamino looks.', light: 'Light', dark: 'Dark', system: 'System',
     recentFiles: 'Recent files', recentFilesD: 'Keep names and sizes of recent files.',
     sidebar: 'Sidebar', sidebarD: 'Expanded or collapsed to icons.', expanded: 'Expanded',
     clearHistory: 'Clear tool history', localData: 'Local data',
@@ -409,8 +409,9 @@ const store = {
   },
 };
 let settings = Object.assign(
-  { theme: 'system', style: 'liquid', recentFiles: true, sidebar: true },
+  { theme: 'system', recentFiles: true, sidebar: true },
   store.get('settings', {}));
+delete settings.style; /* legacy style toggle removed: one unified UI */
 let favs = store.get('favorites', []);
 let recents = store.get('recent', store.get('history', []));
 let catalog = { tools: [] };
@@ -423,11 +424,8 @@ function applyTheme() {
   const dark = settings.theme === 'dark' ||
     (settings.theme === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-  document.documentElement.dataset.themeStyle =
-    settings.style === 'jelly' ? 'jelly' : 'liquid';
   if (tg && tg.setHeaderColor) {
-    try { tg.setHeaderColor(settings.style === 'jelly'
-      ? (dark ? '#1e1d1b' : '#fdfcf9') : (dark ? '#0b1026' : '#dfe9ff')); } catch {}
+    try { tg.setHeaderColor(dark ? '#0b1026' : '#dfe9ff'); } catch {}
   }
 }
 function saveSettings() { store.set('settings', settings); applyTheme(); }
@@ -623,7 +621,6 @@ function renderSidebar() {
     <div class="sb-head">${t().tools}</div>
     <nav class="sb-nav">${catRows}</nav>
     <div class="sb-bottom">
-      <button class="sb-link" id="sbStyle">🫧<span class="sb-label">${settings.style === 'jelly' ? t().liquid : t().jelly}</span></button>
       <button class="sb-cta" id="sbCoffee">${t().coffee}</button>
       <button class="sb-link${active('settings')}" data-nav="#/settings">⚙️<span class="sb-label">${t().settings}</span></button>
     </div>`;
@@ -654,10 +651,6 @@ function renderSidebar() {
   $('sbCollapse').onclick = () => {
     settings.sidebar = !settings.sidebar; saveSettings(); renderSidebar();
   };
-  $('sbStyle').onclick = () => {
-    settings.style = settings.style === 'jelly' ? 'liquid' : 'jelly';
-    saveSettings(); renderAll();
-  };
   $('sbCoffee').onclick = () => {
     if (tg && tg.openTelegramLink) tg.openTelegramLink('https://t.me/mamadeve');
     else window.open('https://t.me/mamadeve', '_blank');
@@ -685,7 +678,6 @@ function renderTopbar() {
     <div class="tb-right">
       <button class="langbtn" id="langToggle">${lang === 'fa' ? 'EN' : 'فا'}</button>
       <span class="local-pill">${t().local}</span>
-      <button class="iconbtn" id="styleToggle" aria-label="design style" title="${t().style}">🫧</button>
       <button class="iconbtn" id="themeToggle" aria-label="theme">${
         document.documentElement.dataset.theme === 'dark' ? '☀️' : '🌙'}</button>
       <button class="iconbtn" id="gearBtn" aria-label="settings">⚙️</button>
@@ -697,10 +689,6 @@ function renderTopbar() {
     document.documentElement.lang = lang;
     document.documentElement.dir = t().dir;
     renderAll();
-  };
-  $('styleToggle').onclick = () => {
-    settings.style = settings.style === 'jelly' ? 'liquid' : 'jelly';
-    saveSettings(); renderAll();
   };
   $('themeToggle').onclick = () => {
     settings.theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
@@ -1377,11 +1365,6 @@ function viewSettings() {
         ${themeCard('dark', t().dark, 'linear-gradient(135deg,#1e1d1b 55%,#8ea2ff)')}
         ${themeCard('system', t().system, 'linear-gradient(90deg,#fdfcf9 50%,#1e1d1b 50%)')}
       </div></div>
-    <div class="setrow"><div class="grow"><h3>${t().style}</h3><p>${t().styleD}</p></div>
-      <div class="themecards">
-        <button class="themecard ${settings.style !== 'jelly' ? 'on' : ''}" data-style="liquid"><div class="sw" style="background:linear-gradient(135deg,rgba(255,255,255,.75),rgba(140,190,255,.45) 55%,rgba(255,170,220,.5))"></div>${t().liquid}</button>
-        <button class="themecard ${settings.style === 'jelly' ? 'on' : ''}" data-style="jelly"><div class="sw" style="background:linear-gradient(135deg,#fdfcf9 55%,#f6dc84)"></div>${t().jelly}</button>
-      </div></div>
     <div class="setrow"><div class="grow"><h3>${t().recentFiles}</h3><p>${t().recentFilesD}</p></div>
       <label class="switch"><input type="checkbox" id="setRecent" ${settings.recentFiles ? 'checked' : ''}><i></i></label></div>
     <div class="setrow"><div class="grow"><h3>${t().sidebar}</h3><p>${t().sidebarD}</p></div>
@@ -1393,9 +1376,6 @@ function viewSettings() {
       <button class="dangerbtn" id="eraseAll">${t().erase}</button></div>
     <div class="setrow"><div class="grow"><h3>${t().support}</h3><p>${t().tag}</p></div>
       <button class="sb-cta" id="setCoffee" style="margin:0">${t().coffee}</button></div>`;
-  $('view').querySelectorAll('[data-style]').forEach((b) => {
-    b.onclick = () => { settings.style = b.dataset.style; saveSettings(); renderAll(); };
-  });
   $('view').querySelectorAll('[data-theme]').forEach((b) => {
     b.onclick = () => { settings.theme = b.dataset.theme; saveSettings(); renderAll(); };
   });

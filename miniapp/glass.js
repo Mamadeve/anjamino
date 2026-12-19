@@ -200,7 +200,7 @@ function radiusOf(el){
   return Math.min(r,44);
 }
 function apply(el,isCard){
-  if(!el||root.dataset.themeStyle!=="liquid")return;
+  if(!el)return;
   var b=el.getBoundingClientRect();
   if(b.width<24||b.height<24)return;
   var prev=applied.get(el);
@@ -232,7 +232,6 @@ function clearAll(){
   applied=new WeakMap();cardCount=0;
 }
 function scan(){
-  if(root.dataset.themeStyle!=="liquid")return;
   document.querySelectorAll(SHELL).forEach(function(e){apply(e,false);});
   document.querySelectorAll(CARDS).forEach(function(e){
     if(!applied.has(e))io.observe(e);
@@ -249,9 +248,6 @@ function schedule(){clearTimeout(pending);pending=setTimeout(scan,120);}
 new MutationObserver(schedule).observe(
   document.getElementById("view")||document.body,
   {childList:true,subtree:false});
-new MutationObserver(function(){
-  if(root.dataset.themeStyle!=="liquid")clearAll();else schedule();
-}).observe(root,{attributes:true,attributeFilter:["data-theme-style"]});
 
 /* touch-reactive specular: highlight follows the pointer (rAF) */
 var raf=0,lastEv=null;
