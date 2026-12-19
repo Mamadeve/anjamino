@@ -378,3 +378,8 @@ ps aux | grep "[r]unner.py"; bash worker/ensure-worker.sh
 - Next: continue category by category until 552 covered, commit per wave.
 - Wave 2: copied jk anatomy (top bar/tip/workspace/right related panel/status bar) now wraps EVERY tool page (all 12 categories, 552 tools); image editor + copy-studio keep full editor layout. Engines: image 100, pdf 63, instant 256 mapped, copy-studio 11; remaining worker/excluded/secure-local show honest bot route inside copied UI.
 - Wave 3 (2026-12-19): media-studio.js 40/40 Media on-device (WebAudio WAV, canvas waveform/spectrogram, video captureStream/MediaRecorder webm, GIF89a LZW encoder, recorders); files-studio.js 32/32 Files+Privacy&Security (zip writer/reader, magic/hex/duplicates, WebCrypto AES-GCM, TOTP, SSH/RSA keys local); bespoke-studio.js 53 Utilities/Business/Social bespoke (timers/stopwatch/pomodoro/world-clock/QR scan/barcodes, 8 document builders + 14 calculators, social canvas editor all platform sizes). Wired in index/app as editors, badge phone. Commits 9777b4e, bb24a5b, 07e7f3f. Deploy zip = parent browser step; live visual check by Mohammad pending.
+
+## Gateway rev29 catalog fix (2026-12-19)
+- Worker claim failed: lib/catalog in manifest list but source never uploaded, and runner load_sources() omitted it (lib/ui imports it).
+- Fix: deployed lib/catalog source (expected rev28 -> rev29, migrate empty, webhook in sync) + runner modules now [schema, lib/catalog, lib/ui, endpoints/worker]; worker restarted, claim polls clean (empty queue).
+- Lesson: new gateway module must be in changed_sources AND runner load_sources if ui/worker chain imports it.

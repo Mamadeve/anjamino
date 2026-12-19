@@ -40,7 +40,7 @@ SOURCES_MTIME = None
 def load_sources():
     global SOURCES, SOURCES_MTIME
     root = ROOT / "tgcloud"
-    modules = ["schema", "lib/ui", "endpoints/worker"]
+    modules = ["schema", "lib/catalog", "lib/ui", "endpoints/worker"]
     mtimes = {m: (root / f"{m}.js").stat().st_mtime for m in modules}
     if SOURCES is None or mtimes != SOURCES_MTIME:
         SOURCES = {m: (root / f"{m}.js").read_text(encoding="utf-8") for m in modules}

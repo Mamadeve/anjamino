@@ -102,7 +102,7 @@ for f in tgcloud/schema.js tgcloud/lib/*.js tgcloud/handlers/*.js tgcloud/endpoi
 independent brand and architecture. Send a file, photo, PDF, video, audio,
 text, or link; the bot detects its type and offers the relevant tools.
 
-v1.4 ships a Telegram Serverless gateway (revision 28, mandatory membership on every path incl. inline, two-way Mini App bridge (/start tool_<id>, web_app_data result/handoff, ?tool= deep-link buttons), dynamic reply keyboard, smart defaults, next-step suggestions) with 229 instant
+v1.4 ships a Telegram Serverless gateway (revision 29, mandatory membership on every path incl. inline, two-way Mini App bridge (/start tool_<id>, web_app_data result/handoff, ?tool= deep-link buttons), dynamic reply keyboard, smart defaults, next-step suggestions) with 229 instant
 tools, a VM worker with 113 processing engines (image, PDF, media, data,
 business documents), Persian/Jalali infrastructure, mandatory channel
 membership, job queue with progress and cancel, favorites, history, search,
