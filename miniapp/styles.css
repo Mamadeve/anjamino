@@ -1,5 +1,7 @@
 /* Self-hosted variable fonts (no external font requests, same rendering
-   cross-platform): Vazirmatn v33.003 for Persian, Inter v4.1 for English.
+   cross-platform): Inter v4.1 first so Latin letters/digits always use
+   Inter (even beside Persian); Vazirmatn v33.003 supplies Persian glyphs
+   Inter lacks, via per-glyph fallback.
    Both SIL OFL 1.1; license texts ship in vendor/fonts/. */
 @font-face{font-family:"Vazirmatn";src:url("vendor/fonts/Vazirmatn-Variable.woff2") format("woff2-variations");
 font-weight:100 900;font-style:normal;font-display:swap}
@@ -23,10 +25,8 @@ font-weight:100 900;font-style:italic;font-display:swap}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html{scroll-behavior:smooth}
 body{margin:0;background:var(--paper);color:var(--ink);
-font-family:"Vazirmatn","Inter",system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans Arabic",Tahoma,sans-serif;
-font-size:15px;line-height:1.55}
-html[lang="en"] body{font-family:"Inter","Vazirmatn",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
-font-optical-sizing:auto}
+font-family:"Inter","Vazirmatn",system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans Arabic",Tahoma,sans-serif;
+font-size:15px;line-height:1.55;font-optical-sizing:auto}
 input,textarea,select,button{font-family:inherit}
 @keyframes pop-in{0%{opacity:0;transform:translate(4px,4px)}}
 @keyframes rise-in{0%{opacity:0;transform:translateY(10px)}}

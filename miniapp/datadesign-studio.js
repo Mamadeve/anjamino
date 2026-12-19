@@ -2514,7 +2514,7 @@ function typeScale(body, tool) {
   });
 }
 const FONT_STACKS = [
-  ['Vazirmatn / Inter', "'Vazirmatn','Inter',system-ui,sans-serif"],
+  ['Inter / Vazirmatn', "'Inter','Vazirmatn',system-ui,sans-serif"],
   ['Georgia serif', "Georgia,'Times New Roman',serif"],
   ['System sans', "system-ui,-apple-system,'Segoe UI',sans-serif"],
   ['Rounded', "'Comic Sans MS','Chalkboard SE',system-ui,sans-serif"],
@@ -2591,7 +2591,7 @@ function fontInspector(body, tool) {
       ${range('weight', fa('وزن', 'Weight'), 100, 900, st.weight, 50)}`,
     center: `<div data-view></div>`,
     update(s, refs) {
-      const fam = family || "'Vazirmatn','Inter',system-ui,sans-serif";
+      const fam = family || "'Inter','Vazirmatn',system-ui,sans-serif";
       const weights = [100, 300, 400, 500, 700, 900];
       refs.view.innerHTML = `
         <div class="dd-spec"><div style="font-family:${fam};font-size:${s.size}px;

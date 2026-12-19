@@ -1242,17 +1242,17 @@ function socialImage(body,tool,mode){
   g.fillStyle=v.fg;g.textBaseline='middle';
   g.textAlign=v.align==='center'?'center':(L==='fa'?(v.align==='start'?'right':'left'):(v.align==='start'?'left':'right'));
   const tx=v.align==='center'?W/2:v.align==='start'?(L==='fa'?W-pad:pad):(L==='fa'?pad:W-pad);
-  g.font=`800 ${fs}px Vazirmatn, Inter, system-ui, sans-serif`;
+  g.font=`800 ${fs}px Inter, Vazirmatn, system-ui, sans-serif`;
   const headLines=wrapText(g,v.head,W-pad*2);
-  g.font=`500 ${Math.max(18,fs*0.42)}px Vazirmatn, Inter, system-ui, sans-serif`;
+  g.font=`500 ${Math.max(18,fs*0.42)}px Inter, Vazirmatn, system-ui, sans-serif`;
   const subLines=wrapText(g,v.sub,W-pad*2);
   const blockH=headLines.length*fs*1.25+subLines.length*fs*0.55;
   let y=v.pos==='top'?pad+blockH/2:v.pos==='bottom'?H-pad-blockH/2:H/2;
   y-=blockH/2;
   g.shadowColor='rgba(0,0,0,.35)';g.shadowBlur=img?18:0;g.shadowOffsetY=2;
-  g.font=`800 ${fs}px Vazirmatn, Inter, system-ui, sans-serif`;
+  g.font=`800 ${fs}px Inter, Vazirmatn, system-ui, sans-serif`;
   headLines.forEach(l=>{y+=fs*0.625;g.fillText(l,tx,y);y+=fs*0.625;});
-  g.font=`500 ${Math.max(18,fs*0.42)}px Vazirmatn, Inter, system-ui, sans-serif`;
+  g.font=`500 ${Math.max(18,fs*0.42)}px Inter, Vazirmatn, system-ui, sans-serif`;
   subLines.forEach(l=>{y+=fs*0.275;g.fillText(l,tx,y);y+=fs*0.275;});
   g.shadowBlur=0;
   $(body,'[data-dims]').textContent=W+'×'+H;
@@ -1322,7 +1322,7 @@ function profilePicture(body,tool){
   else{const initials=String(v.name||'A').trim().split(/\s+/).slice(0,2)
     .map(x=>x[0]).join('').toUpperCase()||'A';
    g.fillStyle='#fff';g.textAlign='center';g.textBaseline='middle';
-   g.font=`800 ${S*0.38}px Vazirmatn, Inter, system-ui, sans-serif`;
+   g.font=`800 ${S*0.38}px Inter, Vazirmatn, system-ui, sans-serif`;
    g.fillText(initials,S/2,S/2+S*0.02);}
   g.restore();
   const rw=num(v.ringW);
