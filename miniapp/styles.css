@@ -1280,3 +1280,30 @@ h1,h2,h3,.card strong,.card .desc,.catcard h3,.catcard p,.sb-label,
  .ied-chips{grid-template-columns:repeat(4,minmax(0,1fr))}
  .jk-railbtn{min-width:54px}
 }
+
+/* URGENT mobile shell collapse fix:
+   Liquid Glass sidebar rule (html[data-theme-style=liquid] #sidebar)
+   out-specified the <=860px off-canvas rule and restored
+   position:sticky, so the hidden drawer stayed in the flex row,
+   took min(86vw,320px), and squeezed #mainCol to a narrow column.
+   Force true off-canvas on mobile in BOTH themes. */
+@media(max-width:860px){
+ #shell{width:100%;max-width:100vw}
+ #mainCol{flex:1 1 100%;width:100%;min-width:0;max-width:100vw}
+ #topbar,#view,#foot{width:auto;max-width:100%}
+ #view{margin-inline:0}
+ html[data-theme-style] #sidebar,
+ html[data-theme-style="liquid"] #sidebar{
+  position:fixed;inset-inline-start:0;top:0;height:100dvh;
+  width:min(86vw,320px);flex:none;margin:0;z-index:80;
+  transform:translateX(-110%);visibility:hidden;pointer-events:none}
+ [dir=rtl] html[data-theme-style] #sidebar,
+ [dir=rtl] html[data-theme-style="liquid"] #sidebar{transform:translateX(110%)}
+ html[data-theme-style] #sidebar.open,
+ html[data-theme-style="liquid"] #sidebar.open,
+ [dir=rtl] html[data-theme-style] #sidebar.open{
+  transform:none;visibility:visible;pointer-events:auto}
+ .hero2,.udrop,.pillrow,.chips{width:100%;max-width:100%}
+ .udrop{margin-inline:0}
+ .pillrow,.chips,.fmt-chips{flex-direction:row;flex-wrap:wrap;justify-content:center}
+}
