@@ -70,10 +70,11 @@ export function keyboard(rows) {
 }
 
 export function toolKeyboard(tools, inputId, handoff = '', selectedCatalog = '') {
-  const firstCatalog = selectedCatalog || tools.map(([id]) => catalogIdForBotTool(id)).find(Boolean);
-  // Continue-in-Mini-App first and full-width: buried at the bottom under
-  // ~16 tool buttons it was effectively invisible (owner report).
-  const rows = [[miniAppButton('🧰 ادامه در مینی‌اپ', firstCatalog || '', handoff)]];
+  // Owner rule: no continue-in-Mini-App section until a tool is chosen.
+  // Once selected, keep it first and full-width so it stays visible.
+  const rows = selectedCatalog
+    ? [[miniAppButton('🧰 ادامه در مینی‌اپ', selectedCatalog, handoff)]]
+    : [];
   for (let i = 0; i < tools.length; i += 2) {
     rows.push(tools.slice(i, i + 2).map(([toolId, title]) => ({
       text: title,

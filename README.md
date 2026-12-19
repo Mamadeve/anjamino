@@ -150,3 +150,4 @@ Copy-exact wave 4 (2026-12-19): bespoke jellykit-anatomy studios for Text 61 + D
 - Cloudflare Pages `_worker.js` proxies `POST /api/bridge` to `https://app9169014267.tgcloud.ai/api/bridge` (initData Authorization forwarded, validated server-side).
 
 - Mini App takeover (gateway rev41): once phone processing starts, the bot cancels its active job for that input, deletes the progress/panel window, and leaves one short notice that the job is being done in the Mini App.
+- Continue-in-Mini-App visibility (gateway rev44): the continue button appears only after a tool is selected; unselected file/text panels show tool choices without that section.

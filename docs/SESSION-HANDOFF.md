@@ -535,3 +535,7 @@ ps aux | grep "[r]unner.py"; bash worker/ensure-worker.sh
 - Menus: 12 catalog categories with counts, paginated tool buttons (12/page, recent:<id>), cleaner welcome/tools.
 - Search: searchCatalog over all 552 FA/EN aliases.
 - Catalog mappings/kinds fixed; dead text tools implemented; callback-once; handoff token hardening; Persian errors.
+
+## Continue button visibility rev44 (2026-12-19)
+- Owner rule: hide «ادامه در مینی‌اپ» until a tool is selected. File/text tool panel and back panel no longer fall back to first tool; selected-tool, param, and done panels keep the button first/full-width. Recovery/continue copy also omits Mini App continuation when no tool is selected.
+- Gateway rev44 live (expected-revision 43), migrate empty, webhook in sync pending 0. Syntax check all gateway JS passed.

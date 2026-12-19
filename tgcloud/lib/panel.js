@@ -174,9 +174,13 @@ export async function sendInputPanel(chatId, userId, input, opts = {}) {
     // recovery card with the same handoff instead of a reply bar that
     // points at a panel which never arrived.
     sent = await sendCard(chatId,
-      '<b>پنل ابزار باز نشد</b> 🧰\n\nتوی مینی‌اپ ادامه بده یا از منوی اصلی شروع کن رفیق.',
-      keyboard([[miniAppButton('🧰 ادامه در مینی‌اپ', catalogId, handoff)],
-        [{ text: '🏠 منوی اصلی', callback_data: 'menu:home' }]])).catch(() => null);
+      catalogId
+        ? '<b>پنل ابزار باز نشد</b> 🧰\n\nتوی مینی‌اپ ادامه بده یا از منوی اصلی شروع کن رفیق.'
+        : '<b>پنل ابزار باز نشد</b> 🧰\n\nاز منوی اصلی دوباره شروع کن رفیق.',
+      keyboard([
+        ...(catalogId ? [[miniAppButton('🧰 ادامه در مینی‌اپ', catalogId, handoff)]] : []),
+        [{ text: '🏠 منوی اصلی', callback_data: 'menu:home' }],
+      ])).catch(() => null);
   }
   if (sent?.message_id && handoff) {
     await updateHandoff(handoff, {
@@ -192,7 +196,7 @@ export async function sendInputPanel(chatId, userId, input, opts = {}) {
 
 export const sendContinuePanel = (chatId, userId, input, opts = {}) =>
   sendInputPanel(chatId, userId, input, {
-    heading: `<b>ادامه بدیم؟</b> 🧰\n\n${KIND_LABEL[input.kind] || 'نتیجه'} آماده‌ست؛ ابزار بعدی رو انتخاب کن، یا توی مینی‌اپ ادامه بده:`,
+    heading: `<b>ادامه بدیم؟</b> 🧰\n\n${KIND_LABEL[input.kind] || 'نتیجه'} آماده‌ست؛ ابزار بعدی رو انتخاب کن${opts.catalogId || opts.preferredBotTool ? '، یا توی مینی‌اپ ادامه بده' : ''}:`,
     ...opts,
   });
 
