@@ -473,3 +473,6 @@ ps aux | grep "[r]unner.py"; bash worker/ensure-worker.sh
 
 ## Cloud-test bug wave (2026-12-19)
 - Fixed: bidi punctuation (bdi isolate), faster fades, sidebar bottom clip, settings width/switch/account, slider fill/RTL/disabled, related merged grid, QR search relevance/icons, footer/EN-search wrap, scroll-top instant, compressor empty compare/broken imgs/aspect-lock pill, QR wifi icon/dropdown/hex/checkbox/caption, word-counter Flesch clamp/empty counts/stat width. Zip rebuilt 26 files; Cloudflare deploy = parent browser step; visual retest pending.
+
+## Glass halo softening (2026-12-19)
+- Owner screenshots: bright specular halo around topbar + drawer too strong, esp. dark. Softened: --lg-rim alphas ~halved (dark ~1/3), specular overlay opacity .45/.28 dark, pointer radial .12, specular map edge/inner/glow coefficients cut + wider falloff, tint-mask edge 25%->55% (rim less clear/bright), borders/inset highlights cut, backdrop brightness boost removed, saturate 165->140. Light glass kept. Zip rebuilt 26 files; deploy = parent browser step; phone visual check pending.

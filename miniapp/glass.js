@@ -120,17 +120,17 @@ function buildMaps(w,h,r){
     var depth=Math.max(0,q.depth), oo=(y*sw+x)*4;
     /* specular: edge line + inner line + inner glow, light-scaled */
     var dot=q.nx*LIGHT.x+q.ny*LIGHT.y;
-    var face=0.3+0.7*Math.pow(Math.max(dot,0),1.6)
-                +0.4*Math.pow(Math.max(-dot,0),1.6);
-    var spec=(Math.exp(-Math.pow(depth/1.2,2))
-             +0.45*Math.exp(-Math.pow((depth-2.6)/1.7,2))
-             +0.32*Math.exp(-depth/(0.6*bezel)))*Math.min(1,face);
+    var face=0.18+0.55*Math.pow(Math.max(dot,0),1.6)
+                +0.16*Math.pow(Math.max(-dot,0),1.6);
+    var spec=(0.5*Math.exp(-Math.pow(depth/1.9,2))
+             +0.2*Math.exp(-Math.pow((depth-3.2)/2.2,2))
+             +0.12*Math.exp(-depth/(0.6*bezel)))*Math.min(1,face);
     sd[oo]=sd[oo+1]=sd[oo+2]=255;
     sd[oo+3]=Math.round(255*Math.min(1,spec));
-    /* tint mask: 25% at edge -> 100% plateau (smoothstep) */
+    /* tint mask: 55% at edge -> 100% plateau (smoothstep); softer rim */
     var tt=Math.min(1,depth/bezel); tt=tt*tt*(3-2*tt);
     td[oo]=td[oo+1]=td[oo+2]=255;
-    td[oo+3]=Math.round(255*(0.25+0.75*tt));
+    td[oo+3]=Math.round(255*(0.55+0.45*tt));
   }
   sctx.putImageData(simg,0,0); tctx.putImageData(timg,0,0);
   return {disp:dc.toDataURL("image/png"),spec:sc.toDataURL("image/png"),
@@ -213,7 +213,7 @@ function apply(el,isCard){
   el.style.setProperty("--glass-tint-img",'url("'+g.tint+'")');
   if(REAL&&g.id){
     var frost=el.matches(SHELL)?"blur(5px)":"blur(1.6px)";
-    el.style.backdropFilter=frost+" url(#"+g.id+") saturate(165%) brightness(1.04)";
+    el.style.backdropFilter=frost+" url(#"+g.id+") saturate(140%)";
     el.style.webkitBackdropFilter="";
   }
   if(isCard&&!prev)cardCount++;
