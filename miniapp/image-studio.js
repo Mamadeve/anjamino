@@ -4,8 +4,8 @@
 (function(){
 const S={fa:{drop:'عکس رو اینجا بنداز یا انتخاب کن',choose:'انتخاب عکس',download:'دانلود نتیجه',quality:'کیفیت',format:'فرمت',width:'عرض',height:'ارتفاع',lock:'قفل نسبت',percent:'درصد',apply:'اعمال',undo:'برگردون',reset:'از اول',before:'قبل',after:'بعد',size:'حجم',dims:'ابعاد',text:'متن',color:'رنگ',bg:'پس‌زمینه',padding:'حاشیه',radius:'گردی گوشه',shadow:'سایه',frame:'قاب',none:'بدون قاب',browser:'مرورگر',phone:'موبایل',mac:'مک',win:'ویندوز',laptop:'لپ‌تاپ',crop:'برش',adjust:'تنظیم',filter:'فیلتر',draw:'نقاشی و متن',rotate:'چرخش',flipH:'برعکس افقی',flipV:'برعکس عمودی',bright:'روشنایی',contrast:'کنتراست',sat:'اشباع',hue:'رنگ‌مایه',blur:'محو',brush:'قلم',addText:'افزودن متن',free:'آزاد',original:'اصلی',batch:'چند فایل انتخاب کن؛ همه با هم انجام می‌شن.',files:'فایل',done:'انجام شد',pick:'اول عکس رو انتخاب کن رفیق.',top:'متن بالا',bottom:'متن پایین',cols:'ستون',rows:'ردیف',gap:'فاصله',vertical:'عمودی',horizontal:'افقی',tolerance:'حساسیت',threshold:'آستانه',amount:'مقدار',copy:'کپی',palette:'رنگ‌های غالب',strip:'حذف متادیتا و دانلود',meta:'اطلاعات عکس',noExif:'EXIF پیدا نشد (یا عکس JPEG نیست).',compare:'برای مقایسه دو عکس انتخاب کن.',social:'اندازه شبکه اجتماعی',placeholder:'ساخت عکس جایگزین',cb:'شبیه‌سازی کوررنگی',effects:'افکت‌ها رو بزن، پیش‌نمایش زنده‌ست.',watermark:'واترمارک متنی تکرارشونده',redact:'روی عکس بکش تا ناحیه پنهان بشه',mode:'حالت',split:'تکه‌تکه کن و زیپ دانلود کن',icons:'آیکون‌ها رو زیپ دانلود کن',letter:'حرف یا ایموجی',ascii:'هنر متنی',base64:'متن Base64 عکس',stitch:'چسباندن اسکرین‌شات‌ها',sprite:'برگه اسپرایت + JSON',gif:'ساخت GIF از چند عکس',viewer:'نمایشگر عکس',remover:'روی ناحیه بکش؛ با رنگ اطراف پر می‌شه (تقریبی)'},
 en:{drop:'Drop an image here or choose one',choose:'Choose image',download:'Download result',quality:'Quality',format:'Format',width:'Width',height:'Height',lock:'Lock aspect',percent:'Percent',apply:'Apply',undo:'Undo',reset:'Reset',before:'Before',after:'After',size:'Size',dims:'Dimensions',text:'Text',color:'Color',bg:'Background',padding:'Padding',radius:'Corner radius',shadow:'Shadow',frame:'Frame',none:'None',browser:'Browser',phone:'Phone',mac:'macOS',win:'Windows',laptop:'Laptop',crop:'Crop',adjust:'Adjust',filter:'Filters',draw:'Draw & text',rotate:'Rotate',flipH:'Flip H',flipV:'Flip V',bright:'Brightness',contrast:'Contrast',sat:'Saturation',hue:'Hue',blur:'Blur',brush:'Brush',addText:'Add text',free:'Free',original:'Original',batch:'Pick multiple files; all processed together.',files:'files',done:'Done',pick:'Pick an image first.',top:'Top text',bottom:'Bottom text',cols:'Columns',rows:'Rows',gap:'Gap',vertical:'Vertical',horizontal:'Horizontal',tolerance:'Tolerance',threshold:'Threshold',amount:'Amount',copy:'Copy',palette:'Dominant colors',strip:'Strip metadata & download',meta:'Image info',noExif:'No EXIF found (or not JPEG).',compare:'Pick two images to compare.',social:'Social size',placeholder:'Generate placeholder',cb:'Color blindness simulation',effects:'Tap an effect; live preview.',watermark:'Tiled text watermark',redact:'Drag on image to hide an area',mode:'Mode',split:'Split into tiles, download ZIP',icons:'Download icons ZIP',letter:'Letter or emoji',ascii:'ASCII art',base64:'Image Base64 text',stitch:'Stitch screenshots',sprite:'Sprite sheet + JSON',gif:'Make GIF from images',viewer:'Image viewer',remover:'Drag over area; filled from surroundings (approx.)'}};
-Object.assign(S.fa,{working:'دارم انجامش می‌دم…',errLoad:'این عکس باز نشد. یه فایل دیگه امتحان کن.',heic:'فرمت HEIC/HEIF توی این مرورگر باز نمی‌شه. اول توی گالری گوشی به JPG تبدیلش کن، بعد بیارش اینجا.',errEncode:'ساخت فایل خروجی نشد؛ فرمت دیگه‌ای (JPG یا WebP) رو امتحان کن.',unsupported:'این فرمت توی مرورگرت پشتیبانی نمی‌شه.',pngNote:'PNG بدون افت کیفیته و اسلایدر کیفیت روش اثری نداره؛ برای حجم کمتر WebP یا JPG رو انتخاب کن.',useWebp:'تبدیل به WebP',bigger:'از اصل بزرگ‌تر شد!',smaller:'کمتر شد',zipAll:'دانلود همه (ZIP)',dlOne:'دانلود'});
-Object.assign(S.en,{working:'Working…',errLoad:'Could not open this image. Try another file.',heic:'HEIC/HEIF cannot be decoded in this browser. Convert it to JPG in your phone gallery first, then bring it here.',errEncode:'Could not encode the output; try another format (JPG or WebP).',unsupported:'That format is not supported in your browser.',pngNote:'PNG is lossless — the quality slider has no effect on it. Pick WebP or JPG for a smaller file.',useWebp:'Switch to WebP',bigger:'bigger than the original!',smaller:'smaller',zipAll:'Download all (ZIP)',dlOne:'Download'});
+Object.assign(S.fa,{working:'دارم انجامش می‌دم…',errLoad:'این عکس باز نشد. یه فایل دیگه امتحان کن.',heic:'فرمت HEIC/HEIF توی این مرورگر باز نمی‌شه. اول توی گالری گوشی به JPG تبدیلش کن، بعد بیارش اینجا.',errEncode:'ساخت فایل خروجی نشد؛ فرمت دیگه‌ای (JPG یا WebP) رو امتحان کن.',unsupported:'این فرمت توی مرورگرت پشتیبانی نمی‌شه.',pngNote:'PNG بدون افت کیفیته و اسلایدر کیفیت روش اثری نداره؛ برای حجم کمتر WebP یا JPG رو انتخاب کن.',useWebp:'تبدیل به WebP',bigger:'از اصل بزرگ‌تر شد!',smaller:'کمتر شد',zipAll:'دانلود همه (ZIP)',dlOne:'دانلود',avifNo:'AVIF توی این مرورگر پشتیبانی نمی‌شه',avifNoShort:'پشتیبانی نمی‌شه',avifFallback:'AVIF توی این مرورگر ساخته نشد؛ به‌جاش WebP ساخته شد.',zoomIn:'بزرگ‌نمایی',zoomOut:'کوچک‌نمایی',zoomFit:'جا دادن عکس توی صفحه',zoomTo:'زوم',close:'بستن',rotL:'چرخش به چپ',rotR:'چرخش به راست'});
+Object.assign(S.en,{working:'Working…',errLoad:'Could not open this image. Try another file.',heic:'HEIC/HEIF cannot be decoded in this browser. Convert it to JPG in your phone gallery first, then bring it here.',errEncode:'Could not encode the output; try another format (JPG or WebP).',unsupported:'That format is not supported in your browser.',pngNote:'PNG is lossless — the quality slider has no effect on it. Pick WebP or JPG for a smaller file.',useWebp:'Switch to WebP',bigger:'bigger than the original!',smaller:'smaller',zipAll:'Download all (ZIP)',dlOne:'Download',avifNo:'AVIF is not supported in this browser',avifNoShort:'not supported',avifFallback:'AVIF could not be encoded in this browser; WebP was made instead.',zoomIn:'Zoom in',zoomOut:'Zoom out',zoomFit:'Fit image to view',zoomTo:'Zoom to',close:'Close',rotL:'Rotate left',rotR:'Rotate right'});
 let L='fa'; const t=()=>S[L];
 const el=(h)=>{const d=document.createElement('div');d.innerHTML=h;return d;};
 const fmt=n=>n<1024?n+' B':n<1048576?(n/1024).toFixed(1)+' KB':(n/1048576).toFixed(2)+' MB';
@@ -17,6 +17,11 @@ const toBlob=(c,type,q)=>new Promise((res,rej)=>{try{c.toBlob(b=>{
   if(!b)rej(new Error(t().errEncode));
   else if(type&&b.type&&b.type!==type)rej(new Error(t().unsupported+' ('+type+')'));
   else res(b);},type,q);}catch(e){rej(new Error(t().errEncode));}});
+let _avifOk=null;
+function canEncodeAvif(){if(_avifOk!==null)return _avifOk;
+ try{const c=document.createElement('canvas');c.width=c.height=2;
+  _avifOk=c.toDataURL('image/avif').startsWith('data:image/avif');}
+ catch(e){_avifOk=false;}return _avifOk;}
 const isHeic=f=>/hei[cf]/i.test((f&&f.type)||'')||/\.(heic|heif)$/i.test((f&&f.name)||'');
 function loadFile(file){return new Promise((res,rej)=>{
  if(!file||!file.size)return rej(new Error(t().errLoad));
@@ -150,18 +155,18 @@ function photoEditor(body,preset,tool,ctx){
   <div class="ied-top">
    <span class="ied-cat-ico">${iedIcon('crop')}</span>
    <span class="ied-titles"><small>${t().iedCat}</small><strong></strong></span>
-   <button type="button" class="ied-star" title="${fa?'محبوب':'Favorite'}">${iedIcon('star')}</button>
+   <button type="button" class="ied-star" title="${fa?'محبوب':'Favorite'}" aria-label="${fa?'محبوب':'Favorite'}">${iedIcon('star')}</button>
    <a class="ied-related" href="#related">${iedIcon('related')}<span>${t().iedRelated}</span></a>
    <span class="ied-spacer"></span>
-   <button type="button" class="ied-iconbtn" data-act="undo" title="${t().undo}">${iedIcon('undo')}</button>
-   <button type="button" class="ied-iconbtn" data-act="redo" title="${t().iedDone==='Done'?'Redo':'دوباره'}">${iedIcon('redo')}</button>
-   <button type="button" class="ied-save" data-act="save">${iedIcon('save')}<span>${t().iedSave}</span></button>
-   <button type="button" class="ied-export" data-act="export">${iedIcon('download')}<span>${t().iedExport}</span></button>
+   <button type="button" class="ied-iconbtn" data-act="undo" title="${t().undo}" aria-label="${t().undo}" disabled>${iedIcon('undo')}</button>
+   <button type="button" class="ied-iconbtn" data-act="redo" title="${t().iedDone==='Done'?'Redo':'دوباره'}" aria-label="${t().iedDone==='Done'?'Redo':'دوباره'}" disabled>${iedIcon('redo')}</button>
+   <button type="button" class="ied-save" data-act="save" disabled aria-disabled="true">${iedIcon('save')}<span>${t().iedSave}</span></button>
+   <button type="button" class="ied-export" data-act="export" disabled aria-disabled="true">${iedIcon('download')}<span>${t().iedExport}</span></button>
    <span class="ied-local">● ${t().iedLocal}</span>
   </div>
-  <div class="ied-tip"><span class="ied-bulb">💡</span><p></p><button type="button" class="ied-tip-x" aria-label="×">×</button></div>
+  <div class="ied-tip"><span class="ied-bulb">💡</span><p></p><button type="button" class="ied-tip-x" aria-label="${t().close}" title="${t().close}">×</button></div>
   <div class="ied-main">
-   <nav class="ied-rail">${RAIL.map(([k,label])=>`<button type="button" data-tool="${k}" title="${label}" aria-label="${label}">${iedIcon(k)}</button>`).join('')}</nav>
+   <nav class="ied-rail">${RAIL.map(([k,label])=>{const name=['rect','circle','arrow','line'].includes(k)?t().iedShapes+': '+label:label;return `<button type="button" data-tool="${k}" title="${name}" aria-label="${name}" disabled aria-disabled="true">${iedIcon(k)}</button>`;}).join('')}</nav>
    <div class="ied-stage">
     <div class="ied-viewport">
      <div class="ied-imgwrap" hidden>
@@ -181,10 +186,10 @@ function photoEditor(body,preset,tool,ctx){
      </div>
     </div>
     <div class="ied-zoom" dir="ltr">
-     <button type="button" data-z="out">−</button>
-     ${[25,50,100,200].map(p=>`<button type="button" data-z="${p/100}">${p}%</button>`).join('')}
-     <button type="button" data-z="in">+</button>
-     <button type="button" data-z="fit" title="Fit">${iedIcon('fit')}</button>
+     <button type="button" data-z="out" disabled aria-disabled="true" title="${t().zoomOut}" aria-label="${t().zoomOut}">−</button>
+     ${[25,50,100,200].map(p=>`<button type="button" data-z="${p/100}" disabled aria-disabled="true" title="${t().zoomTo} ${p}%" aria-label="${t().zoomTo} ${p}%">${p}%</button>`).join('')}
+     <button type="button" data-z="in" disabled aria-disabled="true" title="${t().zoomIn}" aria-label="${t().zoomIn}">+</button>
+     <button type="button" data-z="fit" disabled aria-disabled="true" title="${t().zoomFit}" aria-label="${t().zoomFit}">${iedIcon('fit')}</button>
     </div>
    </div>
    <aside class="ied-panel"></aside>
@@ -235,7 +240,7 @@ function photoEditor(body,preset,tool,ctx){
   if(!work){$('.ied-stat').textContent='● '+t().iedOpen;return;}
   const cw=Math.round(work.width*crop.w),ch=Math.round(work.height*crop.h);
   $('.ied-stat').textContent=`● ${work.width} × ${work.height} → ${cw} × ${ch}`+
-   (fileSize?` · ${fmt(fileSize)}`:'')+` · ${Math.round(zoom*100)}%`;}
+   (fileSize?` · ${fmt(fileSize)}`:'');}
  function fit(){
   if(!work)return;
   const vw=Math.max(200,viewport.clientWidth-48),vh=Math.max(200,viewport.clientHeight-96);
@@ -251,15 +256,19 @@ function photoEditor(body,preset,tool,ctx){
  const snap=()=>({work:clone(work),anno:anno?clone(anno):null});
  function push(){if(!work)return;undoStack.push(snap());if(undoStack.length>20)undoStack.shift();redoStack=[];syncUndo();}
  function restore(s){work=s.work;anno=s.anno||mkCanvas(work.width,work.height);crop={x:0,y:0,w:1,h:1};layout();}
- function syncUndo(){$('[data-act=undo]').disabled=!undoStack.length;$('[data-act=redo]').disabled=!redoStack.length;}
+ function syncUndo(){[['undo',undoStack],['redo',redoStack]].forEach(([a,st])=>{const b=$(`[data-act=${a}]`);
+   b.disabled=!work||!st.length;b.setAttribute('aria-disabled',String(b.disabled));});}
  syncUndo();
  /* Empty state: nothing to edit yet, so rail/panel/zoom/save/export are
     disabled (choose/restore in the empty state stay enabled). */
  function syncEmpty(){const has=!!work;
-  $$('.ied-rail [data-tool],.ied-zoom [data-z]').forEach(b=>b.disabled=!has);
-  panel.querySelectorAll('button,input,select,textarea').forEach(c=>c.disabled=!has);
+  root.dataset.empty=has?'0':'1';panel.setAttribute('aria-disabled',String(!has));
+  const gate=c=>{c.disabled=!has;c.setAttribute('aria-disabled',String(!has));};
+  $$('.ied-rail [data-tool],.ied-zoom [data-z]').forEach(gate);
+  panel.querySelectorAll('button,input,select,textarea').forEach(gate);
   ['save','export'].forEach(a=>{const b=$(`[data-act=${a}]`);
-   if(b){b.disabled=!has;b.title=has?'':t().iedOpen;}});}
+   if(b){gate(b);b.title=has?'':t().iedOpen;}});
+  if(!has)['undo','redo'].forEach(a=>{const b=$(`[data-act=${a}]`);if(b)gate(b);});}
  function transformBoth(fn){push();work=fn(work);if(anno)anno=fn(anno);crop={x:0,y:0,w:1,h:1};layout();}
  /* ----- panels ----- */
  const srow=(label,val,min,max,step,cls)=>`<div class="ied-srow"><span>${label}</span><b>${val}</b></div><input type="range" class="ied-range ${cls}${min<0&&max>0?' range-bipolar':''}" min="${min}" max="${max}" step="${step||1}" value="${val}">`;
@@ -273,8 +282,8 @@ function photoEditor(body,preset,tool,ctx){
    const chips=[['free',t().free],['orig',t().original],['1:1','1:1'],['4:3','4:3'],['3:2','3:2'],['16:9','16:9'],['4:5','4:5'],['9:16','9:16']];
    h=`<h4>${t().iedAspect}</h4><div class="ied-chips">${chips.map(([k,v])=>`<button type="button" data-ar="${k}" class="${(aspectKey===k)?'on':''}">${v}</button>`).join('')}</div>
    <h4>${t().iedRotFlip}</h4><div class="ied-iconrow">
-    <button type="button" data-p="rotL" title="⟲">${iedIcon('rotL')}</button><button type="button" data-p="rotR" title="⟳">${iedIcon('rotR')}</button>
-    <button type="button" data-p="flipV" title="${t().flipV}">${iedIcon('flipV')}</button><button type="button" data-p="flipH" title="${t().flipH}">${iedIcon('flipH')}</button></div>
+    <button type="button" data-p="rotL" title="${t().rotL}" aria-label="${t().rotL}">${iedIcon('rotL')}</button><button type="button" data-p="rotR" title="${t().rotR}" aria-label="${t().rotR}">${iedIcon('rotR')}</button>
+    <button type="button" data-p="flipV" title="${t().flipV}" aria-label="${t().flipV}">${iedIcon('flipV')}</button><button type="button" data-p="flipH" title="${t().flipH}" aria-label="${t().flipH}">${iedIcon('flipH')}</button></div>
    ${srow(t().iedStraighten,straighten,-45,45,.5,'ied-straighten')}
    <h4>${t().iedPerspective}</h4>
    ${srow(t().vertical,perspV,-100,100,1,'ied-pv')}
@@ -303,8 +312,8 @@ function photoEditor(body,preset,tool,ctx){
    <p class="ied-hint">${fa?'روی عکس بکش.':'Drag on the image.'}</p>${exportRow()}`;
   }else if(mode==='select'){
    h=`<h4>${t().iedSelect}</h4><p class="ied-hint">${work?work.width+' × '+work.height+' · '+fmt(fileSize):t().iedOpen}</p>
-   <div class="ied-row"><label>${t().width}<input type="number" class="ied-rw" value="${work?work.width:0}"></label>
-   <label>${t().height}<input type="number" class="ied-rh" value="${work?work.height:0}"></label></div>
+   <div class="ied-row"><label>${t().width}<input type="number" class="ied-rw" min="1" inputmode="numeric" dir="ltr" placeholder="—" value="${work?work.width:''}"></label>
+   <label>${t().height}<input type="number" class="ied-rh" min="1" inputmode="numeric" dir="ltr" placeholder="—" value="${work?work.height:''}"></label></div>
    <div class="ied-actions"><button type="button" class="ied-reset" data-p="change">${t().iedChange}</button>
    <button type="button" class="ied-done" data-p="resize">${t().iedResize}</button></div>${exportRow()}`;
   }else if(mode==='grid'){
@@ -406,7 +415,7 @@ function photoEditor(body,preset,tool,ctx){
   try{const c=compose(1,mode==='crop');
     const b=await toBlob(c,fmtS,q);
     download(b,'anjamino-'+tool.id+'.'+fmtS.split('/')[1].replace('jpeg','jpg'));
-    $('.ied-stat').textContent=`● ${c.width} × ${c.height} · ${fmt(b.size)} · ${Math.round(zoom*100)}%`;
+    $('.ied-stat').textContent=`● ${c.width} × ${c.height} · ${fmt(b.size)}`;
   }catch(e){showErr(e);}}
  function doSave(){
   if(!work){input.click();return;}
@@ -574,7 +583,8 @@ function screenshotStudio(body,framePreset){
 function batchTool(body,mode,fmtPreset){
  let results=[],files=[],urls=[],seq=0;
  const auto=L==='fa'?'خودکار':'Auto';
- const ctl=el(`<div class="panel2">
+ const avifOk=canEncodeAvif();
+ const ctl=el(`<div class="panel2" style="animation:none;opacity:1">
    <!-- Related grid lives in app.js (12 cards); at 5 columns it leaves an
         orphan row. This style is mounted only with this tool and removed
         with it, forcing column counts that divide 12. -->
@@ -582,19 +592,25 @@ function batchTool(body,mode,fmtPreset){
    @media(max-width:900px){#related .grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
    @media(max-width:560px){#related .grid{grid-template-columns:repeat(2,minmax(0,1fr))}}</style>
    <div class="row">
-   <label>${t().format} <select class="fmt"><option value="image/jpeg">JPG</option><option value="image/png">PNG</option><option value="image/webp" ${mode==='compress'?'selected':''}>WebP</option></select></label>
+   <label>${t().format} <select class="fmt"><option value="image/jpeg">JPG</option><option value="image/png">PNG</option><option value="image/webp" ${mode==='compress'?'selected':''}>WebP</option><option value="image/avif" ${avifOk?'':'disabled'}>AVIF${avifOk?'':' ('+t().avifNoShort+')'}</option></select></label>
    <label>${t().width} <input type="number" class="w" min="1" inputmode="numeric" dir="ltr" placeholder="${auto}"></label>
    <label>${t().height} <input type="number" class="h" min="1" inputmode="numeric" dir="ltr" placeholder="${auto}"></label>
    <label style="flex:0 1 auto;min-width:0;flex-direction:row;align-items:center;gap:7px;align-self:center;padding:10px 12px;border:1px solid var(--edge);border-radius:var(--r);background:var(--surface);cursor:pointer;white-space:nowrap"><input type="checkbox" class="lock" checked style="width:18px;height:18px;flex:none;margin:0;accent-color:var(--ink,#2a2723);cursor:pointer"> ${t().lock}</label>
    <label>${t().percent} <input type="number" class="pc" value="100"></label></div>
    ${slider(t().quality,5,100,mode==='compress'?72:90)}
    <p class="meta pngnote" hidden style="display:none;margin:0">${t().pngNote} <button class="secondary usewebp" type="button">${t().useWebp}</button></p>
+   <p class="meta avifnote" hidden style="display:none;margin:0"></p>
    <p class="meta status" hidden style="display:none;margin:0"></p>
-   <div class="compare" hidden style="display:none"><div><span class="blab" style="max-width:calc(100% - 16px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${t().before}</span><img class="bimg" alt="" style="display:block;max-width:100%;height:auto" onerror="this.style.display='none'" onload="this.style.display='block'"></div><div><span class="alab" style="max-width:calc(100% - 16px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${t().after}</span><img class="aimg" alt="" style="display:block;max-width:100%;height:auto" onerror="this.style.display='none'" onload="this.style.display='block'"></div></div>
+   <div class="compare" hidden style="display:none;animation:none;opacity:1"><div><span class="blab" style="max-width:calc(100% - 16px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${t().before}</span><img class="bimg" alt="" style="display:block;max-width:100%;height:auto" onerror="this.style.display='none'" onload="this.style.display='block'"></div><div><span class="alab" style="max-width:calc(100% - 16px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${t().after}</span><img class="aimg" alt="" style="display:block;max-width:100%;height:auto" onerror="this.style.display='none'" onload="this.style.display='block'"></div></div>
    <div class="filelist"></div>
    <button class="primary zipall" type="button" hidden style="display:none">⬇ ${t().zipAll}</button></div>`);
  body.appendChild(ctl);
- if(fmtPreset)ctl.querySelector('.fmt').value=fmtPreset;
+ const avifNote=ctl.querySelector('.avifnote');
+ const showAvifNote=m=>{avifNote.hidden=!m;avifNote.style.display=m?'':'none';avifNote.textContent=m||'';};
+ if(fmtPreset==='image/avif'&&!avifOk){ctl.querySelector('.fmt').value='image/webp';
+   showAvifNote('⚠️ '+t().avifFallback);}
+ else if(fmtPreset)ctl.querySelector('.fmt').value=fmtPreset;
+ else if(mode==='convert'&&!avifOk)showAvifNote('⚠️ '+t().avifNo+' · WebP / JPG / PNG');
  const q=ctl.querySelector('input[type=range]'),status=ctl.querySelector('.status');
  const setStatus=m=>{status.hidden=!m;status.style.display=m?'':'none';status.textContent=m||'';};
  const syncPng=()=>{const png=ctl.querySelector('.fmt').value==='image/png';
@@ -618,11 +634,16 @@ function batchTool(body,mode,fmtPreset){
     if(tw&&th&&!ctl.querySelector('.lock').checked){w=tw;h=th;}
     else if(tw){h*=tw/w;w=tw;}else if(th){w*=th/h;h=th;}
     const c=imgCanvas(img,w,h);
-    const blob=await toBlob(c,fmtS,q.value/100);if(mine!==seq)return;
-    const name=f.name.replace(/\.[^.]+$/,'')+'.'+fmtS.split('/')[1].replace('jpeg','jpg');
+    let blob,actualFmt=fmtS;
+    try{blob=await toBlob(c,fmtS,q.value/100);}
+    catch(e){if(fmtS!=='image/avif')throw e;
+      actualFmt='image/webp';blob=await toBlob(c,actualFmt,q.value/100);
+      ctl.querySelector('.fmt').value='image/webp';showAvifNote('⚠️ '+t().avifFallback);}
+    if(mine!==seq)return;
+    const name=f.name.replace(/\.[^.]+$/,'')+'.'+actualFmt.split('/')[1].replace('jpeg','jpg');
     results.push({name,blob});
     const pct=f.size?Math.round((1-blob.size/f.size)*100):0;
-    const row=el(`<div class="filerow"><img alt="" onerror="this.style.display='none'"><div><strong></strong><small>${img.naturalWidth}×${img.naturalHeight} → ${c.width}×${c.height}<br>${fmt(f.size)} → ${fmt(blob.size)} (${pct>=0?pct+'% '+t().smaller:'⚠️ '+Math.abs(pct)+'% '+t().bigger})</small></div><button class="secondary" type="button">⬇ ${t().dlOne}</button></div>`);
+    const row=el(`<div class="filerow" style="animation:none;opacity:1"><img alt="" onerror="this.style.display='none'"><div><strong></strong><small>${img.naturalWidth}×${img.naturalHeight} → ${c.width}×${c.height}<br>${fmt(f.size)} → ${fmt(blob.size)} (${pct>=0?pct+'% '+t().smaller:'⚠️ '+Math.abs(pct)+'% '+t().bigger})</small></div><button class="secondary" type="button">⬇ ${t().dlOne}</button></div>`);
     const u=URL.createObjectURL(blob);urls.push(u);row.querySelector('img').src=u;
     row.querySelector('strong').textContent=name;
     row.querySelector('button').onclick=()=>{try{download(blob,name);}catch(e){setStatus('⚠️ '+errText(e));}};
@@ -648,7 +669,9 @@ function batchTool(body,mode,fmtPreset){
  ctl.querySelector('.zipall').onclick=async()=>{try{
    download(zipStore(await Promise.all(results.map(async r=>({name:r.name,data:await blobBytes(r.blob)})))),'anjamino-images.zip');
   }catch(e){setStatus('⚠️ '+errText(e));}};
- dropzone(body,true,f=>{files=f;run();},'image/*,.heic,.heif,.avif,.bmp');
+ const dz=dropzone(body,true,f=>{files=f;run();},'image/*,.heic,.heif,.avif,.bmp');
+ dz.style.animation='none';dz.style.opacity='1';
+ const dzIcon=dz.querySelector('.drop-icon');if(dzIcon)dzIcon.style.animation='none';
 }
 /* ---------- Metadata / EXIF ---------- */
 function parseExif(buf){const v=new DataView(buf);if(v.getUint16(0)!==0xFFD8)return null;let o=2;
@@ -970,7 +993,7 @@ function render(tool,body,lang,ctx){
  if(['image-compress','batch-compress','image-optimizer'].includes(id)){batchTool(body,'compress');return true;}
  if(['image-convert','batch-convert'].includes(id)||/^(jpg|png|webp|bmp|gif|avif|heic)-to-/.test(id)){
    const target=(id.split('-to-')[1]||'');
-   const preset={jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',webp:'image/webp'}[target]||null;
+   const preset={jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',webp:'image/webp',avif:'image/avif'}[target]||null;
    batchTool(body,'convert',preset);return true;}
  if(['image-resize','batch-resize'].includes(id)){batchTool(body,'resize');return true;}
  if(id==='image-metadata'||id==='image-dimensions'){metadataTool(body,false);return true;}

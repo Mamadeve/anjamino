@@ -488,3 +488,9 @@ ps aux | grep "[r]unner.py"; bash worker/ensure-worker.sh
 
 ## Settings Telegram profile photo (2026-12-19)
 - Settings account card now uses Telegram WebApp user photo_url (https-only validated, referrerpolicy=no-referrer) as round profile picture; initials avatar (first+last name letters) underneath as fallback when no photo or image fails to load. Guest/anon/dev keep initials. Zip rebuilt 26 files; Cloudflare deploy = parent browser step; phone visual check pending (photo_url only sent when Telegram exposes it).
+
+## Full audit wave (2026-12-19, after mobile search 6f42e7e)
+- audit/render-all.cjs + audit/deep.cjs (jsdom, NODE_PATH): 552/552 fa+en render, 0 crash/empty/dup-id/unnamed; route pass 552/552; clicks no app errors. Limits: stubs, no uploads, no visuals.
+- Fixed cloud samples: AVIF honesty, editor empty/zoom/shapes, resizer ghost, PDF compress/split/viewer + wrapper-unhide bugs (draw stage, text copy/download), media empty/tone/metronome, calculator RTL, compound/loan fa money, pomodoro ring/settings, friendly studio crash messages, screenshot swatch labels.
+- NOT committed here: tgcloud/endpoints/worker.js broadcast work by sibling agent — keep separate.
+- Next: deploy zip, cloud retest sampled tools + phone visual, then continue category sampling.

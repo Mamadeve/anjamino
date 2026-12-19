@@ -1408,6 +1408,6 @@ const RENDER={
 window.FilesStudio={ids:new Set(Object.keys(RENDER)),
  render(tool,body,lang,ctx){L=lang==='en'?'en':'fa';CTX=ctx||null;
   const fn=tool&&RENDER[tool.id];if(!fn)return false;
-  try{fn(body,tool);}catch(e){body.innerHTML=`<p class="jk-err">✕ ${esc(e.message||e)}</p>`;}
+  try{fn(body,tool);}catch(e){body.innerHTML=`<p class="jk-err">✕ ${fa('این ابزار روی این مرورگر باز نشد؛ صفحه رو تازه کن یا توی ربات انجامش بده.','This tool could not open in this browser; refresh, or run it in the bot.')}</p>`;}
   return true;}};
 })();

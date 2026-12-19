@@ -70,24 +70,26 @@ async function stampText(doc,page,text,x,y,px,color,opacity,rotDeg){
 /* ---------- Organizer: thumbnails, drag reorder, ops ---------- */
 async function organizer(body,tool){
  body.innerHTML='';const st=statusEl(body);let bytes=null,fileName='anjamino',pages=[];
- const bar=el(`<div class="panel2" hidden style="display:none">
+ const bar=el(`<div class="panel2">
   <div class="row wrap">
-   <button class="chipbtn" data-op="reverse">${t().reverse}</button>
-   <button class="chipbtn" data-op="odd">${t().odd}</button>
-   <button class="chipbtn" data-op="even">${t().even}</button>
-   <button class="chipbtn" data-op="rotall">⟳ ${t().rotate}</button>
+   <button class="chipbtn" data-op="reverse" disabled>${t().reverse}</button>
+   <button class="chipbtn" data-op="odd" disabled>${t().odd}</button>
+   <button class="chipbtn" data-op="even" disabled>${t().even}</button>
+   <button class="chipbtn" data-op="rotall" disabled>⟳ ${t().rotate}</button>
   </div>
-  <div class="row"><label>${t().range}<input type="text" class="range" placeholder="1-3,5"></label>
-  <button class="secondary extract" type="button">${t().selected}</button></div>
-  <div class="pagegrid"></div>
-  <button class="primary export" type="button">⬇ ${t().export} (${t().pages})</button></div>`);
- body.appendChild(bar);
+  <div class="row"><label>${t().range}<input type="text" class="range" placeholder="1-3,5" disabled></label>
+  <button class="secondary extract" type="button" disabled>${t().selected}</button></div>
+  <div class="pagegrid" hidden style="display:none"></div>
+  <button class="primary export" type="button" disabled hidden style="display:none">⬇ ${t().export} (${t().pages})</button></div>`);
  const grid=bar.querySelector('.pagegrid');
  function draw(){grid.innerHTML='';
   const none=!pages.length;
-  bar.querySelectorAll('[data-op],.extract,.export').forEach(b=>{
+  bar.querySelectorAll('[data-op],.extract,.export,.range').forEach(b=>{
     b.disabled=none;b.style.opacity=none?'.45':'';b.style.cursor=none?'not-allowed':'';});
-  bar.querySelector('.export').textContent='⬇ '+t().export+' ('+faN(pages.length)+' '+t().pages+')';
+  const exp=bar.querySelector('.export');
+  exp.hidden=none;exp.style.display=none?'none':'';
+  grid.hidden=none;grid.style.display=none?'none':'';
+  exp.textContent='⬇ '+t().export+' ('+faN(pages.length)+' '+t().pages+')';
   pages.forEach((p,i)=>{const card=el(`<div class="pagecard${p.sel?' sel':''}" draggable="true">
     <img alt=""><span class="pnum">${faN(p.src+1)}</span>
     <div class="pbtns"><button data-a="rot" title="${t().rotate}" aria-label="${t().rotate}">⟳</button>
@@ -138,8 +140,9 @@ async function organizer(body,tool){
      pages.push({src:i,rot:0,sel:false,thumb:c.toDataURL('image/jpeg',.7)});}
    if(tool.id==='pdf-reverse')pages.reverse();
    if(tool.id==='pdf-extract-odd-even')pages=pages.filter(p=>p.src%2===0);
-   bar.hidden=false;bar.style.display='';draw();st.set(faN(doc.numPages)+' '+t().pages+' · '+fmt(bytes.length));
+   draw();st.set(faN(doc.numPages)+' '+t().pages+' · '+fmt(bytes.length));
   }catch(e){st.err(e);}});
+ draw();body.appendChild(bar);
 }
 /* ---------- Merge / interleave ---------- */
 function mergeTool(body,interleave){body.innerHTML='';const st=statusEl(body);
@@ -155,35 +158,40 @@ function mergeTool(body,interleave){body.innerHTML='';const st=statusEl(body);
   }catch(e){st.err(e);}});}
 /* ---------- Viewer / presentation / screenshot ---------- */
 function viewer(body,tool){body.innerHTML='';const st=statusEl(body);let doc=null,cur=0;
- const stage=el(`<div class="panel2" hidden style="display:none"><div class="stage"><canvas class="pv"></canvas></div>
-  <div class="row wrap"><button class="chipbtn prev" type="button">‹ ${t().prev}</button>
-  <span class="meta info"></span><button class="chipbtn next" type="button">${t().next} ›</button>
-  <button class="secondary shot" type="button">⬇ PNG</button></div></div>`);
- body.appendChild(stage);
- async function show(){const c=await renderPage(doc,cur,tool.id==='pdf-screenshot'?2:1.4);
+ const stage=el(`<div class="panel2"><div class="stage" hidden style="display:none"><canvas class="pv"></canvas></div>
+  <div class="row wrap"><button class="chipbtn prev" type="button" disabled style="opacity:.45;cursor:not-allowed">‹ ${t().prev}</button>
+  <span class="meta info"></span><button class="chipbtn next" type="button" disabled style="opacity:.45;cursor:not-allowed">${t().next} ›</button>
+  <button class="secondary shot" type="button" disabled style="opacity:.45;cursor:not-allowed">⬇ PNG</button></div></div>`);
+ async function show(){if(!doc)return;const c=await renderPage(doc,cur,tool.id==='pdf-screenshot'?2:1.4);
+   const stg=stage.querySelector('.stage');stg.hidden=false;stg.style.display='';
+   const shot=stage.querySelector('.shot');shot.disabled=false;shot.style.opacity='';shot.style.cursor='';
    const pv=stage.querySelector('.pv');pv.width=c.width;pv.height=c.height;
    pv.getContext('2d').drawImage(c,0,0);
    stage.querySelector('.info').textContent=`${t().page} ${faN(cur+1)} / ${faN(doc.numPages)}`;
    [['.prev',cur<=0],['.next',cur>=doc.numPages-1]].forEach(([q,off])=>{
      const b=stage.querySelector(q);b.disabled=off;
      b.style.opacity=off?'.45':'';b.style.cursor=off?'not-allowed':'';});}
- stage.querySelector('.prev').onclick=()=>{if(cur>0){cur--;show();}};
+ stage.querySelector('.prev').onclick=()=>{if(doc&&cur>0){cur--;show();}};
  stage.querySelector('.next').onclick=()=>{if(doc&&cur<doc.numPages-1){cur++;show();}};
- stage.querySelector('.shot').onclick=async()=>{try{
+ stage.querySelector('.shot').onclick=async()=>{if(!doc)return;try{
    download(await canvasBlob(stage.querySelector('.pv'),'image/png'),`anjamino-page-${cur+1}.png`);
   }catch(e){st.err(e);}};
  dropzone(body,{},async files=>{try{st.set(t().working);
    doc=await openJs(new Uint8Array(await files[0].arrayBuffer()));cur=0;
-   stage.hidden=false;stage.style.display='';await show();st.set(faN(doc.numPages)+' '+t().pages);
-  }catch(e){st.err(e);}});}
+   await show();st.set(faN(doc.numPages)+' '+t().pages);
+  }catch(e){st.err(e);}});
+ body.appendChild(stage);}
 /* ---------- Compress / flatten (re-render) ---------- */
 function compressTool(body,flatten){body.innerHTML='';const st=statusEl(body);
- const ctl=el(`<div class="panel2"><label class="ctl"><span>${t().quality} <b>65</b></span>
-  <input type="range" class="q" min="20" max="95" value="65"></label>
-  <label class="ctl"><span>${t().scale} <b>1.4</b></span>
-  <input type="range" class="sc" min="0.7" max="2.4" step="0.1" value="1.4"></label></div>`);
+ const ctl=el(`<div class="panel2"><label class="ctl"><span>${t().quality} <b>${faN(65)}</b></span>
+  <input type="range" class="q" min="20" max="95" value="65" style="--fill:60%;--fill-frac:.6"></label>
+  <label class="ctl"><span>${t().scale} <b>${faN('1.4').replace('.',L==='fa'?'٫':'.')}</b></span>
+  <input type="range" class="sc" min="0.7" max="2.4" step="0.1" value="1.4" style="--fill:41.18%;--fill-frac:.4118"></label></div>`);
  body.appendChild(ctl);
- ctl.querySelectorAll('input').forEach(i=>i.oninput=()=>i.closest('.ctl').querySelector('b').textContent=i.value);
+ const syncRange=i=>{const frac=(+i.value-+i.min)/((+i.max-+i.min)||1);
+  i.style.setProperty('--fill',(frac*100)+'%');i.style.setProperty('--fill-frac',String(frac));
+  i.closest('.ctl').querySelector('b').textContent=faN(i.value).replace('.',L==='fa'?'٫':'.');};
+ ctl.querySelectorAll('input').forEach(i=>{syncRange(i);i.oninput=()=>syncRange(i);});
  dropzone(body,{},async files=>{try{st.set(t().working);
    const bytes=new Uint8Array(await files[0].arrayBuffer());
    const doc=await openJs(bytes);const{PDFDocument}=await pdfLib();const out=await PDFDocument.create();
@@ -267,7 +275,7 @@ function textTool(body,tool){body.innerHTML='';const st=statusEl(body);
      const common=a.filter(x=>setB.has(x)).length;
      const sim=Math.round(200*common/Math.max(1,a.length+b.length));
      result=`${t().similar}: ${faN(sim)}%\n\n${t().onlyA}:\n${a.filter(x=>!setB.has(x)).slice(0,60).join('\n')}\n\n${t().onlyB}:\n${b.filter(x=>!setA.has(x)).slice(0,60).join('\n')}`;
-     out.hidden=false;out.textContent=result;btns.hidden=false;btns.style.display='';st.set(t().done);
+     out.hidden=false;out.textContent=result;const br=btns.querySelector('.row');br.hidden=false;br.style.display='';st.set(t().done);
     }catch(e){st.err(e);}});
    return;}
  dropzone(body,{},async files=>{try{st.set(t().working);
@@ -279,7 +287,7 @@ function textTool(body,tool){body.innerHTML='';const st=statusEl(body);
      const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;');
      result=`<!DOCTYPE html><html lang="${L}" dir="${L==='fa'?'rtl':'ltr'}"><head><meta charset="utf-8"><title>Anjamino</title><style>body{font-family:Tahoma,sans-serif;max-width:760px;margin:32px auto;padding:0 16px;line-height:1.9}section{border-bottom:1px solid #ddd;padding:16px 0;white-space:pre-wrap}</style></head><body>${pages.map(p=>`<section>${esc(p)}</section>`).join('')}</body></html>`;}
    else result=pages.map((p,i)=>`— ${t().page} ${faN(i+1)} —\n${p}`).join('\n\n');
-   out.hidden=false;out.textContent=result;btns.hidden=false;btns.style.display='';st.set(t().done);
+   out.hidden=false;out.textContent=result;const br=btns.querySelector('.row');br.hidden=false;br.style.display='';st.set(t().done);
   }catch(e){st.err(e);}});}
 /* ---------- Stamps: watermark / numbers / header-footer / date / bates ---------- */
 function stampTool(body,tool){body.innerHTML='';const st=statusEl(body);
@@ -401,7 +409,7 @@ function drawTool(body,tool){body.innerHTML='';const st=statusEl(body);
   }catch(e){st.err(e);}};
  dropzone(body,{},async files=>{try{st.set(t().working);
    bytes=new Uint8Array(await files[0].arrayBuffer());
-   docJs=await openJs(bytes);cur=0;stage.hidden=false;stage.style.display='';await show();
+   docJs=await openJs(bytes);cur=0;const sp=stage.querySelector('.panel2');sp.hidden=false;sp.style.display='';await show();
    st.set(faN(docJs.numPages)+' '+t().pages);
   }catch(e){st.err(e);}});}
 /* ---------- Inspect / metadata ---------- */
@@ -437,8 +445,8 @@ function inspectTool(body,tool){body.innerHTML='';const st=statusEl(body);
   }catch(e){st.err(e);}});}
 /* ---------- Text / Markdown to PDF (canvas pages, RTL-safe) ---------- */
 function createTool(body,md){body.innerHTML='';const st=statusEl(body);
- const ctl=el(`<div class="panel2">${md?`<p class="meta">${t().mdHint}</p>`:''}
-  <textarea class="txt" placeholder="${t().text}…"></textarea>
+ const ctl=el(`<div class="panel2"><p class="meta">${md?t().mdHint:(L==='fa'?'متن رو بنویس؛ PDF راست‌چین ساخته می‌شه.':'Write the text; an RTL PDF is generated.')}</p>
+  <label>${t().text}<textarea class="txt" placeholder="${t().text}…" aria-label="${t().text}"></textarea></label>
   <button class="primary go" type="button">⬇ PDF</button></div>`);
  body.appendChild(ctl);
  ctl.querySelector('.go').onclick=async()=>{try{st.set(t().working);
@@ -557,6 +565,6 @@ window.PdfStudio={ids:new Set(ALL),
    else if(LAYOUT.includes(id))layoutTool(body,tool);
    else if(WORKER.includes(id))body.innerHTML=`<p>🔐 ${t().worker}</p>`;
    else if(OFFICE.includes(id))body.innerHTML=`<p>📎 ${t().office}</p>`;
-  }catch(e){body.innerHTML=`<p>${t().err}${e.message}</p>`;}
+  }catch(e){body.innerHTML=`<p class="jk-err">✕ ${L==='fa'?'این ابزار روی این مرورگر باز نشد؛ صفحه رو تازه کن یا توی ربات انجامش بده.':'This tool could not open in this browser; refresh, or run it in the bot.'}</p>`;}
   return true;}};
 })();

@@ -297,8 +297,13 @@ function audioTool(body,tool){
    ['result','⬇',fa('خروجی','Output')]],'main'),
   `<h3>${fa('تنظیمات','Settings')}</h3>${audioControls(id)}
    <button class="jk-btn block primary" data-play>▶ ${fa('پیش‌نمایش','Preview')}</button>
-   <button class="jk-btn block" data-savewav>⬇ WAV</button>
-   <p class="jk-hint">${NOTE_WAV()}</p>`,
+   <button class="jk-btn block" data-savewav>⬇ ${id==='audio-inspector'?'JSON':
+     id==='audio-waveform'||id==='audio-spectrogram'?'PNG':'WAV'}</button>
+   <p class="jk-hint">${id==='audio-inspector'
+     ?fa('خروجی، فایل JSON جزئیات صداست.','Export downloads the audio details as JSON.')
+     :id==='audio-waveform'||id==='audio-spectrogram'
+     ?fa('خروجی، تصویر PNG است.','Export downloads a PNG image.')
+     :NOTE_WAV()}</p>`,
   `<div data-pane="main"><div data-area>${dropHtml(accept,
      id==='audio-joiner'?fa('چند فایل صوتی رو بنداز یا انتخاب کن','Drop several audio files or choose them')
       :id==='extract-audio'?fa('ویدیو رو اینجا بنداز یا انتخاب کن','Drop a video here or choose one')
@@ -317,10 +322,16 @@ function audioTool(body,tool){
     actions (incl. top Save/Export) disabled until a file decodes.
     Settings stay enabled so they can be preset (e.g. joiner gap). */
  function syncEmpty(){const off=!a;
-  $$(body,'.jk-right [data-play],.jk-right [data-savewav],'+
-   '.jk-right [data-png],[data-act=save],[data-act=export]')
-   .forEach(e=>{e.disabled=off;e.style.opacity=off?'.45':'';
-    e.style.cursor=off?'not-allowed':'';});
+  /* View tools (inspector/waveform/spectrogram) have no presettable
+     settings, so their whole settings pane is inert until a file loads;
+     other audio tools keep settings presettable, actions disabled. */
+  $$(body,(isView?'.jk-right button,.jk-right input,.jk-right select,'+
+     '.jk-right textarea,':'.jk-right [data-play],.jk-right [data-savewav],'+
+     '.jk-right [data-png],')+
+   '[data-act=save],[data-act=export],'+
+   '[data-rail="info"],[data-rail="result"]')
+   .forEach(e=>{e.disabled=off;e.setAttribute('aria-disabled',String(off));
+    e.style.opacity=off?'.45':'';e.style.cursor=off?'not-allowed':'';});
   cv.hidden=off;cv.style.display=off?'none':'';
   infoWrap.hidden=off;infoWrap.style.display=off?'none':'';}
  function draw(){if(id==='audio-spectrogram')drawSpectrogram(cv,a);
@@ -334,12 +345,13 @@ function audioTool(body,tool){
    [fa('سکوت','Silence'),s.silPct.toFixed(1)+'%'],['DC offset',s.dc.toFixed(5)],
    [fa('عبور از صفر','Zero crossings'),Math.round(s.zcr)+' /s']];
   $(body,'[data-details]').innerHTML=rows.map(([k,val])=>
-   `<div class="jk-card"><b>${esc(k)}</b><span>${esc(val)}</span></div>`).join('')+
+   `<div class="jk-card"><b>${esc(k)}</b><span dir="auto" style="unicode-bidi:isolate">${esc(val)}</span></div>`).join('')+
    `<button class="jk-btn block" data-copyjson>${fa('کپی JSON','Copy JSON')}</button>`;
   const cj=$(body,'[data-copyjson]');
   if(cj)cj.onclick=()=>copy(JSON.stringify(Object.fromEntries(rows),null,2));
   $(body,'[data-info]').textContent=
-   `${a.name} · ${fmtT(a.dur)} · ${a.sr} Hz · ${a.ch.length} ch · ${fa('پیک','peak')} ${s.peakDb.toFixed(1)} dB`;
+   `${a.name} · \u2066${fmtT(a.dur)}\u2069 · \u2066${a.sr} Hz\u2069 · `+
+   `\u2066${a.ch.length} ch\u2069 · ${fa('پیک','peak')} \u2066${s.peakDb.toFixed(1)} dB\u2069`;
   ui.status(`${a.name} · ${fmtT(a.dur)}`);}
  async function load(files){try{ui.status(fa('در حال خواندن…','Decoding…'));
    if(id==='audio-joiner'){parts=[];
@@ -361,7 +373,7 @@ function audioTool(body,tool){
    if(id==='audio-trimmer'){const e=$(body,'[data-k=end]');
      if(e)e.value=a.dur.toFixed(2);}
    $(body,'[data-area]').innerHTML='';draw();details();syncEmpty();
-  }catch(e){ui.status('✕ '+fa('این فایل در مرورگر خوانده نشد (کدک پشتیبانی نمی‌شود).',
+  }catch(e){syncEmpty();ui.status('✕ '+fa('این فایل در مرورگر خوانده نشد (کدک پشتیبانی نمی‌شود).',
    'The browser could not decode this file (unsupported codec).'));}}
  bindDrop(body,load,id==='audio-joiner');
  bindVals(body,()=>{if(id==='audio-trimmer')draw();});
@@ -429,8 +441,8 @@ function toneGen(body,tool){
   slider('dur',fa('مدت','Duration'),1,60,5,' s',1)+
   slider('vol',fa('صدا','Volume'),1,100,50,' %',1)+GEN_BTNS(),
   `<canvas class="jk-wave" data-wave width="1000" height="220"></canvas>
-   <div class="jk-toolbar">${[55,110,220,440,880,1000,4000,10000].map(f=>
-    `<button class="jk-btn" data-preset="${f}">${f} Hz</button>`).join('')}</div>
+   <div class="jk-toolbar" dir="ltr">${[55,110,220,440,880,1000,4000,10000].map(f=>
+    `<button class="jk-btn" data-preset="${f}"><bdi dir="ltr">${f} Hz</bdi></button>`).join('')}</div>
    <p class="jk-hint" data-note></p>`);
  const make=v=>{const sr=44100,n=Math.floor(sr*v.dur),c=new Float32Array(n);
   for(let i=0;i<n;i++){const p=i/sr*v.freq%1;
@@ -441,11 +453,11 @@ function toneGen(body,tool){
  function draw(){const v=readVals(body);
   const {ch}=make({...v,dur:Math.min(0.05,20/v.freq+0.005)});
   drawWave($(body,'[data-wave]'),{ch,dur:ch[0].length/44100});
-  $(body,'[data-note]').textContent=v.freq+' Hz · '+
-   (v.freq<60?fa('باس خیلی پایین؛ بیشتر بلندگوها پخشش نمی‌کنن.','Very low bass; most speakers cannot reproduce it.'):
+  $(body,'[data-note]').innerHTML='<bdi dir="ltr">'+v.freq+' Hz</bdi> · '+esc(
+   v.freq<60?fa('باس خیلی پایین؛ بیشتر بلندگوها پخشش نمی‌کنن.','Very low bass; most speakers cannot reproduce it.'):
     v.freq>14000?fa('فرکانس بالا؛ با صدای کم گوش بده.','High frequency; listen at low volume.'):
     fa('در محدوده شنوایی معمول.','Within the usual hearing range.'));
-  ui.status(v.freq+' Hz');}
+  ui.status('\u2066'+v.freq+' Hz\u2069');}
  bindVals(body,draw);
  $$(body,'[data-preset]').forEach(b=>b.onclick=()=>{
   const e=$(body,'[data-k=freq]');e.value=b.dataset.preset;
@@ -547,17 +559,17 @@ function dtmfGen(body,tool){
  genExport(body,ui,make,'anjamino-dtmf.wav');}
 function metronomeTool(body,tool){
  let timer=null,beat=0,taps=[];
- const ui=genShell(body,tool,fa('مترونوم با تأکید روی ضرب اول؛ BPM رو با ضربه‌زدن هم می‌تونی پیدا کنی.','Metronome with a first-beat accent; tap to find the BPM.'),
-  slider('bpm','BPM',30,240,100,'',1)+
-  `<h3>${fa('ضرب در میزان','Beats per bar')}</h3>`+
-  seg('beats',[[2,'2'],[3,'3'],[4,'4'],[6,'6']],4)+
+ const ui=genShell(body,tool,fa('مترونوم با تأکید روی ضرب اول؛ سرعت (\u2066BPM\u2069) رو با ضربه‌زدن هم می‌تونی پیدا کنی.','Metronome with a first-beat accent; tap to find the BPM.'),
+  slider('bpm',fa('تمپو (\u2066BPM\u2069)','Tempo (BPM)'),30,240,100,'',1)+
+  `<h3>${fa('ضرب در میزان','Beats per bar')}</h3><div dir="ltr">`+
+  seg('beats',[[2,'2'],[3,'3'],[4,'4'],[6,'6']],4)+'</div>'+
   slider('vol',fa('صدا','Volume'),1,100,60,' %',1)+
   `<button class="jk-btn block primary" data-start>▶ ${fa('شروع','Start')}</button>
-   <button class="jk-btn block" data-tap>👆 ${fa('ضربه بزن (Tap)','Tap tempo')}</button>
+   <button class="jk-btn block" data-tap>👆 ${fa('ضربه بزن','Tap tempo')}</button>
    <p class="jk-hint">${fa('خروجی WAV یک دقیقه کلیک مترونوم است.','WAV export is one minute of clicks.')}</p>
    <button class="jk-btn block" data-savewav>⬇ WAV</button>`,
-  `<div data-dots style="display:flex;gap:12px;justify-content:center;padding:36px 0"></div>
-   <p class="jk-hint" style="text-align:center" data-bpmnote></p>`);
+  `<div data-dots dir="ltr" style="display:flex;gap:12px;justify-content:center;padding:36px 0"></div>
+   <p class="jk-hint" dir="ltr" style="text-align:center;unicode-bidi:isolate" data-bpmnote></p>`);
  function dots(active){const v=readVals(body);
   $(body,'[data-dots]').innerHTML=[...Array(v.beats||4)].map((_,i)=>
    `<span style="width:${i===0?34:26}px;height:${i===0?34:26}px;border-radius:50%;
@@ -1046,6 +1058,6 @@ window.MediaStudio={ids:new Set(Object.keys(RENDER)),
  render(tool,body,lang,ctx){L=lang||'fa';CTX=ctx||null;stopPlay();
   const fn=RENDER[tool.id];if(!fn)return false;
   try{fn(body,tool);}catch(e){
-   body.innerHTML=`<p class="jk-err">✕ ${esc(e.message)}</p>`;}
+   body.innerHTML=`<p class="jk-err">✕ ${fa('این ابزار روی این مرورگر باز نشد؛ صفحه رو تازه کن یا توی ربات انجامش بده.','This tool could not open in this browser; refresh, or run it in the bot.')}</p>`;}
   return true;}};
 })();

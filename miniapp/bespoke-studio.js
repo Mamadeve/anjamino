@@ -226,7 +226,7 @@ function stopwatchTool(body,tool){
   else{running=true;startAt=Date.now();iv=setInterval(draw,31);}draw();};
  onDispose(()=>iv&&clearInterval(iv));
  bindRail(body,m=>{if(m==='laps'){const el=$(body,'[data-laps]');
-  if(el&&el.firstChild)el.scrollIntoView({behavior:'smooth',block:'nearest'});
+  if(el&&el.firstChild)el.scrollIntoView&&el.scrollIntoView({behavior:'smooth',block:'nearest'});
   else ui.status(fa('هنوز دوری ثبت نشده','No laps yet'));}});
  $(body,'[data-lap]').onclick=()=>{if(!running)return;laps.push(now());drawLaps();draw();
   ui.status(fa('دور ','Lap ')+laps.length+' · '+hms(laps[laps.length-1]-(laps[laps.length-2]||0),true));};
@@ -240,17 +240,39 @@ function stopwatchTool(body,tool){
  draw();ui.onExport(()=>copy(lapText()));ui.onSave(()=>copy(hms(now(),true)));
 }
 function pomodoroTool(body,tool){
- let phase='work',left=25*60,total=25*60,running=false,endAt=0,iv=null,done=0,cycle=0;
+ let phase='work',left=25*60,total=25*60,running=false,paused=false,
+  endAt=0,iv=null,done=0,cycle=0,focusSec=0;
  const ui=shell(body,tool,CAT_U(),fa('۲۵ دقیقه تمرکز، ۵ دقیقه استراحت؛ بعد از هر ۴ دور استراحت بلند.','25 minutes focus, 5 minutes break; a long break after every 4 rounds.'),
   railBtns([['focus','🍅',fa('تمرکز','Focus')],['settings','⚙',fa('تنظیم','Settings')]],'focus'),
-  `${field(fa('تمرکز (دقیقه)','Focus (min)'),numIn('work',25))}
-   ${field(fa('استراحت کوتاه (دقیقه)','Short break (min)'),numIn('brk',5))}
-   ${field(fa('استراحت بلند (دقیقه)','Long break (min)'),numIn('long',15))}
-   ${field(fa('دور تا استراحت بلند','Rounds to long break'),numIn('rounds',4))}
-   <label class="jk-check"><input type="checkbox" data-f="auto" checked> ${fa('شروع خودکار مرحله بعد','Auto-start next phase')}</label>
-   <div data-stats></div>`,
-  `${bigClock('')}
-   <div style="text-align:center;font-size:22px" data-dots></div>
+  `<div data-pomo-settings>
+   ${field(fa('تمرکز (دقیقه)','Focus (min)'),numIn('work',25,1))}
+   ${field(fa('استراحت کوتاه (دقیقه)','Short break (min)'),numIn('brk',5,1))}
+   ${field(fa('استراحت بلند (دقیقه)','Long break (min)'),numIn('long',15,1))}
+   ${field(fa('دور تا استراحت بلند','Rounds to long break'),numIn('rounds',4,1))}
+   <label class="jk-check" style="min-height:40px"><input type="checkbox" data-f="auto" checked style="width:18px;height:18px;flex:none;margin:0;accent-color:var(--accent,#3554f5);cursor:pointer"> ${fa('شروع خودکار مرحله بعد','Auto-start next phase')}</label>
+   <h3>${fa('پیش‌تنظیم','Presets')}</h3>
+   <div class="jk-grid2">
+    ${[[25,5,15,4],[50,10,20,4],[15,3,10,4]].map(([w,b,l,r])=>
+     `<button class="jk-btn" data-pomo-preset="${w},${b},${l},${r}">${fa(
+      [w,b].map(x=>String(x).replace(/\d/g,d=>'۰۱۲۳۴۵۶۷۸۹'[d])).join('/'),
+      w+'/'+b)} ${fa('دقیقه','min')}</button>`).join('')}
+   </div>
+   <p class="jk-hint">${fa('وقتی متوقفه، تغییر تنظیمات مرحله فعلی رو به‌روز می‌کنه؛ وسط شمارش یا مکث، از مرحله بعد اعمال می‌شه.',
+    'While stopped, changes update the current phase; while counting or paused, they apply from the next phase.')}</p>
+   <div data-stats></div></div>`,
+  `<div data-pomo-focus style="position:relative;width:min(248px,72vw);aspect-ratio:1;margin:10px auto 4px">
+    <svg viewBox="0 0 120 120" style="position:absolute;inset:0;width:100%;height:100%" aria-hidden="true">
+     <circle cx="60" cy="60" r="52" fill="none" stroke="var(--surface-2)" stroke-width="9"/>
+     <circle data-ring cx="60" cy="60" r="52" fill="none" stroke="#3554f5" stroke-width="9"
+      stroke-linecap="round" stroke-dasharray="326.7" stroke-dashoffset="0"
+      transform="rotate(-90 60 60)"/></svg>
+    <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;
+     justify-content:center;text-align:center;padding:30px">
+     <div data-clock dir="ltr" style="font-size:clamp(38px,11vw,58px);font-weight:900;
+      letter-spacing:.02em;font-variant-numeric:tabular-nums;line-height:1.1">25:00</div>
+     <div class="jk-hint" data-clocksub></div>
+    </div></div>
+   <div dir="ltr" style="text-align:center;font-size:22px" data-dots></div>
    <div class="jk-toolbar" style="justify-content:center;margin-top:10px">
     <button class="jk-btn primary" data-start>▶ ${fa('شروع','Start')}</button>
     <button class="jk-btn" data-skip>⏭ ${fa('مرحله بعد','Skip')}</button>
@@ -258,9 +280,13 @@ function pomodoroTool(body,tool){
    ${field(fa('الان روی چی تمرکز داری؟','What are you focusing on?'),txtIn('task','',fa('مثلاً: درس شبکه','e.g. Network+')))}`);
  const cfg=()=>{const v=vals(body);return{work:Math.max(1,num(v.work,25))*60,
   brk:Math.max(1,num(v.brk,5))*60,long:Math.max(1,num(v.long,15))*60,
-  rounds:Math.max(1,num(v.rounds,4)),auto:v.auto};};
+  rounds:Math.max(1,Math.round(num(v.rounds,4))),auto:v.auto};};
+ const phaseDur=()=>{const c=cfg();
+  return phase==='work'?c.work:phase==='long'?c.long:c.brk;};
  function draw(){const el=$(body,'[data-clock]');if(!el)return;
   el.textContent=hms(Math.ceil(left));setRing(body,total?left/total:0);
+  const ring=$(body,'[data-ring]');
+  if(ring)ring.style.stroke=phase==='work'?'#3554f5':phase==='long'?'#e39a2d':'#12804a';
   $(body,'[data-clocksub]').textContent=(phase==='work'?'🍅 '+fa('تمرکز','Focus'):
    phase==='long'?'🌴 '+fa('استراحت بلند','Long break'):'☕ '+fa('استراحت','Break'))
    +(vals(body).task?' · '+vals(body).task:'');
@@ -268,26 +294,46 @@ function pomodoroTool(body,tool){
   $(body,'[data-dots]').textContent='●'.repeat(cycle%r)+'○'.repeat(r-cycle%r);
   $(body,'[data-stats]').innerHTML=cards([
    [fa('پومودوروهای کامل','Completed'),fmt(done,0)],
-   [fa('زمان تمرکز','Focus time'),fmt(done*cfg().work/60,0)+' '+fa('دقیقه','min')]]);
-  $(body,'[data-start]').textContent=running?'⏸ '+fa('مکث','Pause'):'▶ '+fa('شروع','Start');}
- function next(){const c=cfg();
-  if(phase==='work'){done++;cycle++;phase=cycle%c.rounds===0?'long':'brk';}
+   [fa('زمان تمرکز','Focus time'),fmt(focusSec/60,0)+' '+fa('دقیقه','min')]]);
+  $(body,'[data-start]').textContent=running?'⏸ '+fa('مکث','Pause')
+   :'▶ '+(paused?fa('ادامه','Resume'):fa('شروع','Start'));}
+ function next(counted){const c=cfg();
+  if(phase==='work'){cycle++;
+   if(counted){done++;focusSec+=total;}
+   phase=cycle%c.rounds===0?'long':'brk';}
   else phase='work';
-  total=left=phase==='work'?c.work:phase==='long'?c.long:c.brk;draw();}
+  paused=false;total=left=phaseDur();draw();}
  function stop(){running=false;if(iv)clearInterval(iv);iv=null;}
- function start(){running=true;endAt=Date.now()+left*1e3;if(iv)clearInterval(iv);
+ function start(){running=true;paused=false;endAt=Date.now()+left*1e3;if(iv)clearInterval(iv);
   iv=setInterval(()=>{left=Math.max(0,(endAt-Date.now())/1e3);draw();
-   if(left<=0){beep(3);next();if(cfg().auto){endAt=Date.now()+left*1e3;}
+   if(left<=0){beep(3);next(true);if(cfg().auto){endAt=Date.now()+left*1e3;}
     else{stop();draw();}}},200);draw();}
  onDispose(()=>iv&&clearInterval(iv));
- $(body,'[data-start]').onclick=()=>{if(running){left=Math.max(0,(endAt-Date.now())/1e3);stop();draw();}else start();};
- $(body,'[data-skip]').onclick=()=>{stop();next();};
- $(body,'[data-reset]').onclick=()=>{stop();phase='work';done=0;cycle=0;
-  total=left=cfg().work;draw();};
- bindInputs(body,()=>{if(!running&&phase==='work'&&done===0){total=left=cfg().work;}draw();});
- draw();ui.onExport(()=>copy(`🍅 ${done} · ${vals(body).task||''}`));ui.onSave(()=>ui.status('🍅 '+done));
+ bindRail(body,m=>{const el=$(body,m==='settings'?'[data-pomo-settings]':'[data-pomo-focus]');
+  if(el)el.scrollIntoView&&el.scrollIntoView({behavior:'smooth',block:'nearest'});});
+ $(body,'[data-start]').onclick=()=>{if(running){
+   left=Math.max(0,(endAt-Date.now())/1e3);stop();paused=true;draw();
+   ui.status(fa('مکث · ','Paused · ')+hms(Math.ceil(left)));}
+  else start();};
+ $(body,'[data-skip]').onclick=()=>{const wasRunning=running;stop();
+  next(false);if(wasRunning)start();};
+ $(body,'[data-reset]').onclick=()=>{stop();paused=false;phase='work';
+  done=0;cycle=0;focusSec=0;total=left=cfg().work;draw();};
+ $$(body,'[data-pomo-preset]').forEach(b=>b.onclick=()=>{
+  const[w,br,l,r]=b.dataset.pomoPreset.split(',');
+  $(body,'[data-f=work]').value=w;$(body,'[data-f=brk]').value=br;
+  $(body,'[data-f=long]').value=l;$(body,'[data-f=rounds]').value=r;
+  if(!running&&!paused)total=left=phaseDur();draw();});
+ /* Settings edits: idle (not counting, not paused mid-phase) re-arms the
+    CURRENT phase from the new values — any phase, any completed count.
+    Counting/paused edits apply from the next phase and never wipe the
+    remaining time. Task/auto edits never touch the clock. */
+ bindInputs(body,e=>{const k=e.target&&e.target.dataset.f;
+  if(k!=='task'&&k!=='auto'&&!running&&!paused)total=left=phaseDur();
+  draw();});
+ draw();ui.onExport(()=>copy(`🍅 ${done} · ${vals(body).task||''}`));
+ ui.onSave(()=>ui.status('🍅 '+fmt(done,0)));
 }
-
 /* ================= World clock ================= */
 const ZONES=[['Asia/Tehran','تهران','Tehran'],['Asia/Dubai','دبی','Dubai'],
  ['Asia/Istanbul','استانبول','Istanbul'],['Europe/London','لندن','London'],
@@ -1623,6 +1669,6 @@ window.BespokeStudio={ids:new Set(Object.keys(RENDER)),
   DISPOSE.forEach(fn=>{try{fn();}catch(e){}});DISPOSE=[];
   const fn=tool&&RENDER[tool.id];if(!fn)return false;
   try{fn(body,tool);}catch(e){
-   body.innerHTML=`<p class="jk-err">✕ ${esc(e&&e.message||e)}</p>`;}
+   body.innerHTML=`<p class="jk-err">✕ ${fa('این ابزار روی این مرورگر باز نشد؛ صفحه رو تازه کن یا توی ربات انجامش بده.','This tool could not open in this browser; refresh, or run it in the bot.')}</p>`;}
   return true;}};
 })();

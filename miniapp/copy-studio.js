@@ -289,7 +289,7 @@ function gradientGen(body,tool){
   Mint:['#aee3c6','#f7f5f0'],Slate:['#334155','#94a3b8'],Aurora:['#22c55e','#8b5cf6','#ec4899']};
  const ui=shell(body,tool,fa('طراحی','Design'),fa('نوع رو انتخاب کن، روی نوار کلیک کن تا رنگ اضافه بشه، بکششون و CSS رو کپی کن.','Pick a type, click the bar to add stops, drag them, copy the CSS.'),
   railBtns([['linear','↗',fa('خطی','Linear')],['radial','◎',fa('شعاعی','Radial')],['conic','◐',fa('مخروطی','Conic')]],'linear'),
-  `<h3>${fa('پیش‌فرض‌ها','Presets')}</h3><div class="jk-presets">${Object.keys(PRESETS).map(n=>`<button data-preset="${n}" style="background:linear-gradient(90deg,${PRESETS[n].join(',')})" title="${n}"></button>`).join('')}</div>
+  `<h3>${fa('پیش‌فرض‌ها','Presets')}</h3><div class="jk-presets">${Object.keys(PRESETS).map(n=>`<button data-preset="${n}" style="background:linear-gradient(90deg,${PRESETS[n].join(',')})" title="${n}" aria-label="${n}"></button>`).join('')}</div>
    <button class="jk-btn block" data-random>🎲 ${fa('تصادفی','Randomize')}</button>
    ${slider(fa('زاویه','Angle'),0,360,90,'°')}${slider(fa('مرکز X','Center X'),0,100,50,'%')}${slider(fa('مرکز Y','Center Y'),0,100,50,'%')}
    <h3>${fa('شکل','Shape')}</h3>${seg([['circle',fa('دایره','Circle')],['ellipse',fa('بیضی','Ellipse')]],'circle')}
@@ -629,7 +629,7 @@ function screenshotStudio(body,tool){
    ${slider(fa('سایه','Shadow'),0,100,40,'')}${slider(fa('چرخش سه‌بعدی','3D tilt'),-20,20,0,'°')}
    <label class="jk-field"><span>${fa('رنگ پس‌زمینه','Background color')}</span><input type="color" data-bgcolor value="#3554f5"></label>
    <div class="jk-presets">${['linear-gradient(135deg,#3554f5,#e2b1ec)','linear-gradient(135deg,#0f766e,#38bdf8)','linear-gradient(135deg,#f59e0b,#ef4444)','linear-gradient(135deg,#111827,#4b5563)','#f7f5f0','#2a2723']
-     .map(g=>`<button data-bg="${g}" style="background:${g}"></button>`).join('')}</div>
+     .map((g,i)=>`<button data-bg="${g}" style="background:${g}" aria-label="${fa('پس‌زمینه','Background')} ${i+1}" title="${fa('پس‌زمینه','Background')} ${i+1}"></button>`).join('')}</div>
    <button class="jk-btn block" data-addtext>+ ${fa('متن','Text')}</button>
    <button class="jk-btn block" data-blur>${fa('تارکردن وسط','Blur center')}</button>`,
   `<div data-area>${dropHtml('image/*',fa('اسکرین‌شات رو اینجا بنداز یا بچسبون','Drop a screenshot here, or paste it'))}</div>
@@ -816,6 +816,6 @@ const RENDER={'csv-studio':csvStudio,'json-studio':jsonStudio,'markdown-editor':
 window.CopyStudio={ids:new Set(Object.keys(RENDER)),
  render(tool,body,lang,ctx){L=lang||'fa';CTX=ctx||null;
   const fn=RENDER[tool.id];if(!fn)return false;
-  try{fn(body,tool);}catch(e){body.innerHTML=`<p class="jk-err">✕ ${esc(e.message)}</p>`;}
+  try{fn(body,tool);}catch(e){body.innerHTML=`<p class="jk-err">✕ ${fa('این ابزار روی این مرورگر باز نشد؛ صفحه رو تازه کن یا توی ربات انجامش بده.','This tool could not open in this browser; refresh, or run it in the bot.')}</p>`;}
   return true;}};
 })();

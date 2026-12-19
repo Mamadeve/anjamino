@@ -21,8 +21,8 @@ const latin=s=>String(s==null?'':s).replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'
 const num=(v,d)=>{const n=parseFloat(latin(v));return isFinite(n)?n:(d||0);};
 const fmt=(n,d)=>{if(!isFinite(n))return '—';const x=+Number(n).toFixed(d==null?2:d);
  return x.toLocaleString(L==='fa'?'fa-IR':'en-US',{maximumFractionDigits:d==null?2:d});};
-const fmt0=n=>fmt(n,0),money=n=>fmt(Math.round(n),0)+' '+fa('تومان','');
-const pct=n=>isFinite(n)?fmt(n,2)+'٪':'—';
+const fmt0=n=>fmt(n,0),money=n=>fmt(Math.round(n),0)+(L==='fa'?' تومان':'');
+const pct=n=>isFinite(n)?fmt(n,2)+fa('٪','%'):'—';
 const pad2=n=>String(n).padStart(2,'0');
 const store={get(k){try{return localStorage.getItem(k);}catch(e){return null;}},
  set(k,v){try{localStorage.setItem(k,v);}catch(e){}}};
@@ -66,20 +66,20 @@ function bindInputs(body,fn){$$(body,'[data-f]').forEach(e=>{
    if(b)b.textContent=e.value;}fn();};
  e.oninput=h;e.onchange=h;});}
 const cards=list=>`<div class="jk-grid2">${list.map(([l,v,sub])=>
- `<div class="jk-card" style="flex-direction:column;align-items:flex-start;gap:2px;min-width:0;overflow-wrap:anywhere">
+ `<div class="jk-card" style="flex-direction:column;align-items:flex-start;gap:2px;min-width:0;overflow-wrap:break-word">
   <small style="color:var(--ink-3);font-weight:700">${esc(l)}</small>
-  <b style="font-size:20px;min-width:0;overflow-wrap:anywhere" dir="auto">${esc(v)}</b>${sub?`<span class="jk-hint">${esc(sub)}</span>`:''}</div>`).join('')}</div>`;
+  <b style="font-size:20px;min-width:0;overflow-wrap:break-word;unicode-bidi:isolate;font-variant-numeric:tabular-nums" dir="auto">${esc(v)}</b>${sub?`<span class="jk-hint">${esc(sub)}</span>`:''}</div>`).join('')}</div>`;
 function bars(list){const mx=Math.max(...list.map(x=>Math.abs(x[1])),1e-9);
  return list.map(([l,v,disp,col])=>`<div style="margin:8px 0">
-  <div style="display:flex;justify-content:space-between;font-weight:700;font-size:13px"><span>${esc(l)}</span><b>${esc(disp)}</b></div>
+  <div style="display:flex;justify-content:space-between;gap:8px;font-weight:700;font-size:13px"><span>${esc(l)}</span><b dir="auto" style="unicode-bidi:isolate;font-variant-numeric:tabular-nums">${esc(disp)}</b></div>
   <div style="height:12px;border-radius:99px;background:var(--surface-2);overflow:hidden">
   <div style="height:100%;width:${Math.min(100,Math.abs(v)/mx*100)}%;background:${col||'#3554f5'};border-radius:99px;transition:width .25s"></div></div></div>`).join('');}
 const tableHtml=t=>t?`<div class="jk-tablewrap"><table class="jk-table"><thead><tr>${
  t.head.map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${
- t.rows.map(r=>`<tr>${r.map(c=>`<td dir="auto">${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`:'';
+ t.rows.map(r=>`<tr>${r.map(c=>`<td dir="auto" style="unicode-bidi:isolate;font-variant-numeric:tabular-nums">${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`:'';
 const bigHtml=(label,value,sub)=>`<div style="text-align:center;padding:14px 0 6px">
  <div class="jk-hint">${esc(label||'')}</div>
- <div style="font-size:clamp(30px,8vw,52px);font-weight:900;line-height:1.15;word-break:break-word" dir="auto">${esc(value)}</div>
+ <div style="font-size:clamp(30px,8vw,52px);font-weight:900;line-height:1.15;overflow-wrap:break-word;unicode-bidi:isolate;font-variant-numeric:tabular-nums" dir="auto">${esc(value)}</div>
  ${sub?`<div class="jk-hint">${esc(sub)}</div>`:''}</div>`;
 
 /* field spec: [key, faLabel, enLabel, default, type?, options?] */
@@ -87,7 +87,8 @@ function fieldHtml([k,fl,el,def,type,opts]){
  const label=fa(fl,el);
  if(type==='check')return `<label class="jk-check"><input type="checkbox" data-f="${k}" ${def?'checked':''} style="width:18px;height:18px;flex:none;margin:0;accent-color:var(--accent,#3554f5);cursor:pointer"> <bdi>${esc(label)}</bdi></label>`;
  if(type==='select')return field(label,`<select class="jk-input" data-f="${k}">${
-  opts.map(o=>{const[v,ol]=Array.isArray(o)?o:[o,o];
+  opts.map(o=>{const[v,ol0]=Array.isArray(o)?o:[o,o];
+   const ol=L==='fa'&&/^[\d.,]+$/.test(String(ol0))?faD(ol0):ol0;
    return `<option value="${esc(v)}" ${String(v)===String(def)?'selected':''}>${esc(ol)}</option>`;}).join('')}</select>`);
  if(type==='area')return field(label,`<textarea class="jk-area" data-f="${k}" rows="4">${esc(def)}</textarea>`);
  if(type==='jalali'){/* fa: Jalali text input (Persian digits ok); en: native date.
@@ -98,10 +99,23 @@ function fieldHtml([k,fl,el,def,type,opts]){
   const d=def?parseAgeDate(def):null;
   return field(label,`<input class="jk-input" data-f="${k}" type="date"
    value="${d?isoDay(d.date):isoDay(new Date())}">`);}
+ if(type==='money'||type==='fanum'){/* grouped, Persian digits in fa;
+   dir=ltr keeps digit groups in order, text-align:end keeps the RTL form
+   look. Parsing goes through num()/latin(), which accept both digit sets
+   and ٬/, separators, so compute() is unchanged. */
+  const n=num(def,NaN),shown=isFinite(n)?(type==='money'?fmt0(n):fmt(n,10)):def;
+  return field(label,`<input class="jk-input" data-f="${k}" data-fmt="${type}"
+   type="text" inputmode="decimal" dir="ltr" autocomplete="off" spellcheck="false"
+   style="text-align:end;font-variant-numeric:tabular-nums" value="${esc(shown)}">`);}
  if(type==='range')return `<label class="jk-field"><span>${esc(label)} · <bdi dir="ltr" data-range-val>${def}</bdi></span>
   <input type="range" class="${opts[0]<0&&opts[1]>0?'range-bipolar':''}" data-f="${k}" min="${opts[0]}" max="${opts[1]}" step="${opts[2]||1}" value="${def}" style="width:100%"></label>`;
  const t=type||'number';
  return field(label,`<input class="jk-input" data-f="${k}" type="${t}" ${t==='number'?'step="any" inputmode="decimal"':''} value="${esc(def)}">`);}
+
+function formatFmtInputs(root){$$(root,'[data-fmt]').forEach(e=>{
+ if(!String(e.value).trim())return;/* keep a cleared field cleared */
+ const n=parseFloat(latin(e.value));if(isFinite(n))
+  e.value=e.dataset.fmt==='money'?fmt0(n):fmt(n,10);});}
 
 /* ===== generic bespoke calculator frame (per-tool fields/modes/presets) ===== */
 function calcTool(body,tool,cfg){
@@ -126,7 +140,9 @@ function calcTool(body,tool,cfg){
    `<div class="jk-grid2">${fieldsFor().map(f=>{
      const spec=cur[f[0]]!==undefined&&keep?[f[0],f[1],f[2],cur[f[0]],f[4],f[5]]:f;
      return fieldHtml(spec);}).join('')}</div>`;
-  bindInputs(body,run);}
+  bindInputs(body,run);
+  $$(body,'[data-fmt]').forEach(e=>e.addEventListener('blur',()=>{
+   formatFmtInputs(body);run();}));}
  function run(){
   let out;try{out=cfg.compute(vals(body),mode)||{};}
   catch(e){out={big:[fa('خطا','Error'),String(e&&e.message||e)]};}
@@ -142,7 +158,7 @@ function calcTool(body,tool,cfg){
      out.steps.map(s=>`<div dir="auto">${esc(s)}</div>`).join('')}</div>`:'')+
    (out.note?`<p class="jk-hint">${esc(out.note)}</p>`:'');
   $$(body,'[data-swatch]').forEach(b=>b.onclick=()=>copy(b.dataset.swatch));
-  ui.status(out.status||(out.big?out.big[0]+': '+out.big[1]:fa('آماده','Ready')));}
+  ui.status(out.status||(out.big?out.big[0]+': \u2068'+out.big[1]+'\u2069':fa('آماده','Ready')));}
  function text(){if(!last)return '';
   if(last.text)return last.text;
   const lines=[];if(last.big)lines.push(last.big[0]+': '+last.big[1]);
@@ -156,7 +172,7 @@ function calcTool(body,tool,cfg){
   Object.entries(p).forEach(([k,v0])=>{const v=typeof v0==='function'?v0():v0;
    const e=$(body,'[data-f="'+k+'"]');
    if(e){if(e.type==='checkbox')e.checked=!!v;else e.value=v;}});
-  run();});
+  formatFmtInputs(body);run();});
  const act=$(body,'[data-action]');
  if(act)act.onclick=()=>{run();
   if(last&&last.big){history.unshift(last.big[1]);history=history.slice(0,8);
@@ -174,7 +190,7 @@ function calcTool(body,tool,cfg){
  const saved=JSON.parse(store.get('anjamino:'+tool.id)||'null');
  if(saved)Object.entries(saved).forEach(([k,v])=>{const e=$(body,'[data-f="'+k+'"]');
   if(e){if(e.type==='checkbox')e.checked=!!v;else e.value=v;}});
- run();
+ formatFmtInputs(body);run();
  return{ui,run,vals:()=>vals(body)};}
 
 /* ===== shared math helpers ===== */
@@ -396,8 +412,8 @@ function scientificTool(body,tool){
    <div data-mem></div><div data-history></div>`,
   `<input class="jk-input" data-f="expr" dir="ltr" style="font-size:24px;text-align:end" value="sin(30)+2^10">
    <div data-result></div>
-   <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:10px">
-   ${keys.map(k=>`<button class="jk-btn ${k==='='?'primary':''}" data-key="${esc(k)}">${esc(k)}</button>`).join('')}</div>
+   <div dir="ltr" style="display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:10px">
+   ${keys.map(k=>`<button class="jk-btn ${k==='='?'primary':''}" data-key="${esc(k)}" dir="ltr" style="unicode-bidi:isolate">${esc(k)}</button>`).join('')}</div>
    <p class="jk-hint" dir="ltr">ans · mem · nCr(a,b) via a nCr b · 5! · 2pi</p>`);
  const inp=()=>$(body,'[data-f=expr]');
  function drawHist(){$(body,'[data-history]').innerHTML=history.length?
@@ -412,9 +428,9 @@ function scientificTool(body,tool){
    .replace(/(\d+(?:\.\d+)?)\s*nPr\s*(\d+(?:\.\d+)?)/g,(m,a,b)=>{
    a=+a;b=+b;let r=1;for(let k=0;k<b;k++)r*=a-k;return '('+r+')';});
   try{const v=evalExpr(src,deg,ans,mem);ans=v;
-   $(body,'[data-result]').innerHTML=bigHtml('= '+fmt(v,10),fmt(v,10),
+   $(body,'[data-result]').innerHTML=bigHtml(fa('نتیجه','Result'),fmt(v,10),
     (deg?fa('درجه','DEG'):fa('رادیان','RAD'))+' · ans');
-   ui.status('= '+fmt(v,10));
+   ui.status('\u2066= '+fmt(v,10)+'\u2069');
    if(record){history.unshift([inp().value,fmt(v,10)]);history=history.slice(0,12);drawHist();}
    return v;}
   catch(e){$(body,'[data-result]').innerHTML=
@@ -637,8 +653,8 @@ const CFG={
    [fa('ضریب مقیاس','Scale factor'),fmt(a?c/a:NaN,4)+'×'],
    [fa('بررسی','Check'),fmt(a?b/a:NaN,6)+' = '+fmt(c?x/c:NaN,6)]]};}},
 'compound-interest':{tip:['سرمایه، سود سالانه و واریز ماهانه؛ رشد سال‌به‌سال با جدول و نمودار.','Principal, annual rate and monthly deposit; year-by-year growth with table and bars.'],
- fields:[['p','سرمایه اولیه','Principal',10000000],['rate','سود سالانه ٪','Annual rate %',20],
-  ['years','سال','Years',5],['monthly','واریز ماهانه','Monthly deposit',500000],
+ fields:[['p','سرمایه اولیه','Principal',10000000,'money'],['rate','سود سالانه ٪','Annual rate %',20,'fanum'],
+  ['years','سال','Years',5,'fanum'],['monthly','واریز ماهانه','Monthly deposit',500000,'money'],
   ['freq','دفعات ترکیب در سال','Compounds / year',12,'select',[[12,'12'],[4,'4'],[2,'2'],[1,'1'],[365,'365']]]],
  formula:'A = P(1+r/n)^(nt) + PMT·[((1+r/n)^(nt)−1)/(r/n)]',
  presets:[['پس‌انداز ماهانه','Monthly saving',{p:0,monthly:1000000,rate:18,years:3}],
@@ -666,8 +682,8 @@ const CFG={
    table:{head:[fa('سال','Year'),fa('ارزش با همین نرخ','Value at this rate')],
     rows:Array.from({length:Math.min(20,Math.ceil(y))},(_,k)=>[fmt0(k+1),money(a*Math.pow(1+r,k+1))])}};}},
 'loan-calculator':{tip:['مبلغ، سود و مدت وام؛ قسط ماهانه، کل سود و جدول استهلاک.','Loan amount, rate and term; monthly payment, total interest and amortization.'],
- fields:[['p','مبلغ وام','Loan amount',100000000],['rate','سود سالانه ٪','Annual rate %',23],
-  ['months','مدت (ماه)','Term (months)',36]],
+ fields:[['p','مبلغ وام','Loan amount',100000000,'money'],['rate','سود سالانه ٪','Annual rate %',23,'fanum'],
+  ['months','مدت (ماه)','Term (months)',36,'fanum']],
  presets:[['وام ۳ ساله','3-year loan',{p:100000000,rate:23,months:36}],
   ['وام کوتاه','Short loan',{p:20000000,rate:18,months:12}]],
  compute:v=>loanOut(num(v.p),num(v.rate),Math.max(1,Math.round(num(v.months))))},
