@@ -13,3 +13,6 @@ miniapp-dist.zip
 worker/.bot-token
 worker/.mtproto-credentials.json
 worker/.mtproto-session*
+
+# Astra wave one-page print PDFs (code lives in extracted/)
+astra-rebuild/wave*.pdf
