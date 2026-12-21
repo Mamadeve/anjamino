@@ -72,3 +72,8 @@ task with each, without instructions from us.
 Gateway revision 20 live, 146 instant tools, 103 worker engines,
 422/552 catalog tools implemented (see COVERAGE.md). Remaining: 93 pending
 tools, MTProto large files, Mini App site rebuild, GitHub v1 push.
+
+## v1.0.0-beta.1 (2026-12-21)
+GitHub-transfer ready. Maintenance ON (rev48). Next: owner chooses
+public/private + push; Astra extraction completion; Gemini detailed test;
+bot rewrite; dynamic API. See HANDOFF-AGENT.md §11.

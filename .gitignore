@@ -16,3 +16,18 @@ worker/.mtproto-session*
 
 # Astra wave one-page print PDFs (code lives in extracted/)
 astra-rebuild/wave*.pdf
+*.session
+*.session-journal
+*.key
+*.pem
+credentials*.json
+*credentials*.json
+.env.*
+!.env.example
+*.log
+worker/data/
+.pytest_cache/
+node_modules/
+dist/
+*.zip
+!worker-pack1/examples/*.zip
